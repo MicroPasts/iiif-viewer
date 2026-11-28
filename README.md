@@ -55,6 +55,7 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
 ## Features
 
 * **IIIF Presentation 2.x, 3.0 & 4.0 Support:** Detects and normalizes common Presentation 2.x (`sequences`/`canvases`), Presentation 3.0 (`items`/`AnnotationPage`), and Presentation 4.0 (`Scene`/`Model`/`SpecificResource`) structures. A Presentation 3 annotation page with painting annotations can also be loaded directly.
+* **Collection and Volume Navigation:** Browse Presentation 2.x and 3.0 collections, including nested collections and member manifests, without leaving the viewer.
 * **Deep-Zoom 2D & Interactive 3D in One Filmstrip:** Switch between OpenSeadragon tiled/static 2D images and a Three.js WebGL 3D scene viewer (`GLTFLoader` + `DRACOLoader`). The 3D controls include camera presets and reset, auto-rotate, wireframe, raking light, model statistics, a local file picker, and IIIF `RotateTransform` / `ScaleTransform` / `TranslateTransform` support.
 * **Presentation 3 Audio and Video:** Play audio or video canvases using compact themed controls; video fills the canvas area without cropping and has its own fullscreen button. The playback options menu provides volume, speed and embedded WebVTT captions. Navigate temporal fragments from Notes, Index and search results.
 * **Image Inspection & Annotations:** Zoom, rotate, and adjust brightness, contrast, grayscale, and inversion for 2D images. Image controls are hidden for 3D scenes and filter settings are retained when returning to 2D. The Notes panel displays embedded or referenced annotation text and can focus on supported rectangular `xywh` regions.
@@ -67,6 +68,7 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
 
 ### Current limitations
 
+* Collection browsing displays supported members present in the collection response. It does not follow paged collection results or automatically expand references; nested collections are fetched when selected. The viewer does not automatically traverse or guard against cyclic collection links.
 * Referenced annotation pages and `navPlace` collections are fetched when needed; inaccessible or unsupported references may not appear. Overlays support rectangular `xywh` regions, not arbitrary annotation selectors.
 * Range navigation uses canvas references it can resolve in the manifest; not all IIIF structures or selectors are supported.
 * Language maps prefer the selected language, then `none`, then the first available language. For Presentation 2 language-tagged arrays, the selected language is preferred; otherwise available values are combined.
@@ -76,6 +78,12 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
 * AV support plays the first recognized painting audio/video body, including a `Choice`; it does not compose multiple timed painting bodies or apply source/target temporal offsets. Embedded supplementing WebVTT bodies become caption tracks; referenced external annotation pages and other caption formats are not loaded as tracks. Temporal navigation accepts `t=start` or `t=start,end` in seconds or `HH:MM:SS`, optionally prefixed `npt:`. It seeks without autoplay or enforcing the fragment end.
 
 ### Sidebar
+
+When a Collection is loaded through `manifestUrl` / `url`, `manifest` / `data`, `loadManifest`, or `setManifest`, the **Collections** button opens a separate browser even if the Info sidebar is closed or its tabs are restricted. Choose nested collections, use the breadcrumbs to go back, and select a manifest to open it. The browser appears immediately rather than automatically selecting a volume; reopening it retains the current path. Collection labels, descriptions, metadata, thumbnails and dates are shown when supplied. Changing language updates the collection labels. A selected manifest replaces the primary view and drives the usual filmstrip, Info tabs, inspector and callbacks; comparison closes when loading a different resource.
+
+Try **Browse a collection** in the [demo](https://micropasts.github.io/iiif-viewer/#configuration-examples) to navigate a nested collection and open a sample manifest.
+
+Referenced collections and manifests use the `manifest` proxy route (or `proxyUrl`) and `fetchOptions`; thumbnails use the `thumbnail` route (or `assetProxyUrl`). Relative member IDs are resolved against the collection ID or source URL. Remote servers must permit the configured cross-origin requests. Inline member resources with full content do not require a fetch. `onManifestLoad` and `onCanvasChange` fire for selected manifests and canvases, not for collections.
 
 * **Metadata:** View the manifest summary, metadata, attribution, rights, related links, and technical details. Long summaries can be expanded. The language selector is offered when multiple languages are found in the manifest label, summary, or metadata.
 * **Index:** Navigate supported structural ranges and nested ranges by selecting an entry; temporal range targets seek AV canvases.
@@ -409,10 +417,10 @@ onBeforeUnmount(() => viewer?.destroy());
 
 | Option | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `manifestUrl` (or `url`) | `string` | `''` | URL of a IIIF Presentation 2.0, 3.0, or 4.0 manifest to fetch on mount. |
-| `manifest` (or `data`) | `object \| string` | `null` | Pre-loaded IIIF manifest JSON object or JSON string. |
+| `manifestUrl` (or `url`) | `string` | `''` | URL of a IIIF Presentation manifest or Presentation 2.x/3.0 collection to fetch on mount. |
+| `manifest` (or `data`) | `object \| string` | `null` | Pre-loaded IIIF manifest or collection JSON object or JSON string. |
 | `proxyRoutes` | `object \| array \| function` | `null` | Rewrites URLs of type `'manifest'`, `'image'`, `'media'`, `'model'`, `'thumbnail'`, `'annotation'`, `'search'`, or `'navplace'`. Accepts `{ prefix: replacement }`, `[{ match, replace, types }]` with string or `RegExp` matches, or `(url, resourceType) => string`. Array rule `types` is optional. |
-| `proxyUrl` | `string` | `''` | Prefix URL prepended to `encodeURIComponent(url)` when fetching manifests. |
+| `proxyUrl` | `string` | `''` | Prefix URL prepended to `encodeURIComponent(url)` when fetching manifests and collections. |
 | `assetProxyUrl` | `string` | `''` | Prefix URL prepended to `encodeURIComponent(url)` for downstream resources when no `proxyRoutes` rule matches. |
 | `dracoDecoderPath` | `string` | Google CDN 1.5.7 | Path/URL to Draco WASM/JS decoders for Draco-compressed `.glb` models. |
 | `mapStyle` | `string \| object` | OpenFreeMap Liberty | MapLibre style URL or style object for the `navPlace` map. |
@@ -436,7 +444,7 @@ onBeforeUnmount(() => viewer?.destroy());
 | `sidebarTabs` | `string[]` | All five tabs | Select one or more Info tabs using `metadata`, `structures` (Index), `annotations` (Notes), `search`, and `map`. Tabs retain their standard order; the first enabled tab is selected initially. |
 | `externalViewers` | `false \| object` | Universal Viewer and Tify | Hide, append to, or replace links in the Metadata tab. See [Configure external viewer links](#configure-external-viewer-links). |
 | `initialCanvas` | `number` | `0` | Zero-based index of the initial canvas or 3D scene to display. |
-| `fetchOptions` | `RequestInit` | `{}` | Optional manifest and search `fetch` options (such as `credentials` or custom `headers`); the viewer supplies its own abort signal. |
+| `fetchOptions` | `RequestInit` | `{}` | Optional manifest, collection and search `fetch` options (such as `credentials` or custom `headers`); the viewer supplies its own abort signal. |
 | `onSelectScene` | `function` | `null` | Optional callback `(container, sceneData, meta) => instance` for custom 3D scene rendering. |
 | `onManifestLoad` | `function` | `null` | Called as `(parsedManifest, rawManifest)` after parsing, before all resources necessarily finish loading. |
 | `onCanvasChange` | `function` | `null` | Called as `(canvas, index)` when a canvas or scene is selected. |
@@ -520,8 +528,8 @@ The separate full-resolution download does not include layers, rotation, flips o
 
 | Method | Signature | Description |
 | :--- | :--- | :--- |
-| `loadManifest` | `async loadManifest(url)` | Fetches and renders a IIIF manifest from the given URL (applying `proxyRoutes` / `proxyUrl`). |
-| `setManifest` | `async setManifest(jsonOrString)` | Parses and renders a manifest JSON object or string directly. |
+| `loadManifest` | `async loadManifest(url)` | Fetches a IIIF manifest or collection from the given URL (applying `proxyRoutes` / `proxyUrl`). |
+| `setManifest` | `async setManifest(jsonOrString)` | Parses a manifest or collection JSON object or string directly. |
 | `goToCanvas` | `async goToCanvas(index)` | Navigates to the specified zero-based canvas or 3D scene index. |
 | `setProxyRoutes` | `setProxyRoutes(routes)` | Updates `proxyRoutes` at runtime and reloads the active canvas/scene. |
 | `setInspectionTools` | `setInspectionTools({ physicalRuler, layersCurtain, measurement })` | Enables or disables 2D inspection tools at runtime; omitted options retain their current values. Changing the options resets manual calibration, measurements and layer controls. |

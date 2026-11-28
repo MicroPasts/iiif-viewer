@@ -54,6 +54,81 @@ afterEach(() => {
 });
 
 describe('IIIF viewer', () => {
+  it('browses remote and embedded collections using proxy and fetch options', async () => {
+    const root = { type: 'Collection', id: 'https://example.test/root/', label: { en: ['Series'] }, items: [
+      { type: 'Collection', id: 'sub', label: { en: ['Volumes'] } },
+      { type: 'Manifest', id: 'embedded', label: { en: ['Embedded'] }, items: manifest.items },
+    ] };
+    const sub = { type: 'Collection', id: 'https://example.test/root/sub', label: { en: ['Volumes'] }, items: [
+      { type: 'Manifest', id: 'book', label: { en: ['Volume one'] } },
+    ] };
+    const fetch = vi.fn(async (url) => ({ ok: true, json: async () => {
+      if (url === '/proxy/https%3A%2F%2Fexample.test%2Froot%2F') return root;
+      if (url === '/proxy/https%3A%2F%2Fexample.test%2Froot%2Fsub') return sub;
+      return manifest;
+    } }));
+    vi.stubGlobal('fetch', fetch);
+    const onManifestLoad = vi.fn();
+    const onCanvasChange = vi.fn();
+    viewer = new IIIFViewer(container, { showSidebar: false, sidebarTabs: ['search'], inspector: true,
+      proxyUrl: '/proxy/', assetProxyUrl: '/assets/', fetchOptions: { credentials: 'include' }, onManifestLoad, onCanvasChange });
+    await viewer.loadManifest('https://example.test/root/');
+    const browser = viewer.shadowRoot.querySelector('[data-el="collection-browser"]');
+    expect(browser.hidden).toBe(false);
+    expect(viewer.state.manifest).toBeNull();
+    expect(viewer.sidebar.isOpen).toBe(false);
+    browser.querySelector('[data-collection-item="0"]').click();
+    await vi.waitFor(() => expect(browser.textContent).toContain('Volume one'));
+    expect(fetch).toHaveBeenCalledWith('/proxy/https%3A%2F%2Fexample.test%2Froot%2Fsub',
+      expect.objectContaining({ credentials: 'include', signal: expect.any(AbortSignal) }));
+    browser.querySelector('[data-collection-item="0"]').click();
+    await vi.waitFor(() => expect(viewer.state.manifest?.label).toBe('Book'));
+    expect(fetch).toHaveBeenCalledWith('/proxy/https%3A%2F%2Fexample.test%2Froot%2Fbook', expect.any(Object));
+    expect(browser.hidden).toBe(true);
+    expect(onManifestLoad).toHaveBeenCalledOnce();
+    expect(onCanvasChange).toHaveBeenCalledOnce();
+    expect(viewer.jsonInspector.raw).toBe(manifest);
+    viewer.shadowRoot.querySelector('[data-action="toggle-collection"]').click();
+    browser.querySelector('[data-collection-depth="0"]').click();
+    browser.querySelector('[data-collection-item="1"]').click();
+    await vi.waitFor(() => expect(onManifestLoad).toHaveBeenCalledTimes(2));
+    expect(viewer.manifestSourceUrl).toBe('https://example.test/root/embedded');
+    await viewer.setManifest(manifest);
+    expect(viewer.shadowRoot.querySelector('[data-action="toggle-collection"]').hidden).toBe(true);
+  });
+
+  it('reports member errors in the browser and leaves the path intact', async () => {
+    viewer = new IIIFViewer(container, { manifest: { type: 'Collection', label: 'Root',
+      items: [{ type: 'Manifest', label: 'Missing' }] } });
+    const browser = viewer.shadowRoot.querySelector('[data-el="collection-browser"]');
+    browser.querySelector('[data-collection-item]').click();
+    expect(browser.querySelector('[data-el="collection-error"]').textContent).toMatch(/no URL/);
+    expect(viewer.collectionPath).toHaveLength(1);
+  });
+
+  it('resolves relative collection URLs, updates language and cancels stale navigation', async () => {
+    let reject;
+    const fetch = vi.fn(() => new Promise((resolve, fail) => { reject = fail; }));
+    vi.stubGlobal('fetch', fetch);
+    viewer = new IIIFViewer(container, { assetProxyUrl: '/asset/', manifest: {
+      type: 'Collection', id: '/series/', label: { en: ['Series'], fr: ['Serie'] },
+      items: [{ type: 'Collection', id: 'sub', label: { en: ['Volumes'], fr: ['Tomes'] },
+        thumbnail: [{ id: 'thumb.jpg' }] }],
+    } });
+    const browser = viewer.shadowRoot.querySelector('[data-el="collection-browser"]');
+    const thumb = browser.querySelector('img');
+    expect(thumb.getAttribute('src')).toBe(`/asset/${encodeURIComponent(new URL('/series/thumb.jpg', document.baseURI).href)}`);
+    viewer.setLanguage('fr');
+    expect(browser.textContent).toContain('Tomes');
+    browser.querySelector('[data-collection-item]').click();
+    expect(fetch).toHaveBeenCalledWith(new URL('/series/sub', document.baseURI).href, expect.any(Object));
+    await viewer.setManifest(manifest);
+    reject(new Error('late network failure'));
+    await vi.waitFor(() => expect(viewer.state.manifest?.label).toBe('Livre'));
+    await Promise.resolve();
+    expect(viewer.shadowRoot.querySelector('[data-el="error-box"]').textContent).toBe('');
+  });
+
   it('encapsulates styles and supports host theme variables without adding global styles', () => {
     const existing = document.createElement('span');
     container.attachShadow({ mode: 'open' }).append(existing);

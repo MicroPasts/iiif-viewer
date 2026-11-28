@@ -57,6 +57,7 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
           ${inspector ? `<button type="button" data-action="toggle-json-inspector" aria-expanded="false" aria-controls="${id}-json-inspector" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:text-white transition">Inspector</button>` : ''}
           ${permalink ? `<button type="button" data-action="copy-permalink" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Copy link to current view</button>` : ''}
 
+          <button type="button" data-action="toggle-collection" aria-expanded="false" aria-controls="${id}-collections" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700" hidden>Collections</button>
           <button type="button" data-action="toggle-sidebar" title="Toggle Info Panel (I)" aria-expanded="false" aria-controls="${id}-sidebar" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:hover:bg-purple-700 aria-expanded:border-purple-600 aria-expanded:text-white transition">
             Info
           </button>
@@ -83,6 +84,7 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
 
       <!-- Main Workspace -->
       <div data-el="workspace" class="relative flex-1 min-h-0 flex overflow-hidden">
+        <section id="${id}-collections" data-el="collection-browser" class="iiif-collection-browser" aria-label="Collection browser" hidden></section>
         ${permalink ? `<div data-el="permalink-status" role="status" class="iiif-permalink-status"></div>` : ''}
         <!-- Deep Zoom 2D & 3D Viewport -->
         <div data-el="comparison-stage" class="iiif-comparison-stage flex-1 min-w-0 min-h-0">
