@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Authorization demo - IIIF Viewer</title>
+    <style>
+      body { max-width: 70rem; margin: 2rem auto; padding: 0 1.5rem; font: 1rem system-ui, sans-serif; color: #172554; }
+      button { padding: .5rem 1rem; cursor: pointer; }
+      pre { overflow: auto; padding: 1rem; background: #e2e8f0; }
+    </style>
+    <script type="module" crossorigin src="./assets/auth-demo-QFGTxiOM.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/openseadragon-1AIgNfqS.js">
+    <link rel="modulepreload" crossorigin href="./assets/index-BBO9-3pA.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-tn0RQdqM.css">
+  </head>
+  <body>
+    <main>
+      <a href="./">Back to the main demo</a>
+      <h1>IIIF authorization demo</h1>
+      <p>This simulated Auth 2 provider runs entirely in your browser. Select Sign in, then approve access in the popup. No account or real credentials are involved; this is not an access-control system.</p>
+      <p>Allow popups for this page. The example uses a fake token and intercepts only its own demonstration URLs.</p>
+      <button type="button" id="reset">Reset demo</button>
+      <p id="status" role="status">Loading restricted manifest.</p>
+      <div id="viewer"></div>
+      <h2>Application integration</h2>
+      <p>A real provider must implement the IIIF Auth services and enforce access on its server. The viewer reports access changes without exposing tokens:</p>
+      <pre><code>new IIIFViewer('#viewer', {
+  manifestUrl: 'https://provider.example/manifest',
+  onAuthChange: ({ status, resourceType, error }) =&gt; {
+    console.log(status, resourceType, error);
+  },
+});</code></pre>
+    </main>
+  </body>
+</html>

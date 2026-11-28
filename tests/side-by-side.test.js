@@ -40,6 +40,7 @@ function makeOsd() {
       panTo: vi.fn(),
     },
     addHandler: (name, fn) => handlers.set(name, fn),
+    setAjaxHeaders: vi.fn(),
     removeHandler: vi.fn((name) => handlers.delete(name)),
     emit: (name) => handlers.get(name)?.(),
   };

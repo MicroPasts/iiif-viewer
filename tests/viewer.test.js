@@ -54,6 +54,28 @@ afterEach(() => {
 });
 
 describe('IIIF viewer', () => {
+  it('cancels pending image authorization when replacing a manifest with a collection', async () => {
+    viewer = new IIIFViewer(container, { manifest });
+    let finish;
+    vi.spyOn(viewer.imageAccess, 'resolve').mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    viewer.state.manifest.canvases[0].image.infoJsonUrl = 'https://example.test/image/info.json';
+    await viewer.goToCanvas(0);
+    mocks.osd.open.mockClear();
+    await viewer.setManifest({ type: 'Collection', label: 'New collection', items: [] });
+    finish({ source: 'https://example.test/image/info.json', protectedResource: false });
+    await Promise.resolve();
+    expect(mocks.osd.open).not.toHaveBeenCalled();
+    expect(viewer.state.manifest).toBeNull();
+  });
+
+  it('closes the previous image when the selected canvas has no image source', async () => {
+    viewer = new IIIFViewer(container, { manifest });
+    const close = vi.fn();
+    mocks.osd.osd = { close };
+    await viewer.setManifest({ type: 'Manifest', items: [{ type: 'Canvas', id: 'empty' }] });
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it('browses remote and embedded collections using proxy and fetch options', async () => {
     const root = { type: 'Collection', id: 'https://example.test/root/', label: { en: ['Series'] }, items: [
       { type: 'Collection', id: 'sub', label: { en: ['Volumes'] } },

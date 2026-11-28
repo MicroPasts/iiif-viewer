@@ -52,7 +52,7 @@ export class OsdController {
     this.osd.addHandler('flip', this.onFlip);
   }
 
-  open(tileSource, annotations = [], focusAnnotation = null) {
+  open(tileSource, annotations = [], focusAnnotation = null, access = null) {
     this.clearAnnotations();
     const generation = this.imageGeneration;
     this.pendingAnnotations = annotations.filter((a) => Array.isArray(a.xywh) && a.xywh.length === 4);
@@ -72,7 +72,13 @@ export class OsdController {
     };
     this.pendingAnnotationHandler = handler;
     this.osd.addHandler('open', handler);
-    this.osd.open(tileSource);
+    this.osd.open(access ? {
+      tileSource,
+      crossOriginPolicy: access.protectedResource ? 'use-credentials' : 'Anonymous',
+      ajaxWithCredentials: Boolean(access.protectedResource),
+      loadTilesWithAjax: Boolean(access.bearer),
+      ajaxHeaders: access.bearer ? { Authorization: `Bearer ${access.bearer}` } : {},
+    } : tileSource);
   }
 
   clearAnnotations() {

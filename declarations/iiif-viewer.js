@@ -67,6 +67,7 @@
  * @property {string | null} [serviceUrl]
  * @property {unknown} [serviceProfile]
  * @property {IIIFResource | null} [serviceDetails]
+ * @property {IIIFResource[]} [authServices]
  * @property {string | null} [infoJsonUrl]
  * @property {string | null} [staticUrl]
  */
@@ -86,6 +87,7 @@
  * @property {number | null} duration
  * @property {string | null} poster
  * @property {Array<{url: string, label: string, language: string}>} tracks
+ * @property {IIIFResource[]} authServices
  */
 /**
  * @typedef {object} CanvasBase
@@ -138,6 +140,13 @@
  */
 /** @typedef {{destroy?: () => void, setTheme?: (theme: ViewerTheme) => void, handleResize?: () => void}} SceneViewer */
 /**
+ * @typedef {object} AuthChangeEvent
+ * @property {'unauthorized' | 'forbidden' | 'authorized' | 'error'} status
+ * @property {'manifest' | 'image' | 'media'} resourceType
+ * @property {IIIFResource | null} service
+ * @property {Error | null} error
+ */
+/**
  * @typedef {object} IIIFViewerOptions
  * @property {string} [manifestUrl]
  * @property {string} [url]
@@ -174,6 +183,7 @@
  * @property {(canvas: NormalizedCanvas, index: number) => void} [onCanvasChange]
  * @property {(feature: IIIFResource, meta: {canvasIndex?: number | null}) => void} [onSelectLocation]
  * @property {(change: CompareChangeEvent) => void} [onCompareChange]
+ * @property {(change: AuthChangeEvent) => void} [onAuthChange]
  */
 
 /** Public viewer API. Implementation: {@link ../src/index.js}. */

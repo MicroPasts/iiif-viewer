@@ -41,6 +41,7 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
   - [Share a view](#share-a-view)
   - [Inspect IIIF JSON](#inspect-iiif-json)
   - [Download an image](#download-an-image)
+  - [IIIF authorization](#iiif-authorization)
 - [Instance Methods](#instance-methods)
   - [Keyboard shortcuts](#keyboard-shortcuts)
   - [Accessibility](#accessibility)
@@ -63,10 +64,15 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
 * **Search & Navigation:** Browse thumbnails and nested ranges, or search through a supported IIIF Search API service with a local manifest search fallback. Manifest URLs or IIIF links can also be dropped onto the viewer.
 * **Maps & Languages:** Display manifest and current-canvas `navPlace` features on a MapLibre map. Choose among available metadata languages in the sidebar or set a preferred language programmatically.
 * **Configurable Proxy Routing:** Rewrite manifest, `info.json`, static image, media, model, thumbnail, annotation, search, and `navPlace` URLs through custom prefixes, regex rules, functions, or proxy endpoints via `proxyRoutes`, `proxyUrl`, and `assetProxyUrl`.
+* **IIIF Access Prompts:** Supports common Auth 1 and Auth 2 sign-in flows for manifests, image services and audio/video in both comparison panes, with probe-based redirects and previews where supported.
 * **HTML Metadata Rendering:** Sanitizes HTML inside manifest metadata values, summaries, attributions, and annotations, retaining a limited set of formatting and links.
 * **Fullscreen & Scoped Dark/Light Themes:** Built-in Fullscreen API support (with a fixed-viewport fallback for sandboxed iframes) and isolated `.dark` class theming.
 
 ### Current limitations
+
+* IIIF Auth does not protect 3D models, image-curtain layers, downloads or thumbnails. These require independently accessible URLs or a suitable proxy. The viewer uses the first advertised probe and does not recursively authorize a substitute resource.
+* A bare manifest 401/403 or CORS failure cannot identify an authorization service. Auth 2 probes need CORS access, token services need working cross-site iframe cookies, and sign-in requires popups. Providers and embedding pages must use HTTPS (localhost is permitted for development). Configure any proxy receiving Auth 1 tokens as a trusted credential recipient.
+* Audio/video authorization depends on the provider making the content playable using browser-supported cookies or a suitable proxy. Native media elements cannot send Auth 1 bearer tokens. Third-party cookie restrictions and media/CORS policies can still prevent playback after a successful probe.
 
 * Collection browsing displays supported members present in the collection response. It does not follow paged collection results or automatically expand references; nested collections are fetched when selected. The viewer does not automatically traverse or guard against cyclic collection links.
 * Referenced annotation pages and `navPlace` collections are fetched when needed; inaccessible or unsupported references may not appear. Overlays support rectangular `xywh` regions, not arbitrary annotation selectors.
@@ -84,6 +90,8 @@ When a Collection is loaded through `manifestUrl` / `url`, `manifest` / `data`, 
 Try **Browse a collection** in the [demo](https://micropasts.github.io/iiif-viewer/#configuration-examples) to navigate a nested collection and open a sample manifest.
 
 Referenced collections and manifests use the `manifest` proxy route (or `proxyUrl`) and `fetchOptions`; thumbnails use the `thumbnail` route (or `assetProxyUrl`). Relative member IDs are resolved against the collection ID or source URL. Remote servers must permit the configured cross-origin requests. Inline member resources with full content do not require a fetch. `onManifestLoad` and `onCanvasChange` fire for selected manifests and canvases, not for collections.
+
+Remote collection requests use the same authorization prompts as manifests, including compatible collection substitutes. Authorization events for collections use `resourceType: 'manifest'`; selecting an inline collection does not probe its services.
 
 * **Metadata:** View the manifest summary, metadata, attribution, rights, related links, and technical details. Long summaries can be expanded. The language selector is offered when multiple languages are found in the manifest label, summary, or metadata.
 * **Index:** Navigate supported structural ranges and nested ranges by selecting an entry; temporal range targets seek AV canvases.
@@ -445,6 +453,7 @@ onBeforeUnmount(() => viewer?.destroy());
 | `externalViewers` | `false \| object` | Universal Viewer and Tify | Hide, append to, or replace links in the Metadata tab. See [Configure external viewer links](#configure-external-viewer-links). |
 | `initialCanvas` | `number` | `0` | Zero-based index of the initial canvas or 3D scene to display. |
 | `fetchOptions` | `RequestInit` | `{}` | Optional manifest, collection and search `fetch` options (such as `credentials` or custom `headers`); the viewer supplies its own abort signal. |
+| `onAuthChange` | `function` | `null` | Called with `{ status, resourceType, service, error }` for manifest, image and media access changes in either pane. Status is `unauthorized`, `forbidden`, `authorized`, or `error`; tokens are not included. |
 | `onSelectScene` | `function` | `null` | Optional callback `(container, sceneData, meta) => instance` for custom 3D scene rendering. |
 | `onManifestLoad` | `function` | `null` | Called as `(parsedManifest, rawManifest)` after parsing, before all resources necessarily finish loading. |
 | `onCanvasChange` | `function` | `null` | Called as `(canvas, index)` when a canvas or scene is selected. |
@@ -523,6 +532,16 @@ Sizes advertised in the manifest and image-service `info.json` are listed, along
 The separate full-resolution download does not include layers, rotation, flips or filters. For a static image it downloads the manifest image file; for an IIIF service it requests the full-resolution JPEG, which is a service derivative and not necessarily the archival original. Both are subject to `maxWidth`, `maxHeight`, `excludeSizes` and service limits, but not `maxPixels` (which limits canvas exports). The true original file is not generally exposed by an IIIF image service. Composite exports of partial-canvas painting images and 3D scenes are not supported. Requests use image proxy routing; the image service and all selected layers must allow browser CORS access. Errors are shown in the panel. Exporting does not grant permission to reuse an image: consult the provider's rights and terms.
 
 ---
+
+### IIIF authorization
+
+When an access-controlled manifest or image information response advertises IIIF Auth 1 or Auth 2 services, the viewer can show a sign-in or retry prompt. Auth 2 probes on canvas and audio/video painting bodies are also checked before playback. Where a probe provides a compatible `location` or substitute, the viewer displays it; denied access remains visible as a non-blocking prompt when a preview is available. Auth 1 image services can use bearer tokens for information and tile requests; tile requests are scoped to the image service origin.
+
+The viewer opens the provider's sign-in page in a separate window and requests a token from its token service in a hidden iframe. Tokens stay in memory and are cleared on destruction. When a provider advertises a logout service, a sign-out button opens its logout page and clears the corresponding token. `onAuthChange` notifies the host about access changes without including the token.
+
+Auth services must be reachable over HTTPS (HTTP localhost is allowed for development). Cross-origin providers must configure CORS and, for cookie-based content, credentialed CORS. Popups and third-party cookies may need to be allowed. Auth 1 bearer requests do not follow redirects for manifests or image information; an image service's advertised tile base must share the resolved information URL's origin. Proxy endpoints receiving credentials must be trusted. The browser may reject media, cookies or codecs even after a successful probe.
+
+The [authorization demo](https://micropasts.github.io/iiif-viewer/auth-demo.html) simulates a provider in the browser; it is not a real access-control server.
 
 ## Instance Methods
 

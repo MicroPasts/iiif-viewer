@@ -3,7 +3,7 @@ import '@micropasts/iiif-viewer/style.css';
 import type {
   IIIFViewerOptions, ProxyRouteRule, ProxyRouteResolver, InspectionToolsOptions,
   ImageDownloadOptions, ExternalViewersOptions, PermalinkOptions, CompareChangeEvent,
-  ParsedManifest, NormalizedCanvas, ParsedCollection, NormalizedCollectionItem,
+  ParsedManifest, NormalizedCanvas, ParsedCollection, NormalizedCollectionItem, AuthChangeEvent,
 } from '@micropasts/iiif-viewer';
 
 const rule: ProxyRouteRule = { match: /^https:/, replace: '/proxy/', types: ['image', 'media'] };
@@ -36,6 +36,7 @@ const options: IIIFViewerOptions = {
   },
   onSelectLocation: (feature, meta) => { feature.type; meta.canvasIndex?.toFixed(); },
   onCompareChange: (event: CompareChangeEvent) => { event.secondaryManifest?.label.toUpperCase(); },
+  onAuthChange: (event: AuthChangeEvent) => { event.status.toUpperCase(); event.error?.message; event.service?.id; },
 };
 
 const viewer = new IIIFViewer(document.createElement('div'), options);

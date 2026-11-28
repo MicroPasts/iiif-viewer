@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
           input: {
             index: resolve(__dirname, 'index.html'),
             'shadow-demo': resolve(__dirname, 'shadow-demo.html'),
+            'auth-demo': resolve(__dirname, 'auth-demo.html'),
           },
           output: {
             manualChunks: {
