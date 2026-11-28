@@ -23,6 +23,7 @@ The development server serves the demo. See the [README](./README.md) for usage,
 - Consider IIIF Presentation versions, language maps, resource URLs, CORS, and proxy routing when changing manifest handling.
 - Clean up event listeners, network requests, map instances, and WebGL resources when changing component lifecycles.
 - Add focused tests for behavior you change, including relevant failure or edge cases. Keep test fixtures local and free of private data.
+- Keep the declaration-only public API in `declarations/iiif-viewer.js` and the TypeScript consumer fixtures in sync when changing public options, callbacks, or methods.
 - Update the README and any related documentation when behavior or the public API changes.
 
 ## Testing and building
@@ -34,6 +35,7 @@ npm test
 npx playwright install chromium
 npm run test:e2e
 npm run build
+npm run test:types
 npm run build:docs
 ```
 

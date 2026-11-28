@@ -30,6 +30,7 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
   - [Using Custom Proxy Routes (Local Dev / CORS)](#using-custom-proxy-routes-local-dev--cors)
   - [Passing an Inline Manifest Object](#passing-an-inline-manifest-object)
 - [Framework Integration Examples](#framework-integration-examples)
+  - [TypeScript](#typescript)
   - [UMD Script Tag](#umd-script-tag)
   - [React](#react)
   - [Vue 3](#vue-3)
@@ -287,6 +288,30 @@ If both `manifest` and `manifestUrl` are supplied, the inline manifest takes pre
 ---
 
 ## Framework Integration Examples
+
+### TypeScript
+
+The package ships TypeScript declarations; the viewer itself remains JavaScript.
+Import the viewer and any needed option or callback types:
+
+```ts
+import { IIIFViewer } from '@micropasts/iiif-viewer';
+import type { IIIFViewerOptions, NormalizedCanvas } from '@micropasts/iiif-viewer';
+
+const options: IIIFViewerOptions = {
+  manifestUrl: 'https://example.org/manifest.json',
+  themeVars: { '--iiif-accent': '#7e22ce' },
+  onCanvasChange(canvas: NormalizedCanvas, index: number) {
+    console.log(index, canvas.label);
+  },
+};
+const viewer = new IIIFViewer('#viewer', options);
+// Call viewer.destroy() when the viewer is no longer needed.
+```
+
+Declarations are built into `dist/` and resolved through the package's ESM and
+CommonJS exports. Run `npm run build` followed by `npm run test:types` to check
+the public types against TypeScript consumer examples.
 
 ### UMD Script Tag
 
