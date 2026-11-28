@@ -118,6 +118,34 @@ test('plays and seeks temporal media canvases and cleans up on navigation', asyn
   const video = page.locator('#viewer video');
   await expect(video).toBeVisible();
   await expect.poll(() => video.evaluate((element) => element.videoWidth)).toBe(32);
+  const stage = page.locator('[data-el="media-container"]');
+  const sizes = await video.evaluate((element) => {
+    const video = element.getBoundingClientRect();
+    const stage = element.closest('[data-el="media-container"]').getBoundingClientRect();
+    return { videoWidth: video.width, videoHeight: video.height, stageWidth: stage.width, stageHeight: stage.height,
+      fit: getComputedStyle(element).objectFit };
+  });
+  expect(sizes.videoWidth).toBeCloseTo(sizes.stageWidth, 0);
+  expect(sizes.videoHeight).toBeCloseTo(sizes.stageHeight, 0);
+  expect(sizes.fit).toBe('contain');
+  await stage.getByRole('button', { name: 'Video fullscreen' }).click();
+  await expect(stage.getByRole('button', { name: 'Exit video fullscreen' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => page.evaluate(() => window.viewer.fullscreen.isFullscreen)).toBe(false);
+  await expect.poll(() => video.evaluate((element) => Math.round(element.clientWidth))).toBe(1280);
+  await expect(stage.getByRole('group', { name: 'Playback controls' })).toBeVisible();
+  await stage.getByRole('button', { name: 'Exit video fullscreen' }).click();
+  await expect(stage.getByRole('button', { name: 'Video fullscreen' })).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.viewer.fullscreen.isFullscreen)).toBe(true);
+  await stage.getByRole('button', { name: 'Video fullscreen' }).click();
+  await expect(stage.getByRole('button', { name: 'Exit video fullscreen' })).toBeVisible();
+  await stage.getByRole('button', { name: 'Exit video fullscreen' }).click();
+  await expect.poll(() => page.evaluate(() => window.viewer.fullscreen.isFullscreen)).toBe(true);
+  await stage.getByRole('button', { name: 'Video fullscreen' }).click();
+  await expect(stage.getByRole('button', { name: 'Exit video fullscreen' })).toBeVisible();
+  await page.evaluate(() => window.viewer.exitFullscreen());
+  await expect.poll(() => page.evaluate(() => window.viewer.fullscreen.isFullscreen)).toBe(false);
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
   await video.evaluate((element) => element.play());
   await expect.poll(() => video.evaluate((element) => element.currentTime)).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.previousAudio.paused && !window.previousAudio.isConnected && !window.previousAudio.querySelector('source'))).toBe(true);
@@ -144,4 +172,38 @@ test('reports media load failures in the viewer', async ({ page }) => {
       items: [{ items: [{ motivation: 'painting', body: { type: 'Video', id: '/missing-media.mp4', format: 'video/mp4' } }] }] }],
   }));
   await expect(page.locator('[data-el="media-container"] [role="alert"]')).toContainText('Unable to load media');
+});
+
+test('exits video fullscreen when a comparison pane closes or the viewer is destroyed', async ({ page }) => {
+  await page.goto('/e2e/fixture.html?sideBySide');
+  await page.evaluate(() => window.viewer.setManifest({
+    type: 'Manifest', items: ['one', 'two'].map((id) => ({
+      type: 'Canvas', id,
+      items: [{ items: [{ motivation: 'painting', body: { type: 'Video', id: '/missing-video.mp4', format: 'video/mp4' } }] }],
+    })),
+  }));
+  await page.locator('[data-action="toggle-compare"]').click();
+  const secondary = page.locator('[data-compare="media"]');
+  await secondary.getByRole('button', { name: 'Video fullscreen' }).click();
+  await expect(secondary.getByRole('button', { name: 'Exit video fullscreen' })).toBeVisible();
+  await page.evaluate(() => window.viewer.exitSideBySide());
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
+  await expect.poll(() => page.evaluate(() => window.viewer.fullscreen.isFullscreen)).toBe(false);
+  const primary = page.locator('[data-el="media-container"]');
+  await primary.getByRole('button', { name: 'Video fullscreen' }).click();
+  await expect(primary.getByRole('button', { name: 'Exit video fullscreen' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(primary.getByRole('button', { name: 'Video fullscreen' })).toBeVisible();
+  await primary.getByRole('button', { name: 'Video fullscreen' }).click();
+  await expect(primary.getByRole('button', { name: 'Exit video fullscreen' })).toBeVisible();
+  await page.evaluate(() => window.viewer.goToCanvas(1));
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
+  await expect.poll(() => page.evaluate(() => window.viewer.fullscreen.isFullscreen)).toBe(false);
+  await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.viewer.fullscreen.isFullscreen)).toBe(true);
+  await primary.getByRole('button', { name: 'Video fullscreen' }).click();
+  await expect(primary.getByRole('button', { name: 'Exit video fullscreen' })).toBeVisible();
+  await page.evaluate(() => window.viewer.destroy());
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
+  await expect(page.locator('#viewer video')).toHaveCount(0);
 });

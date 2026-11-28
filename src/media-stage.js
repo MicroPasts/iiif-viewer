@@ -5,6 +5,7 @@ export class MediaStage {
     this.container = container;
     this.abort = new AbortController();
     const { media } = item;
+    this.isVideo = media.type === 'video';
     const player = document.createElement(media.type);
     this.player = player;
     player.preload = 'metadata';
@@ -67,6 +68,9 @@ export class MediaStage {
             </select></label>
           </div>
         </details>
+        ${this.isVideo ? `<button type="button" data-media="fullscreen" aria-label="Video fullscreen" title="Video fullscreen">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5m6 0h5v5M20 15v5h-5M9 20H4v-5"></path></svg>
+        </button>` : ''}
       </div>`;
     const options = controls.querySelector('.iiif-media-options-panel');
     if (tracks.length) {
@@ -183,7 +187,41 @@ export class MediaStage {
       this.error.textContent = 'Unable to load media. Check the URL, CORS permissions and browser codec support.';
     }, { signal: this.abort.signal });
     if (!media.url) this.error.textContent = 'This canvas has no media URL.';
-    container.replaceChildren(presentation, controls, this.status, this.error);
+    if (this.isVideo) {
+      const surface = document.createElement('div');
+      surface.className = 'iiif-video-surface';
+      surface.append(presentation, controls, this.status, this.error);
+      container.classList.add('iiif-media-video-stage');
+      container.replaceChildren(surface);
+      this.surface = surface;
+      const root = surface.getRootNode();
+      const button = controls.querySelector('[data-media="fullscreen"]');
+      const isFullscreen = () => root.fullscreenElement === surface;
+      const updateFullscreen = () => {
+        const active = isFullscreen();
+        const label = active ? 'Exit video fullscreen' : 'Video fullscreen';
+        button.setAttribute('aria-label', label);
+        button.setAttribute('aria-pressed', String(active));
+        button.title = button.disabled ? 'Video fullscreen is unavailable in this browser or frame' : label;
+      };
+      button.disabled = !surface.requestFullscreen || !document.fullscreenEnabled;
+      document.addEventListener('fullscreenchange', updateFullscreen, { signal });
+      button.addEventListener('click', async () => {
+        try {
+          if (isFullscreen()) await document.exitFullscreen();
+          else {
+            await surface.requestFullscreen();
+            if (signal.aborted && isFullscreen()) await document.exitFullscreen();
+          }
+        } catch {
+          if (!signal.aborted) this.error.textContent = 'Unable to change video fullscreen. Check browser and frame permissions.';
+          else console.error('Unable to exit video fullscreen during cleanup.');
+        }
+      }, { signal });
+      updateFullscreen();
+    } else {
+      container.replaceChildren(presentation, controls, this.status, this.error);
+    }
   }
 
   seek(fragment) {
@@ -202,6 +240,9 @@ export class MediaStage {
   }
 
   destroy() {
+    if (this.surface && this.surface.getRootNode().fullscreenElement === this.surface) {
+      document.exitFullscreen().catch((error) => console.error('Unable to exit video fullscreen during cleanup.', error));
+    }
     this.abort.abort();
     this.pendingSeek?.abort();
     this.player.pause();
@@ -209,5 +250,6 @@ export class MediaStage {
     this.player.replaceChildren();
     this.player.load();
     this.container.replaceChildren();
+    this.container.classList.remove('iiif-media-video-stage');
   }
 }
