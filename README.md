@@ -531,6 +531,8 @@ In narrow 3D viewer areas, the controls are collapsed behind **3D controls** to 
 
 The viewer includes labeled controls, visible keyboard focus, status announcements, and keyboard and non-drag alternatives for image, model, and map navigation. These measures do not by themselves establish WCAG conformance: integrators should provide meaningful descriptions of visual content, check contrast and responsive layouts in their host page, and test with keyboard and assistive technologies. External maps, custom 3D renderers, and manifest content may introduce additional accessibility issues.
 
+See the [accessibility statement](./ACCESSIBILITY.md) for known limitations, testing, and how to report a barrier.
+
 ---
 
 ## Local Development & GitHub Pages Build
