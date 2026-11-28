@@ -1,7 +1,7 @@
 import { formatTime } from './temporal.js';
 
 export class MediaStage {
-  constructor(container, item, resolveUrl) {
+  constructor(container, item, resolveUrl, { credentials = false, onError = null } = {}) {
     this.container = container;
     this.abort = new AbortController();
     const { media } = item;
@@ -11,7 +11,8 @@ export class MediaStage {
     player.preload = 'metadata';
     if (media.type === 'video') player.playsInline = true;
     player.setAttribute('aria-label', item.label);
-    if (media.tracks.length) player.crossOrigin = 'anonymous';
+    if (credentials) player.crossOrigin = 'use-credentials';
+    else if (media.tracks.length) player.crossOrigin = 'anonymous';
     if (media.type === 'video' && media.poster) player.poster = resolveUrl(media.poster, 'thumbnail');
     const source = document.createElement('source');
     if (media.url) source.src = resolveUrl(media.url, 'media');
@@ -180,12 +181,16 @@ export class MediaStage {
     this.error = document.createElement('p');
     this.error.setAttribute('role', 'alert');
     this.error.className = 'iiif-media-error';
-    player.addEventListener('error', () => {
+    let reportedError = false;
+    const reportError = () => {
       this.error.textContent = 'Unable to load media. Check the URL, CORS permissions and browser codec support.';
-    }, { signal: this.abort.signal });
-    source.addEventListener('error', () => {
-      this.error.textContent = 'Unable to load media. Check the URL, CORS permissions and browser codec support.';
-    }, { signal: this.abort.signal });
+      if (!reportedError) {
+        reportedError = true;
+        onError?.();
+      }
+    };
+    player.addEventListener('error', reportError, { signal: this.abort.signal });
+    source.addEventListener('error', reportError, { signal: this.abort.signal });
     if (!media.url) this.error.textContent = 'This canvas has no media URL.';
     if (this.isVideo) {
       const surface = document.createElement('div');

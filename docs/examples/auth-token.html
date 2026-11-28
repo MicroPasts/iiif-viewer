@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><title>Demonstration token</title></head>
+  <body>
+    <script>
+      const params = new URLSearchParams(location.search);
+      if (params.get('origin') === location.origin && params.get('messageId')) {
+        parent.postMessage({
+          messageId: params.get('messageId'),
+          ...(localStorage.getItem('iiif-auth-demo-approved') === 'yes' ? { accessToken: 'demo-token' } : {}),
+        }, location.origin);
+      }
+    </script>
+  </body>
+</html>

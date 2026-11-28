@@ -22,6 +22,10 @@ import { configureSidebarTabs } from './sidebar-tabs.js';
 import { SideBySide } from './side-by-side.js';
 import { activeElement } from './focus.js';
 import { MediaStage } from './media-stage.js';
+import { AuthPrompt } from './auth-prompt.js';
+import { ImageAccess } from './image-access.js';
+import { inspectMediaAccess, inspectMediaFailure } from './media-access.js';
+import { manifestReplacement, fetchManifestReplacement } from './manifest-access.js';
 
 function extractDroppedManifestUrl(dataTransfer) {
   if (!dataTransfer) return null;
@@ -98,6 +102,7 @@ export class IIIFViewer {
       onCanvasChange: options.onCanvasChange || null,
       onSelectLocation: options.onSelectLocation || null,
       onCompareChange: options.onCompareChange || null,
+      onAuthChange: options.onAuthChange || null,
     };
 
     this.state = {
@@ -194,6 +199,10 @@ export class IIIFViewer {
 
     this.shadowRoot.append(this.styleElement, this.wrapper);
     this.setTheme(this.state.theme);
+    this.authTokens = new Map();
+    this.authPrompt = new AuthPrompt(this);
+    this.mediaAuthPrompt = new AuthPrompt(this, { resourceType: 'media' });
+    this.imageAccess = new ImageAccess(this);
 
     this.osdController = new OsdController(
       this.wrapper.querySelector('[data-el="osd-container"]'),
@@ -615,8 +624,9 @@ export class IIIFViewer {
     }
   }
 
-  async loadManifest(url, { permalinkState = null } = {}) {
+  async loadManifest(url, { permalinkState = null, authAccess = null } = {}) {
     this.exitSideBySide();
+    this.authPrompt.clear();
     this.state.currentUrl = url;
     const input = this.wrapper.querySelector('[data-el="url-input"]');
     if (input) input.value = url;
@@ -638,11 +648,51 @@ export class IIIFViewer {
       }
 
       const targetUrl = this.resolveUrl(url, 'manifest');
+      if (authAccess?.version === 1 && authAccess.token) {
+        const token = this.authPrompt.session.tokenFor(authAccess.token);
+        if (token) {
+          const headers = new Headers(fetchOpts.headers);
+          headers.set('Authorization', `Bearer ${token}`);
+          fetchOpts.headers = headers;
+          fetchOpts.redirect = 'error';
+        }
+      } else if (authAccess?.version === 2) {
+        fetchOpts.credentials = 'include';
+      }
       const res = await fetch(targetUrl, fetchOpts);
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
-      const json = await res.json();
+      if (!res.ok && ![401, 403].includes(res.status)) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+      let json;
+      if (res.ok) json = await res.json();
+      else {
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('json')) throw new Error(`HTTP ${res.status}: ${res.statusText || 'Access denied'}`);
+        json = await res.json();
+      }
       if (controller.signal.aborted) return;
-      this.setManifest(json, { sourceUrl: url, permalinkState });
+      let accessForRetry = null;
+      let replacement = null;
+      const restricted = await this.authPrompt.inspect(json, {
+        status: res.status,
+        onResult: (result) => { replacement = manifestReplacement(result); },
+        onAuthorized: (access) => { accessForRetry = access; },
+        retry: () => this.loadManifest(url, { permalinkState, authAccess: accessForRetry }),
+      });
+      if (controller.signal.aborted) return;
+      if (replacement) {
+        const preview = await fetchManifestReplacement(this, replacement, controller.signal);
+        if (controller.signal.aborted) return;
+        await this.setManifest(preview, { sourceUrl: url, permalinkState });
+        return;
+      }
+      if (!res.ok) {
+        if (!restricted) throw new Error(`HTTP ${res.status}: ${res.statusText || 'Access denied'}`);
+        return;
+      }
+      await this.setManifest(json, { sourceUrl: url, permalinkState });
+      if (!controller.signal.aborted && authAccess?.logout && authAccess.token &&
+          this.authPrompt.session.tokenFor(authAccess.token) && this.authPrompt.element.hidden) {
+        this.authPrompt.showSignOut(authAccess, () => this.loadManifest(url, { permalinkState }));
+      }
     } catch (err) {
       if (err.name === 'AbortError') return;
       const isCorsOrNetwork =
@@ -662,7 +712,10 @@ export class IIIFViewer {
   async setManifest(jsonOrString, { sourceUrl = null, permalinkState = null, compareSwap = false, canvasIndex = null } = {}) {
     try {
       if (!compareSwap) this.exitSideBySide();
-      if (sourceUrl === null) this.fetchAbortController?.abort();
+      if (sourceUrl === null) {
+        this.fetchAbortController?.abort();
+        this.authPrompt.clear();
+      }
       const raw = typeof jsonOrString === 'string' ? JSON.parse(jsonOrString) : jsonOrString;
       const language = permalinkState?.language || this.state.language;
       const parsed = parseIIIFManifest(raw, language);
@@ -828,6 +881,10 @@ export class IIIFViewer {
       this.renderSidebar();
       return;
     }
+    this.mediaAuthPrompt.clear();
+    this.imageAccess.clear();
+    const mediaGeneration = (this.mediaAuthGeneration || 0) + 1;
+    this.mediaAuthGeneration = mediaGeneration;
     this.destroyMedia();
     mediaEl.classList.add('hidden');
     if (item.kind === 'media') {
@@ -837,9 +894,34 @@ export class IIIFViewer {
       osdEl.classList.add('hidden');
       sceneEl.classList.add('hidden');
       mediaEl.classList.remove('hidden');
-      this.activeMedia = new MediaStage(mediaEl, item, (url, type) => this.resolveUrl(url, type));
-      this.mediaCanvas = item;
-      if (temporal) this.activeMedia.seek(temporal);
+      const mountMedia = (replacement = null, credentials = false) => {
+        if (this.mediaAuthGeneration !== mediaGeneration || !(replacement?.url || item.media.url)) return;
+        this.destroyMedia();
+        const displayed = replacement ? { ...item, media: { ...item.media, ...replacement } } : item;
+        this.activeMedia = new MediaStage(mediaEl, displayed, (url, type) => this.resolveUrl(url, type), {
+          credentials,
+          onError: () => {
+            if (replacement || this.mediaAuthGeneration !== mediaGeneration) return;
+            inspectMediaFailure(this.mediaAuthPrompt, item, () => this.goToCanvas(index, { temporal }))
+              .catch((error) => {
+                if (error.name !== 'AbortError' && this.mediaAuthGeneration === mediaGeneration) this.setError(`Media authorization failed: ${error.message}`);
+              });
+          },
+        });
+        this.mediaCanvas = item;
+        if (temporal) this.activeMedia.seek(temporal);
+      };
+      if (item.media.authServices.length) {
+        inspectMediaAccess(this.mediaAuthPrompt, item, () => this.goToCanvas(index, { temporal }))
+          .then(({ restricted, replacement }) => {
+          if (this.mediaAuthGeneration !== mediaGeneration) return;
+          if (!restricted || replacement) mountMedia(replacement, !restricted && !replacement);
+        }).catch((error) => {
+          if (error.name !== 'AbortError' && this.mediaAuthGeneration === mediaGeneration) this.setError(`Media authorization failed: ${error.message}`);
+        });
+      } else {
+        mountMedia();
+      }
       const focusedControl = zoomControls?.contains(activeElement(this.wrapper)) || filterBar?.contains(activeElement(this.wrapper));
       if (focusedControl) this.wrapper.querySelector('[data-el="viewer-root"]')?.focus();
     } else if (item.kind === 'scene' && item.scene?.modelUrl) {
@@ -861,22 +943,28 @@ export class IIIFViewer {
       zoomControls?.classList.remove('hidden');
       zoomControls?.classList.add('inline-flex');
 
-      const tileSource = item.image.infoJsonUrl
-        ? this.resolveUrl(item.image.infoJsonUrl, 'image')
-        : item.image.staticUrl
-          ? { type: 'image', url: this.resolveUrl(item.image.staticUrl, 'image') }
-          : null;
-
-      if (tileSource) {
-        if (Array.isArray(exactRegion) && exactRegion.length === 4) {
-          this.osdController.open(tileSource, item.annotations, { xywh: exactRegion, exactView: true });
-        } else if (Array.isArray(focusRegion) && focusRegion.length === 4) {
-          this.osdController.open(tileSource, item.annotations, { xywh: focusRegion });
-        } else {
-          this.osdController.open(tileSource, item.annotations);
-        }
+      const openImage = (result) => {
+        if (this.mediaAuthGeneration !== mediaGeneration || !result) return;
+        const { source: tileSource, protectedResource, bearer } = result;
+        const access = protectedResource || bearer ? { protectedResource, bearer } : null;
+        const focus = Array.isArray(exactRegion) && exactRegion.length === 4
+          ? { xywh: exactRegion, exactView: true }
+          : Array.isArray(focusRegion) && focusRegion.length === 4 ? { xywh: focusRegion } : null;
+        if (access) this.osdController.open(tileSource, item.annotations, focus, access);
+        else if (focus) this.osdController.open(tileSource, item.annotations, focus);
+        else this.osdController.open(tileSource, item.annotations);
+      };
+      if (!item.image.infoJsonUrl && !item.image.authServices?.length) {
+        openImage(item.image.staticUrl
+          ? { source: { type: 'image', url: this.resolveUrl(item.image.staticUrl, 'image') }, protectedResource: false }
+          : null);
       } else {
         this.osdController.clearAnnotations();
+        this.osdController.osd?.close();
+        this.imageAccess.resolve(item, () => this.goToCanvas(index, { focusRegion, exactRegion }))
+          .then(openImage).catch((error) => {
+            if (error.name !== 'AbortError' && this.mediaAuthGeneration === mediaGeneration) this.setError(`Image authorization failed: ${error.message}`);
+          });
       }
     }
 
@@ -1042,6 +1130,11 @@ export class IIIFViewer {
   destroy() {
     this.exitSideBySide();
     this.fetchAbortController?.abort();
+    this.authPrompt?.destroy();
+    this.mediaAuthGeneration = (this.mediaAuthGeneration || 0) + 1;
+    this.mediaAuthPrompt?.destroy();
+    this.imageAccess?.destroy();
+    this.authTokens.clear();
     this.searchController?.destroy();
     this.fullscreen?.destroy();
     this.destroyNavMap();

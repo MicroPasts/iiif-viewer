@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><title>Demonstration sign-in</title></head>
+  <body>
+    <h1>Demonstration sign-in</h1>
+    <p>This simulated provider does not require credentials and does not protect any data.</p>
+    <button type="button" id="approve">Approve demonstration access</button>
+    <script>
+      document.getElementById('approve').addEventListener('click', () => {
+        localStorage.setItem('iiif-auth-demo-approved', 'yes');
+        window.close();
+      });
+    </script>
+  </body>
+</html>

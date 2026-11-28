@@ -3,6 +3,10 @@ import { OsdController } from './osd-controller.js';
 import { ManifestSearchController } from './search-controller.js';
 import { parseIIIFManifest, extractLangValue, parseAnnotationItems, normalizeNavPlace } from './parser.js';
 import { MediaStage } from './media-stage.js';
+import { AuthPrompt } from './auth-prompt.js';
+import { ImageAccess } from './image-access.js';
+import { inspectMediaAccess, inspectMediaFailure } from './media-access.js';
+import { manifestReplacement, fetchManifestReplacement } from './manifest-access.js';
 
 export class SideBySide {
   constructor(viewer) {
@@ -45,6 +49,10 @@ export class SideBySide {
         </section>
       </div>`;
     this.host.hidden = false;
+    const authAnchor = this.host.querySelector('.iiif-compare-header');
+    this.manifestAuth = new AuthPrompt(viewer, { anchor: authAnchor, label: 'Comparison manifest access' });
+    this.mediaAuth = new AuthPrompt(viewer, { resourceType: 'media', anchor: authAnchor, label: 'Comparison media access' });
+    this.imageAccess = new ImageAccess(viewer, { anchor: authAnchor, label: 'Comparison image access' });
     this.stage.classList.add('is-comparing');
     this.search = new ManifestSearchController({
       resolveUrl: (url, type) => viewer.resolveUrl(url, type),
@@ -146,6 +154,7 @@ export class SideBySide {
 
   usePrimary() {
     this.fetchController?.abort();
+    this.manifestAuth.clear();
     this.fetchController = null;
     this.manifest = this.viewer.state.manifest;
     this.raw = this.viewer.state.rawManifest;
@@ -158,8 +167,9 @@ export class SideBySide {
     this.selectCanvas(next < this.manifest.canvases.length ? next : 0);
   }
 
-  async loadManifest(url) {
+  async loadManifest(url, { authAccess = null } = {}) {
     this.fetchController?.abort();
+    this.manifestAuth.clear();
     const controller = new AbortController();
     this.fetchController = controller;
     const error = this.host.querySelector('[data-compare="error"]');
@@ -167,12 +177,40 @@ export class SideBySide {
     try {
       const parsedUrl = new URL(url, window.location.href);
       if (!['http:', 'https:'].includes(parsedUrl.protocol)) throw new Error('Enter an HTTP or HTTPS manifest URL.');
-      const response = await fetch(this.viewer.resolveUrl(url, 'manifest'), {
+      const options = {
         ...this.viewer.options.fetchOptions, signal: controller.signal,
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      const raw = await response.json();
+      };
+      if (authAccess?.version === 1 && authAccess.token) {
+        const token = this.manifestAuth.session.tokenFor(authAccess.token);
+        if (token) {
+          options.headers = new Headers(options.headers);
+          options.headers.set('Authorization', `Bearer ${token}`);
+          options.redirect = 'error';
+        }
+      } else if (authAccess?.version === 2) options.credentials = 'include';
+      const response = await fetch(this.viewer.resolveUrl(url, 'manifest'), options);
+      if (!response.ok && ![401, 403].includes(response.status)) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      if (!response.ok && !(response.headers.get('content-type') || '').includes('json')) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText || 'Access denied'}`);
+      }
+      let raw = await response.json();
       if (controller.signal.aborted) return;
+      let accessForRetry = null;
+      let replacement = null;
+      const restricted = await this.manifestAuth.inspect(raw, {
+        status: response.status,
+        onResult: (result) => { replacement = manifestReplacement(result); },
+        onAuthorized: (access) => { accessForRetry = access; },
+        retry: () => this.loadManifest(url, { authAccess: accessForRetry }),
+      });
+      if (controller.signal.aborted) return;
+      if (replacement) {
+        raw = await fetchManifestReplacement(this.viewer, replacement, controller.signal);
+        if (controller.signal.aborted) return;
+      } else if (!response.ok) {
+        if (!restricted) throw new Error(`HTTP ${response.status}: ${response.statusText || 'Access denied'}`);
+        return;
+      }
       const manifest = parseIIIFManifest(raw, this.viewer.state.language);
       if (!manifest.canvases.length) throw new Error('Manifest contains no displayable canvases or 3D scenes.');
       this.manifest = manifest;
@@ -183,6 +221,10 @@ export class SideBySide {
       this.search.setManifest(raw);
       this.viewer.sidebar.resetSearch();
       this.selectCanvas(0);
+      if (authAccess?.logout && authAccess.token &&
+          this.manifestAuth.session.tokenFor(authAccess.token) && this.manifestAuth.element.hidden) {
+        this.manifestAuth.showSignOut(authAccess, () => this.loadManifest(url));
+      }
     } catch (err) {
       if (controller.signal.aborted) return;
       error.textContent = err instanceof TypeError && /fetch|network/i.test(err.message)
@@ -274,6 +316,8 @@ export class SideBySide {
 
   async renderCanvas(item, focusRegion, temporal) {
     const generation = ++this.generation;
+    this.mediaAuth.clear();
+    this.imageAccess.clear();
     this.modelStats = null;
     this.model?.destroy?.();
     this.model = null;
@@ -290,8 +334,34 @@ export class SideBySide {
     if (item.kind === 'media') {
       this.osd.clearAnnotations();
       this.osd.osd.close();
-      this.media = new MediaStage(media, item, (url, type) => this.viewer.resolveUrl(url, type));
-      if (temporal) this.media.seek(temporal);
+      const mount = (replacement = null, credentials = false) => {
+        if (generation !== this.generation) return;
+        const displayed = replacement ? { ...item, media: { ...item.media, ...replacement } } : item;
+        this.media = new MediaStage(media, displayed, (url, type) => this.viewer.resolveUrl(url, type), {
+          credentials,
+          onError: () => {
+            if (replacement || generation !== this.generation) return;
+            inspectMediaFailure(this.mediaAuth, item, () => this.renderCanvas(item, focusRegion, temporal))
+              .catch((error) => {
+                if (error.name !== 'AbortError' && generation === this.generation) {
+                  this.host.querySelector('[data-compare="error"]').textContent = `Media authorization failed: ${error.message}`;
+                }
+              });
+          },
+        });
+        if (temporal) this.media.seek(temporal);
+      };
+      if (item.media.authServices.length) {
+        try {
+          const { restricted, replacement } = await inspectMediaAccess(
+            this.mediaAuth, item, () => this.renderCanvas(item, focusRegion, temporal));
+          if (!restricted || replacement) mount(replacement, !restricted && !replacement);
+        } catch (error) {
+          if (error.name !== 'AbortError' && generation === this.generation) {
+            this.host.querySelector('[data-compare="error"]').textContent = `Media authorization failed: ${error.message}`;
+          }
+        }
+      } else mount();
     } else if (isScene) {
       this.osd.clearAnnotations();
       const resolvedModelUrl = this.viewer.resolveUrl(item.scene.modelUrl, 'model');
@@ -315,14 +385,27 @@ export class SideBySide {
         if (generation === this.generation) this.host.querySelector('[data-compare="error"]').textContent = `Could not open 3D scene: ${error.message}`;
       }
     } else {
-      const image = item.image;
-      const source = image?.infoJsonUrl ? this.viewer.resolveUrl(image.infoJsonUrl, 'image')
-        : image?.staticUrl ? { type: 'image', url: this.viewer.resolveUrl(image.staticUrl, 'image') } : null;
-      if (source) this.osd.open(source, item.annotations, focusRegion ? { xywh: focusRegion } : null);
-      else {
-        this.osd.clearAnnotations();
-        this.osd.osd.close();
-        this.host.querySelector('[data-compare="error"]').textContent = 'This canvas has no displayable image.';
+      try {
+        const result = !item.image.infoJsonUrl && !item.image.authServices?.length
+          ? item.image.staticUrl
+            ? { source: { type: 'image', url: this.viewer.resolveUrl(item.image.staticUrl, 'image') }, protectedResource: false }
+            : null
+          : await this.imageAccess.resolve(item, () => this.renderCanvas(item, focusRegion, temporal));
+        if (generation !== this.generation) return;
+        if (result) {
+          const access = result.protectedResource || result.bearer
+            ? { protectedResource: result.protectedResource, bearer: result.bearer } : null;
+          if (access) this.osd.open(result.source, item.annotations, focusRegion ? { xywh: focusRegion } : null, access);
+          else this.osd.open(result.source, item.annotations, focusRegion ? { xywh: focusRegion } : null);
+        } else {
+          this.osd.clearAnnotations();
+          this.osd.osd.close();
+          if (this.imageAccess.prompt.element.hidden) this.host.querySelector('[data-compare="error"]').textContent = 'This canvas has no displayable image.';
+        }
+      } catch (error) {
+        if (error.name !== 'AbortError' && generation === this.generation) {
+          this.host.querySelector('[data-compare="error"]').textContent = `Image authorization failed: ${error.message}`;
+        }
       }
     }
     this.viewer.handleViewportResize();
@@ -367,6 +450,9 @@ export class SideBySide {
   async swap() {
     const viewer = this.viewer;
     this.fetchController?.abort();
+    this.manifestAuth.destroy();
+    this.mediaAuth.destroy();
+    this.imageAccess.destroy();
     this.fetchController = null;
     const old = { raw: viewer.state.rawManifest, sourceUrl: viewer.manifestSourceUrl, index: viewer.state.canvasIndex };
     const next = { raw: this.raw, sourceUrl: this.sourceUrl, index: this.index };

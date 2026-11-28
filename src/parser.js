@@ -148,6 +148,7 @@ function normalizeImageSource(canvas, isV3) {
   let staticUrl = null;
   let width = canvas.width || null;
   let height = canvas.height || null;
+  let paintingBody = null;
 
   if (isV3) {
     const annoPages = canvas.items || [];
@@ -160,6 +161,7 @@ function normalizeImageSource(canvas, isV3) {
       if (painting && painting.body) {
         let rawBody = Array.isArray(painting.body) ? painting.body[0] : painting.body;
         if (rawBody?.type === 'Choice') rawBody = rawBody.items?.[0];
+        paintingBody = rawBody?.type === 'SpecificResource' ? rawBody.source : rawBody;
         ({ serviceUrl, serviceProfile, serviceDetails, staticUrl, width, height } =
           extractImageFromPaintingBody(rawBody, width, height));
         break;
@@ -172,6 +174,7 @@ function normalizeImageSource(canvas, isV3) {
       let res = painting.resource;
       if (res['@type'] === 'oa:Choice') res = res.default || (Array.isArray(res.item) ? res.item[0] : res.item);
       if (!res) return { serviceUrl, serviceProfile, infoJsonUrl: null, staticUrl, thumbnail: null, width, height };
+      paintingBody = res;
       staticUrl = res['@id'] || res.id || null;
       width = width || res.width || null;
       height = height || res.height || null;
@@ -181,7 +184,9 @@ function normalizeImageSource(canvas, isV3) {
         : res.service
           ? [res.service]
           : [];
-      const imgService = services[0];
+      const imgService = services.find((service) =>
+        !String(service?.type || service?.['@type'] || '').startsWith('Auth') &&
+        !String(service?.profile || '').includes('/api/auth/'));
       if (imgService) {
         serviceUrl = (imgService['@id'] || imgService.id || '').replace(/\/$/, '');
         serviceProfile = imgService.profile || imgService['@type'] || null;
@@ -198,6 +203,8 @@ function normalizeImageSource(canvas, isV3) {
     serviceUrl,
     serviceProfile,
     serviceDetails,
+    authServices: [canvas, paintingBody, serviceDetails].flatMap((resource) =>
+      Array.isArray(resource?.service) ? resource.service : resource?.service ? [resource.service] : []),
     infoJsonUrl: serviceUrl ? `${serviceUrl}/info.json` : null,
     staticUrl,
     thumbnail,
@@ -252,6 +259,8 @@ function normalizeMedia(canvas, preferredLang) {
     type, url: body.id || body['@id'] || null, format: body.format || '',
     duration: Number.isFinite(canvas.duration) ? canvas.duration : Number.isFinite(body.duration) ? body.duration : null,
     poster: extractItemThumbnail(canvas) || extractItemThumbnail(body), tracks,
+    authServices: [...(Array.isArray(canvas.service) ? canvas.service : canvas.service ? [canvas.service] : []),
+      ...(Array.isArray(body.service) ? body.service : body.service ? [body.service] : [])],
   };
 }
 
@@ -269,7 +278,10 @@ function normalizeCanvasLayers(canvas, isV3, preferredLang) {
         if (!choice || choice.selector || choice.transform) continue;
         const source = extractImageFromPaintingBody(choice);
         if (!isV3 && !source.serviceUrl && choice.service) {
-          const service = Array.isArray(choice.service) ? choice.service[0] : choice.service;
+          const candidates = Array.isArray(choice.service) ? choice.service : [choice.service];
+          const service = candidates.find((candidate) =>
+            !String(candidate?.type || candidate?.['@type'] || '').startsWith('Auth') &&
+            !String(candidate?.profile || '').includes('/api/auth/'));
           source.serviceUrl = (service?.id || service?.['@id'] || '').replace(/\/$/, '') || null;
           source.serviceProfile = service?.profile || service?.['@type'] || null;
           source.serviceDetails = service || null;
