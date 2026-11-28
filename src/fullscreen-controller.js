@@ -43,6 +43,8 @@ export class FullscreenController {
 
     if (document.fullscreenElement === this.host && document.exitFullscreen) {
       try {
+        if (this.host.shadowRoot?.fullscreenElement) await document.exitFullscreen();
+        if (document.fullscreenElement !== this.host) return;
         await document.exitFullscreen();
         return;
       } catch {
@@ -60,6 +62,7 @@ export class FullscreenController {
 
   handleFullscreenChange() {
     if (this.fallback) return;
+    if (this.host.shadowRoot?.fullscreenElement) return;
     const active = document.fullscreenElement === this.host;
     this.applyStyles(active);
   }

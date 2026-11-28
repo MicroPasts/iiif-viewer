@@ -73,3 +73,31 @@ it('keeps themed controls in sync with playback, volume, seeking and errors', as
   expect(stage.error.textContent).toContain('Unable to start playback');
   stage.destroy();
 });
+
+it('reports video fullscreen failures and removes its fullscreen listener', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+  const request = vi.fn().mockRejectedValue(new Error('denied'));
+  Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: request });
+  const host = document.createElement('div');
+  document.body.append(host);
+  try {
+    const stage = new MediaStage(host, { label: 'Film', media: {
+      type: 'video', url: 'film.mp4', format: 'video/mp4', tracks: [],
+    } }, (url) => url);
+    const button = host.querySelector('[data-media="fullscreen"]');
+    expect(button.disabled).toBe(false);
+    button.click();
+    await Promise.resolve();
+    expect(request).toHaveBeenCalledOnce();
+    expect(stage.error.textContent).toContain('Unable to change video fullscreen');
+    stage.destroy();
+    document.dispatchEvent(new Event('fullscreenchange'));
+    expect(host.childNodes).toHaveLength(0);
+  } finally {
+    host.remove();
+    delete document.fullscreenEnabled;
+    delete HTMLElement.prototype.requestFullscreen;
+  }
+});
