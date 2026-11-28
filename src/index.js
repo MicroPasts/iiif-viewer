@@ -5,6 +5,8 @@ import {
   parseAnnotationItems,
   normalizeNavPlace,
   extractLangValue,
+  isIIIFCollection,
+  parseIIIFCollection,
 } from './parser.js';
 import { UrlResolver } from './url-resolver.js';
 import { FullscreenController } from './fullscreen-controller.js';
@@ -26,6 +28,7 @@ import { AuthPrompt } from './auth-prompt.js';
 import { ImageAccess } from './image-access.js';
 import { inspectMediaAccess, inspectMediaFailure } from './media-access.js';
 import { manifestReplacement, fetchManifestReplacement } from './manifest-access.js';
+import { CollectionBrowser } from './collection-browser.js';
 
 function extractDroppedManifestUrl(dataTransfer) {
   if (!dataTransfer) return null;
@@ -58,7 +61,12 @@ function extractDroppedManifestUrl(dataTransfer) {
   return null;
 }
 
+/** IIIF viewer. Public API types are maintained in declarations/iiif-viewer.js. */
 export class IIIFViewer {
+  /**
+   * @param {string | HTMLElement} target
+   * @param {import('../declarations/iiif-viewer.js').IIIFViewerOptions} [options]
+   */
   constructor(target, options = {}) {
     this.container = typeof target === 'string' ? document.querySelector(target) : target;
     if (!this.container) {
@@ -127,6 +135,7 @@ export class IIIFViewer {
     });
 
     this.fetchAbortController = null;
+    this.collectionPath = [];
     this.activeModelViewer = null;
     this.activeNavMap = null;
 
@@ -171,6 +180,7 @@ export class IIIFViewer {
   setProxyRoutes(proxyRoutes) {
     this.options.proxyRoutes = proxyRoutes;
     this.resolver.setProxyRoutes(proxyRoutes);
+    this.renderCollection();
     if (this.state.manifest) {
       this.filmstrip.render(this.state.manifest.canvases, (u, t) => this.resolveUrl(u, t));
       this.goToCanvas(this.state.canvasIndex);
@@ -274,6 +284,18 @@ export class IIIFViewer {
       },
     });
 
+    this.collectionBrowser = new CollectionBrowser(this.wrapper, {
+      onSelect: (index) => this.selectCollectionItem(index),
+      onNavigate: (depth) => {
+        this.fetchAbortController?.abort();
+        this.authPrompt.clear();
+        this.setLoading(false);
+        this.collectionPath = this.collectionPath.slice(0, depth + 1);
+        this.setError(null);
+        this.renderCollection(true);
+      },
+    });
+
     if (this.options.resizableSidebar) {
       this.sidebarResizer = new SidebarResizer(this.wrapper, () => this.handleViewportResize());
     }
@@ -373,6 +395,7 @@ export class IIIFViewer {
 
       const action = actionEl.dataset.action;
       const controller = this.getActivePane().controller;
+      if (action === 'toggle-collection') this.collectionBrowser.setOpen(this.collectionBrowser.host.hidden);
       if (action === 'toggle-compare') {
         try { this.toggleSideBySide(); } catch (error) { this.setError(error.message); }
       }
@@ -563,6 +586,9 @@ export class IIIFViewer {
   setLanguage(lang) {
     this.state.language = lang;
     this.sidebar.selectedLang = lang;
+    this.collectionPath = this.collectionPath.map((collection) =>
+      parseIIIFCollection(collection.raw, lang, collection.baseUrl));
+    this.renderCollection();
     const manifest = this.state.manifest;
     if (!manifest) return;
 
@@ -624,12 +650,10 @@ export class IIIFViewer {
     }
   }
 
-  async loadManifest(url, { permalinkState = null, authAccess = null } = {}) {
+  async loadManifest(url, { permalinkState = null, authAccess = null, collectionNavigation = false, expectedKind = null, collectionParentPath = null } = {}) {
     this.exitSideBySide();
     this.authPrompt.clear();
-    this.state.currentUrl = url;
-    const input = this.wrapper.querySelector('[data-el="url-input"]');
-    if (input) input.value = url;
+    const parentPath = collectionParentPath || this.collectionPath;
 
     this.fetchAbortController?.abort();
     const controller = new AbortController();
@@ -673,28 +697,33 @@ export class IIIFViewer {
       let replacement = null;
       const restricted = await this.authPrompt.inspect(json, {
         status: res.status,
-        onResult: (result) => { replacement = manifestReplacement(result); },
+        onResult: (result) => {
+          const type = json.type || json['@type'];
+          const kind = expectedKind || (isIIIFCollection(json) ? 'collection'
+            : type === 'Manifest' || type === 'sc:Manifest' ? 'manifest' : null);
+          replacement = manifestReplacement(result, kind);
+        },
         onAuthorized: (access) => { accessForRetry = access; },
-        retry: () => this.loadManifest(url, { permalinkState, authAccess: accessForRetry }),
+        retry: () => this.loadManifest(url, { permalinkState, authAccess: accessForRetry, collectionNavigation, expectedKind, collectionParentPath: parentPath }),
       });
       if (controller.signal.aborted) return;
       if (replacement) {
         const preview = await fetchManifestReplacement(this, replacement, controller.signal);
         if (controller.signal.aborted) return;
-        await this.setManifest(preview, { sourceUrl: url, permalinkState });
+        await this.setManifest(preview, { sourceUrl: url, permalinkState, collectionNavigation, expectedKind, collectionParentPath: parentPath });
         return;
       }
       if (!res.ok) {
         if (!restricted) throw new Error(`HTTP ${res.status}: ${res.statusText || 'Access denied'}`);
         return;
       }
-      await this.setManifest(json, { sourceUrl: url, permalinkState });
+      await this.setManifest(json, { sourceUrl: url, permalinkState, collectionNavigation, expectedKind, collectionParentPath: parentPath });
       if (!controller.signal.aborted && authAccess?.logout && authAccess.token &&
           this.authPrompt.session.tokenFor(authAccess.token) && this.authPrompt.element.hidden) {
-        this.authPrompt.showSignOut(authAccess, () => this.loadManifest(url, { permalinkState }));
+        this.authPrompt.showSignOut(authAccess, () => this.loadManifest(url, { permalinkState, collectionNavigation, expectedKind, collectionParentPath: parentPath }));
       }
     } catch (err) {
-      if (err.name === 'AbortError') return;
+      if (controller.signal.aborted || err.name === 'AbortError') return;
       const isCorsOrNetwork =
         err instanceof TypeError && /fetch|network/i.test(err.message);
       this.setError(
@@ -709,7 +738,7 @@ export class IIIFViewer {
     }
   }
 
-  async setManifest(jsonOrString, { sourceUrl = null, permalinkState = null, compareSwap = false, canvasIndex = null } = {}) {
+  async setManifest(jsonOrString, { sourceUrl = null, permalinkState = null, compareSwap = false, canvasIndex = null, collectionNavigation = false, expectedKind = null, collectionBaseUrl = null, collectionParentPath = null } = {}) {
     try {
       if (!compareSwap) this.exitSideBySide();
       if (sourceUrl === null) {
@@ -718,6 +747,28 @@ export class IIIFViewer {
       }
       const raw = typeof jsonOrString === 'string' ? JSON.parse(jsonOrString) : jsonOrString;
       const language = permalinkState?.language || this.state.language;
+      const isCollection = isIIIFCollection(raw);
+      if (expectedKind && (expectedKind === 'collection') !== isCollection) {
+        throw new Error(`The selected resource is not a ${expectedKind}.`);
+      }
+      if (isCollection) {
+        if (permalinkState) throw new Error('A permalink must point to a manifest, not a collection.');
+        const baseUrl = new URL(sourceUrl || collectionBaseUrl || document.baseURI, document.baseURI).href;
+        const collection = parseIIIFCollection(raw, language, baseUrl);
+        if (collectionNavigation) this.collectionPath = [...(collectionParentPath || this.collectionPath), collection];
+        else {
+          this.clearManifest();
+          this.collectionPath = [collection];
+          this.state.currentUrl = sourceUrl || '';
+          const input = this.wrapper.querySelector('[data-el="url-input"]');
+          if (input) input.value = this.state.currentUrl;
+        }
+        this.setError(null);
+        this.renderCollection(true);
+        this.collectionBrowser.setOpen(true);
+        this.collectionBrowser.host.querySelector('h2')?.focus();
+        return;
+      }
       const parsed = parseIIIFManifest(raw, language);
       if (!parsed.canvases.length) {
         throw new Error('Manifest contains no displayable canvases or 3D scenes.');
@@ -727,6 +778,14 @@ export class IIIFViewer {
         throw new Error('The permalink canvas or region is not available in this manifest.');
       }
 
+      if (!collectionNavigation && !compareSwap) {
+        this.collectionPath = [];
+        this.renderCollection();
+      }
+      if (collectionNavigation) this.collectionBrowser.setOpen(false);
+      this.state.currentUrl = sourceUrl || '';
+      const input = this.wrapper.querySelector('[data-el="url-input"]');
+      if (input) input.value = this.state.currentUrl;
       this.destroyNavMap();
       this.osdController.resetTransform();
       if (permalinkState) {
@@ -756,6 +815,9 @@ export class IIIFViewer {
       ) {
         this.state.language = parsed.availableLanguages[0];
         this.sidebar.selectedLang = this.state.language;
+        this.collectionPath = this.collectionPath.map((collection) =>
+          parseIIIFCollection(collection.raw, this.state.language, collection.baseUrl));
+        this.renderCollection();
       }
       this.sidebar.selectedLang = this.state.language;
 
@@ -784,6 +846,61 @@ export class IIIFViewer {
     } catch (err) {
       this.setError(err.message);
     }
+  }
+
+  renderCollection(focus = false) {
+    this.collectionBrowser?.setPath(this.collectionPath, (url, type) => this.resolveUrl(url, type), focus);
+  }
+
+  selectCollectionItem(index) {
+    const item = this.collectionPath.at(-1)?.items[index];
+    if (!item) return;
+    const embedded = item.kind === 'collection'
+      ? ['items', 'collections', 'manifests', 'members'].some((key) => Array.isArray(item.raw[key]))
+      : Array.isArray(item.raw.items) || Array.isArray(item.raw.sequences);
+    if (embedded) {
+      this.fetchAbortController?.abort();
+      this.authPrompt.clear();
+      this.setLoading(false);
+      const parent = this.collectionPath.at(-1);
+      this.setManifest(item.raw, { sourceUrl: item.id, collectionNavigation: true, expectedKind: item.kind,
+        collectionBaseUrl: parent.id || parent.baseUrl });
+    } else if (item.id) {
+      this.loadManifest(item.id, { collectionNavigation: true, expectedKind: item.kind });
+    } else {
+      this.setError('This collection member has no URL or embedded content.');
+    }
+  }
+
+  clearManifest() {
+    this.mediaAuthGeneration = (this.mediaAuthGeneration || 0) + 1;
+    this.mediaAuthPrompt.clear();
+    this.imageAccess.clear();
+    this.destroyNavMap();
+    this.destroyMedia();
+    this.destroySceneViewer();
+    this.inspectionTools?.setCanvas(null, 0);
+    this.osdController.clearAnnotations();
+    this.osdController.osd?.close();
+    this.inspectionTools?.resetManifest();
+    this.imageDownload?.setCanvas(null);
+    this.state.manifest = null;
+    this.state.rawManifest = null;
+    this.state.modelStats = null;
+    this.manifestSourceUrl = null;
+    this.transformCanvas = null;
+    this.searchController.setManifest(null);
+    this.sidebar.resetSearch();
+    this.jsonInspector?.setManifest(null, null);
+    this.filmstrip.render([]);
+    this.wrapper.querySelector('[data-el="sidebar-content"]').replaceChildren();
+    this.wrapper.querySelector('[data-el="manifest-title"]').textContent = '';
+    this.wrapper.querySelector('[data-el="version-badge"]').classList.add('hidden');
+    this.wrapper.querySelector('[data-el="pager-controls"]').classList.add('hidden');
+    this.wrapper.querySelector('[data-el="scene-container"]').classList.add('hidden');
+    this.wrapper.querySelector('[data-el="media-container"]').classList.add('hidden');
+    this.wrapper.querySelector('[data-el="osd-container"]').classList.remove('hidden');
+    this.wrapper.querySelector('[data-el="empty-state"]').classList.remove('hidden');
   }
 
   async loadExternalNavPlace(refUrl, { scope, canvasIndex, canvasLabel }) {
@@ -955,9 +1072,12 @@ export class IIIFViewer {
         else this.osdController.open(tileSource, item.annotations);
       };
       if (!item.image.infoJsonUrl && !item.image.authServices?.length) {
-        openImage(item.image.staticUrl
-          ? { source: { type: 'image', url: this.resolveUrl(item.image.staticUrl, 'image') }, protectedResource: false }
-          : null);
+        if (item.image.staticUrl) {
+          openImage({ source: { type: 'image', url: this.resolveUrl(item.image.staticUrl, 'image') }, protectedResource: false });
+        } else {
+          this.osdController.clearAnnotations();
+          this.osdController.osd?.close();
+        }
       } else {
         this.osdController.clearAnnotations();
         this.osdController.osd?.close();
@@ -1119,6 +1239,7 @@ export class IIIFViewer {
   }
 
   setError(message) {
+    this.collectionBrowser?.setError(message);
     const box = this.wrapper.querySelector('[data-el="error-box"]');
     if (!box) return;
     box.textContent = message || '';

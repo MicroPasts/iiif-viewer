@@ -60,6 +60,62 @@ function extractItemThumbnail(item) {
   return typeof first === 'string' ? first : first.id || first['@id'] || null;
 }
 
+export function isIIIFCollection(resource) {
+  return resource?.type === 'Collection' || resource?.['@type'] === 'sc:Collection';
+}
+
+export function parseIIIFCollection(collection, preferredLang = 'en', baseUrl = '') {
+  if (!isIIIFCollection(collection)) throw new Error('Invalid IIIF Collection JSON.');
+  const absolute = (url) => {
+    if (!url || typeof url !== 'string') return null;
+    try { return baseUrl ? new URL(url, baseUrl).href : url; }
+    catch { throw new Error(`Invalid IIIF resource URL: ${url}`); }
+  };
+  const id = absolute(collection.id || collection['@id']);
+  const base = id || baseUrl;
+  const resolveMember = (url) => {
+    if (!url || typeof url !== 'string') return null;
+    try { return base ? new URL(url, base).href : url; }
+    catch { throw new Error(`Invalid IIIF resource URL: ${url}`); }
+  };
+  const entries = Array.isArray(collection.items) ? collection.items : [
+    ...(collection.collections || []).map((item) => ({ item, kind: 'collection' })),
+    ...(collection.manifests || []).map((item) => ({ item, kind: 'manifest' })),
+    ...(collection.members || []).map((item) => ({ item })),
+  ];
+  const items = entries.map((entry) => {
+    const raw = entry.item || entry;
+    if (!raw || typeof raw !== 'object') return null;
+    const type = raw.type || raw['@type'];
+    const kind = isIIIFCollection(raw) || entry.kind === 'collection' ? 'collection'
+      : type === 'Manifest' || type === 'sc:Manifest' || entry.kind === 'manifest' ? 'manifest' : null;
+    if (!kind) return null;
+    return {
+      kind,
+      id: resolveMember(raw.id || raw['@id']),
+      label: extractLangValue(raw.label, preferredLang) || (kind === 'collection' ? 'Untitled collection' : 'Untitled manifest'),
+      summary: extractLangValue(raw.summary || raw.description, preferredLang),
+      thumbnail: resolveMember(extractItemThumbnail(raw)),
+      navDate: typeof raw.navDate === 'string' ? raw.navDate : null,
+      raw,
+    };
+  }).filter(Boolean);
+  return {
+    id,
+    label: extractLangValue(collection.label, preferredLang) || 'Untitled collection',
+    summary: extractLangValue(collection.summary || collection.description, preferredLang),
+    thumbnail: resolveMember(extractItemThumbnail(collection)),
+    metadata: (collection.metadata || []).map((entry) => ({
+      rawLabel: entry.label, rawValue: entry.value,
+      label: extractLangValue(entry.label, preferredLang),
+      value: extractLangValue(entry.value, preferredLang),
+    })),
+    items,
+    raw: collection,
+    baseUrl,
+  };
+}
+
 function extractImageFromPaintingBody(rawBody, fallbackWidth = null, fallbackHeight = null) {
   let serviceUrl = null;
   let serviceProfile = null;

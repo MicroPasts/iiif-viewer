@@ -1,12 +1,15 @@
-export function manifestReplacement(result) {
+export function manifestReplacement(result, expectedKind = 'manifest') {
   const candidates = result.status === 302 ? [result.location] :
     Array.isArray(result.substitute) ? result.substitute : [result.substitute];
   const resource = candidates.find((candidate) => {
     const type = candidate?.type || candidate?.['@type'];
-    return !type || type === 'Manifest' || type === 'sc:Manifest';
+    const collection = type === 'Collection' || type === 'sc:Collection';
+    const manifest = type === 'Manifest' || type === 'sc:Manifest';
+    return !type || (expectedKind === 'collection' ? collection
+      : expectedKind === 'manifest' ? manifest : collection || manifest);
   });
   const url = typeof resource === 'string' ? resource : resource?.id || resource?.['@id'] || null;
-  if (result.status === 302 && !url) throw new Error('The authorization redirect does not contain a compatible manifest.');
+  if (result.status === 302 && !url) throw new Error(`The authorization redirect does not contain a compatible ${expectedKind || 'manifest or collection'}.`);
   return url;
 }
 

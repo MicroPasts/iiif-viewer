@@ -1,0 +1,233 @@
+// Declaration-only public API. The runtime implementation is src/index.js.
+
+/** @typedef {'light' | 'dark'} ViewerTheme */
+/** @typedef {'manifest' | 'image' | 'media' | 'model' | 'thumbnail' | 'annotation' | 'search' | 'navplace' | 'asset'} ResourceType */
+/** @typedef {'metadata' | 'structures' | 'annotations' | 'search' | 'map'} SidebarTab */
+/** @typedef {{[key: `--iiif-${string}`]: string | null}} ThemeVars */
+/** @typedef {Record<string, unknown>} IIIFResource */
+
+/**
+ * @typedef {object} ProxyRouteRule
+ * @property {string | RegExp} match
+ * @property {string} replace
+ * @property {ResourceType[]} [types]
+ */
+/** @typedef {(url: string, resourceType: ResourceType) => string | null | undefined} ProxyRouteResolver */
+/** @typedef {Record<string, string> | ProxyRouteRule[] | ProxyRouteResolver} ProxyRoutes */
+
+/**
+ * @typedef {object} InspectionToolsOptions
+ * @property {boolean} [physicalRuler]
+ * @property {boolean} [layersCurtain]
+ * @property {boolean} [measurement]
+ */
+/**
+ * @typedef {object} ImageDownloadOptions
+ * @property {number[]} [widths]
+ * @property {number} [maxPixels]
+ * @property {number | null} [maxWidth]
+ * @property {number | null} [maxHeight]
+ * @property {Array<{width: number, height: number}>} [excludeSizes]
+ * @property {boolean} [allowOriginal]
+ */
+/**
+ * @typedef {object} ExternalViewersOptions
+ * @property {'append' | 'replace'} [mode]
+ * @property {Array<{label: string, url: string}>} [viewers]
+ */
+/** @typedef {{prefix: string}} PermalinkOptions */
+/** @typedef {{start: number, end: number | null}} TemporalFragment */
+/** @typedef {{rawLabel: unknown, rawValue: unknown, label: string, value: string}} MetadataEntry */
+/**
+ * @typedef {object} NormalizedCollectionItem
+ * @property {'collection' | 'manifest'} kind
+ * @property {string | null} id
+ * @property {string} label
+ * @property {string} summary
+ * @property {string | null} thumbnail
+ * @property {string | null} navDate
+ * @property {IIIFResource} raw
+ */
+/**
+ * @typedef {object} ParsedCollection
+ * @property {string | null} id
+ * @property {string} label
+ * @property {string} summary
+ * @property {string | null} thumbnail
+ * @property {MetadataEntry[]} metadata
+ * @property {NormalizedCollectionItem[]} items
+ * @property {IIIFResource} raw
+ * @property {string} baseUrl
+ */
+/**
+ * @typedef {object} NormalizedImage
+ * @property {string | null} thumbnail
+ * @property {number | null} width
+ * @property {number | null} height
+ * @property {string | null} [serviceUrl]
+ * @property {unknown} [serviceProfile]
+ * @property {IIIFResource | null} [serviceDetails]
+ * @property {IIIFResource[]} [authServices]
+ * @property {string | null} [infoJsonUrl]
+ * @property {string | null} [staticUrl]
+ */
+/** @typedef {{id: string, motivation: string, text: string, target: string, xywh: number[] | null, temporal?: TemporalFragment | null}} NormalizedAnnotation */
+/**
+ * @typedef {object} NormalizedScene
+ * @property {string | null} modelUrl
+ * @property {string} format
+ * @property {IIIFResource[]} transforms
+ * @property {string | null} thumbnail
+ */
+/**
+ * @typedef {object} NormalizedMedia
+ * @property {'video' | 'audio'} type
+ * @property {string | null} url
+ * @property {string} format
+ * @property {number | null} duration
+ * @property {string | null} poster
+ * @property {Array<{url: string, label: string, language: string}>} tracks
+ * @property {IIIFResource[]} authServices
+ */
+/**
+ * @typedef {object} CanvasBase
+ * @property {number} index
+ * @property {string} id
+ * @property {unknown} rawLabel
+ * @property {string} label
+ * @property {NormalizedImage} image
+ * @property {NormalizedAnnotation[]} annotations
+ * @property {string[]} externalAnnotationUrls
+ * @property {boolean} externalAnnotationsLoaded
+ * @property {IIIFResource | null} navPlace
+ * @property {string | null} navPlaceRefUrl
+ * @property {boolean} navPlaceLoaded
+ * @property {MetadataEntry[]} metadata
+ */
+/** @typedef {CanvasBase & ({kind: 'canvas', scene: null, layers?: NormalizedImage[], imageCoversCanvas?: boolean, canvasWidth?: number | null, canvasHeight?: number | null, millimetersPerPixel?: number | null} | {kind: 'media', scene: null, media: NormalizedMedia} | {kind: 'scene', scene: NormalizedScene})} NormalizedCanvas */
+/** @typedef {{id: string, rawLabel: unknown, label: string, canvasIndex: number, temporal: TemporalFragment | null, children: StructureNode[]}} StructureNode */
+/**
+ * @typedef {object} ParsedManifest
+ * @property {'2.1' | '3.0' | '4.0'} version
+ * @property {boolean} isV3
+ * @property {string} id
+ * @property {string[]} availableLanguages
+ * @property {unknown} rawLabel
+ * @property {unknown} rawSummary
+ * @property {unknown} rawAttribution
+ * @property {string} label
+ * @property {string} summary
+ * @property {string} attribution
+ * @property {string} rights
+ * @property {MetadataEntry[]} rawMetadata
+ * @property {MetadataEntry[]} metadata
+ * @property {Array<{id: string, label: string, format: string}>} seeAlso
+ * @property {Array<{id: string, label: string}>} homepage
+ * @property {IIIFResource | null} navPlace
+ * @property {string | null} navPlaceRefUrl
+ * @property {boolean} navPlaceLoaded
+ * @property {NormalizedCanvas[]} canvases
+ * @property {StructureNode[]} structures
+ */
+/**
+ * @typedef {object} CompareChangeEvent
+ * @property {boolean} open
+ * @property {'primary' | 'secondary'} activePane
+ * @property {ParsedManifest | null} secondaryManifest
+ * @property {string | null} secondaryManifestUrl
+ * @property {number | null} secondaryCanvasIndex
+ * @property {NormalizedCanvas | null | undefined} secondaryCanvas
+ */
+/** @typedef {{destroy?: () => void, setTheme?: (theme: ViewerTheme) => void, handleResize?: () => void}} SceneViewer */
+/**
+ * @typedef {object} AuthChangeEvent
+ * @property {'unauthorized' | 'forbidden' | 'authorized' | 'error'} status
+ * @property {'manifest' | 'image' | 'media'} resourceType
+ * @property {IIIFResource | null} service
+ * @property {Error | null} error
+ */
+/**
+ * @typedef {object} IIIFViewerOptions
+ * @property {string} [manifestUrl]
+ * @property {string} [url]
+ * @property {IIIFResource | string | null} [manifest]
+ * @property {IIIFResource | string | null} [data]
+ * @property {ProxyRoutes | null} [proxyRoutes]
+ * @property {string} [proxyUrl]
+ * @property {string} [assetProxyUrl]
+ * @property {string} [dracoDecoderPath]
+ * @property {string | object} [mapStyle]
+ * @property {ViewerTheme} [theme]
+ * @property {ThemeVars} [themeVars]
+ * @property {string} [language]
+ * @property {number} [summaryCollapseLength]
+ * @property {boolean} [physicalRuler]
+ * @property {boolean} [layersCurtain]
+ * @property {boolean} [measurement]
+ * @property {boolean} [sideBySide]
+ * @property {boolean} [persistCanvasTransform]
+ * @property {boolean | PermalinkOptions} [permalink]
+ * @property {boolean} [inspector]
+ * @property {boolean | ImageDownloadOptions} [imageDownload]
+ * @property {string} [height]
+ * @property {boolean} [showUrlInput]
+ * @property {boolean} [allowManifestDrop]
+ * @property {boolean} [showSidebar]
+ * @property {boolean} [resizableSidebar]
+ * @property {SidebarTab[]} [sidebarTabs]
+ * @property {false | ExternalViewersOptions} [externalViewers]
+ * @property {number} [initialCanvas]
+ * @property {RequestInit} [fetchOptions]
+ * @property {(container: HTMLElement, scene: NormalizedScene, meta: {theme: ViewerTheme, title: string}) => SceneViewer | void} [onSelectScene]
+ * @property {(manifest: ParsedManifest, rawManifest: IIIFResource) => void} [onManifestLoad]
+ * @property {(canvas: NormalizedCanvas, index: number) => void} [onCanvasChange]
+ * @property {(feature: IIIFResource, meta: {canvasIndex?: number | null}) => void} [onSelectLocation]
+ * @property {(change: CompareChangeEvent) => void} [onCompareChange]
+ * @property {(change: AuthChangeEvent) => void} [onAuthChange]
+ */
+
+/** Public viewer API. Implementation: {@link ../src/index.js}. */
+export class IIIFViewer {
+  /** @param {string | HTMLElement} target @param {IIIFViewerOptions} [options] */
+  constructor(target, options) {}
+  /** @param {string} url @returns {Promise<void>} */
+  async loadManifest(url) {}
+  /** @param {IIIFResource | string} manifest @returns {Promise<void>} */
+  async setManifest(manifest) {}
+  /** @param {number} index @param {{focusRegion?: number[], exactRegion?: number[], temporal?: TemporalFragment}} [options] @returns {Promise<void>} */
+  async goToCanvas(index, options) {}
+  /** @param {ProxyRoutes | null} routes @returns {void} */
+  setProxyRoutes(routes) {}
+  /** @param {InspectionToolsOptions} [options] @returns {void} */
+  setInspectionTools(options) {}
+  /** @returns {void} */
+  enterSideBySide() {}
+  /** @returns {void} */
+  exitSideBySide() {}
+  /** @returns {void} */
+  toggleSideBySide() {}
+  /** @returns {string} */
+  getPermalink() {}
+  /** @returns {Promise<void>} */
+  async copyPermalink() {}
+  /** @param {string} url @param {ResourceType} [resourceType] @returns {string} */
+  resolveUrl(url, resourceType) {}
+  /** @param {ViewerTheme} theme @returns {void} */
+  setTheme(theme) {}
+  /** @param {ThemeVars} vars @returns {void} */
+  setThemeVars(vars) {}
+  /** @returns {void} */
+  toggleTheme() {}
+  /** @param {string} language @returns {void} */
+  setLanguage(language) {}
+  /** @returns {void} */
+  toggleSidebar() {}
+  /** @returns {Promise<void>} */
+  async enterFullscreen() {}
+  /** @returns {Promise<void>} */
+  async exitFullscreen() {}
+  /** @returns {Promise<void>} */
+  async toggleFullscreen() {}
+  /** @returns {void} */
+  destroy() {}
+}

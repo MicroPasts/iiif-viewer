@@ -1,0 +1,70 @@
+import { IIIFViewer } from '@micropasts/iiif-viewer';
+import '@micropasts/iiif-viewer/style.css';
+import type {
+  IIIFViewerOptions, ProxyRouteRule, ProxyRouteResolver, InspectionToolsOptions,
+  ImageDownloadOptions, ExternalViewersOptions, PermalinkOptions, CompareChangeEvent,
+  ParsedManifest, NormalizedCanvas, ParsedCollection, NormalizedCollectionItem, AuthChangeEvent,
+} from '@micropasts/iiif-viewer';
+
+const rule: ProxyRouteRule = { match: /^https:/, replace: '/proxy/', types: ['image', 'media'] };
+const resolve: ProxyRouteResolver = (url, type) => type === 'image' ? `/proxy/${url}` : null;
+const inspection: InspectionToolsOptions = { physicalRuler: true, layersCurtain: true, measurement: true };
+const downloads: ImageDownloadOptions = { widths: [500], maxPixels: 1000000, maxWidth: null,
+  maxHeight: 1000, excludeSizes: [{ width: 100, height: 100 }], allowOriginal: false };
+const external: ExternalViewersOptions = { mode: 'replace', viewers: [{ label: 'Viewer', url: 'https://example.org/{manifest}' }] };
+const permalink: PermalinkOptions = { prefix: 'view' };
+const options: IIIFViewerOptions = {
+  manifestUrl: 'https://example.org/manifest', url: '', manifest: { type: 'Manifest', items: [] }, data: '{}',
+  proxyRoutes: [rule], proxyUrl: '/manifest/', assetProxyUrl: '/assets/', dracoDecoderPath: '/draco/',
+  mapStyle: {}, theme: 'dark', themeVars: { '--iiif-accent': '#123456', '--iiif-border': null },
+  language: 'en', summaryCollapseLength: 300, ...inspection, sideBySide: true,
+  persistCanvasTransform: true, permalink, inspector: true, imageDownload: downloads,
+  height: '680px', showUrlInput: false, allowManifestDrop: false, showSidebar: true,
+  resizableSidebar: true, sidebarTabs: ['metadata', 'map'], externalViewers: external,
+  initialCanvas: 0, fetchOptions: { credentials: 'include' },
+  onSelectScene: (container, scene, meta) => {
+    container.style.color = meta.theme;
+    scene.modelUrl?.toUpperCase();
+    return { destroy() {}, setTheme(theme) { theme.toUpperCase(); }, handleResize() {} };
+  },
+  onManifestLoad: (manifest: ParsedManifest, raw) => { manifest.canvases.length; raw.type; },
+  onCanvasChange: (canvas: NormalizedCanvas, index) => {
+    index.toFixed();
+    if (canvas.kind === 'media') canvas.media.tracks[0]?.url.toUpperCase();
+    if (canvas.kind === 'scene') canvas.scene.format.toUpperCase();
+    if (canvas.kind === 'canvas') canvas.image.infoJsonUrl?.toUpperCase();
+  },
+  onSelectLocation: (feature, meta) => { feature.type; meta.canvasIndex?.toFixed(); },
+  onCompareChange: (event: CompareChangeEvent) => { event.secondaryManifest?.label.toUpperCase(); },
+  onAuthChange: (event: AuthChangeEvent) => { event.status.toUpperCase(); event.error?.message; event.service?.id; },
+};
+
+const viewer = new IIIFViewer(document.createElement('div'), options);
+new IIIFViewer('#viewer', { proxyRoutes: resolve });
+viewer.loadManifest('https://example.org/manifest').then(() => {});
+viewer.setManifest('{}').then(() => {});
+viewer.goToCanvas(0, { focusRegion: [0, 0, 1, 1], temporal: { start: 1, end: null } });
+viewer.setProxyRoutes({ 'https://example.org/': '/proxy/' });
+viewer.setInspectionTools(inspection);
+viewer.enterSideBySide(); viewer.exitSideBySide(); viewer.toggleSideBySide();
+viewer.getPermalink().toUpperCase(); viewer.resolveUrl('url', 'image').toUpperCase();
+viewer.setTheme('light'); viewer.setThemeVars({ '--iiif-accent': null }); viewer.toggleTheme();
+viewer.setLanguage('fr'); viewer.toggleSidebar();
+viewer.enterFullscreen(); viewer.exitFullscreen(); viewer.toggleFullscreen(); viewer.copyPermalink(); viewer.destroy();
+
+// @ts-expect-error unknown option
+new IIIFViewer('#viewer', { imaginaryOption: true });
+// @ts-expect-error invalid theme
+new IIIFViewer('#viewer', { theme: 'blue' });
+// @ts-expect-error custom property must be an iiif token
+viewer.setThemeVars({ color: 'red' });
+// @ts-expect-error canvas index must be numeric
+viewer.goToCanvas('1');
+// @ts-expect-error method does not exist
+viewer.flyToCanvas(1);
+// @ts-expect-error widths must contain numbers
+const invalid: ImageDownloadOptions = { widths: ['large'] };
+void invalid;
+const item: NormalizedCollectionItem = { kind: 'manifest', id: 'https://example.org/manifest', label: 'Volume', summary: '', thumbnail: null, navDate: null, raw: {} };
+const collection: ParsedCollection = { id: null, label: 'Collection', summary: '', thumbnail: null, metadata: [], items: [item], raw: {}, baseUrl: '' };
+collection.items[0]?.kind;

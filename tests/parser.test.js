@@ -1,7 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { extractLangValue, normalizeNavPlace, parseAnnotationItems, parseIIIFManifest } from '../src/parser.js';
+import { extractLangValue, normalizeNavPlace, parseAnnotationItems, parseIIIFManifest, parseIIIFCollection, isIIIFCollection } from '../src/parser.js';
 
 describe('IIIF parser', () => {
+  it('normalizes Presentation 3 collections and relative nested member URLs', () => {
+    const raw = { type: 'Collection', id: '../root', label: { en: ['Series'], fr: ['Serie'] },
+      summary: { en: ['Description'] }, metadata: [{ label: { en: ['Shelf'] }, value: { en: ['A'] } }],
+      thumbnail: [{ id: 'cover.jpg' }], items: [
+        { type: 'Collection', id: 'sub/collection', label: { fr: ['Tomes'] } },
+        { type: 'Manifest', id: 'vol1', navDate: '1900-01-01', thumbnail: [{ id: 'v.jpg' }] },
+      ] };
+    const result = parseIIIFCollection(raw, 'fr', 'https://example.test/series/root.json');
+    expect(isIIIFCollection(raw)).toBe(true);
+    expect(result).toMatchObject({ id: 'https://example.test/root', label: 'Serie', summary: 'Description',
+      thumbnail: 'https://example.test/cover.jpg', metadata: [{ label: 'Shelf', value: 'A' }],
+      items: [{ kind: 'collection', label: 'Tomes', id: 'https://example.test/sub/collection' },
+        { kind: 'manifest', id: 'https://example.test/vol1', navDate: '1900-01-01', thumbnail: 'https://example.test/v.jpg' }] });
+  });
+
+  it('normalizes Presentation 2 collections, manifests and mixed members', () => {
+    const raw = { '@type': 'sc:Collection', '@id': 'https://example.test/series/',
+      label: [{ '@language': 'en', '@value': 'Books' }],
+      collections: [{ '@id': 'sub', label: 'Sub' }],
+      manifests: [{ '@id': 'book', label: 'Book' }],
+      members: [{ '@type': 'sc:Manifest', '@id': 'other' }] };
+    expect(parseIIIFCollection(raw).items).toMatchObject([
+      { kind: 'collection', id: 'https://example.test/series/sub' },
+      { kind: 'manifest', id: 'https://example.test/series/book' },
+      { kind: 'manifest', id: 'https://example.test/series/other' },
+    ]);
+    expect(() => parseIIIFCollection({ type: 'Manifest' })).toThrow(/Invalid IIIF Collection/);
+  });
   it('extracts full-canvas Choice layers and physical dimensions without treating fragments as layers', () => {
     const parsed = parseIIIFManifest({
       type: 'Manifest',
