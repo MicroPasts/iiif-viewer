@@ -39,6 +39,27 @@
 /** @typedef {{start: number, end: number | null}} TemporalFragment */
 /** @typedef {{rawLabel: unknown, rawValue: unknown, label: string, value: string}} MetadataEntry */
 /**
+ * @typedef {object} NormalizedCollectionItem
+ * @property {'collection' | 'manifest'} kind
+ * @property {string | null} id
+ * @property {string} label
+ * @property {string} summary
+ * @property {string | null} thumbnail
+ * @property {string | null} navDate
+ * @property {IIIFResource} raw
+ */
+/**
+ * @typedef {object} ParsedCollection
+ * @property {string | null} id
+ * @property {string} label
+ * @property {string} summary
+ * @property {string | null} thumbnail
+ * @property {MetadataEntry[]} metadata
+ * @property {NormalizedCollectionItem[]} items
+ * @property {IIIFResource} raw
+ * @property {string} baseUrl
+ */
+/**
  * @typedef {object} NormalizedImage
  * @property {string | null} thumbnail
  * @property {number | null} width

@@ -3,7 +3,7 @@ import '@micropasts/iiif-viewer/style.css';
 import type {
   IIIFViewerOptions, ProxyRouteRule, ProxyRouteResolver, InspectionToolsOptions,
   ImageDownloadOptions, ExternalViewersOptions, PermalinkOptions, CompareChangeEvent,
-  ParsedManifest, NormalizedCanvas,
+  ParsedManifest, NormalizedCanvas, ParsedCollection, NormalizedCollectionItem,
 } from '@micropasts/iiif-viewer';
 
 const rule: ProxyRouteRule = { match: /^https:/, replace: '/proxy/', types: ['image', 'media'] };
@@ -64,3 +64,6 @@ viewer.flyToCanvas(1);
 // @ts-expect-error widths must contain numbers
 const invalid: ImageDownloadOptions = { widths: ['large'] };
 void invalid;
+const item: NormalizedCollectionItem = { kind: 'manifest', id: 'https://example.org/manifest', label: 'Volume', summary: '', thumbnail: null, navDate: null, raw: {} };
+const collection: ParsedCollection = { id: null, label: 'Collection', summary: '', thumbnail: null, metadata: [], items: [item], raw: {}, baseUrl: '' };
+collection.items[0]?.kind;
