@@ -54,7 +54,12 @@ function extractDroppedManifestUrl(dataTransfer) {
   return null;
 }
 
+/** IIIF viewer. Public API types are maintained in declarations/iiif-viewer.js. */
 export class IIIFViewer {
+  /**
+   * @param {string | HTMLElement} target
+   * @param {import('../declarations/iiif-viewer.js').IIIFViewerOptions} [options]
+   */
   constructor(target, options = {}) {
     this.container = typeof target === 'string' ? document.querySelector(target) : target;
     if (!this.container) {
