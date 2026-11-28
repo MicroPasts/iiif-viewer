@@ -1,0 +1,20 @@
+{
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "https://micropasts.github.io/iiif-viewer/examples/collection-volumes.json",
+  "type": "Collection",
+  "label": { "en": ["Sample volumes"] },
+  "summary": { "en": ["Choose a manifest to display it in the viewer."] },
+  "items": [
+    {
+      "id": "https://micropasts.github.io/iiif-viewer/examples/caryatid-manifest.json",
+      "type": "Manifest",
+      "label": { "en": ["Caryatid"] },
+      "summary": { "en": ["A local example manifest using British Museum images."] }
+    },
+    {
+      "id": "https://micropasts.github.io/iiif-viewer/examples/media-manifest.json",
+      "type": "Manifest",
+      "label": { "en": ["Audio and video demo"] }
+    }
+  ]
+}

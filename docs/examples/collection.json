@@ -1,0 +1,24 @@
+{
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "https://micropasts.github.io/iiif-viewer/examples/collection.json",
+  "type": "Collection",
+  "label": { "en": ["Viewer sample collection"] },
+  "summary": { "en": ["A small collection of sample resources for exploring nested volume navigation."] },
+  "metadata": [
+    { "label": { "en": ["Collection"] }, "value": { "en": ["Viewer demonstrations"] } }
+  ],
+  "items": [
+    {
+      "id": "https://micropasts.github.io/iiif-viewer/examples/collection-volumes.json",
+      "type": "Collection",
+      "label": { "en": ["Sample volumes"] },
+      "summary": { "en": ["Open this collection to choose a sample manifest."] }
+    },
+    {
+      "id": "https://micropasts.github.io/iiif-viewer/examples/media-manifest.json",
+      "type": "Manifest",
+      "label": { "en": ["Audio and video demo"] },
+      "summary": { "en": ["An audio/video manifest with temporal annotations."] }
+    }
+  ]
+}
