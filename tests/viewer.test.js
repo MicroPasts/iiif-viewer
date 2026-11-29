@@ -54,6 +54,130 @@ afterEach(() => {
 });
 
 describe('IIIF viewer', () => {
+  it('auto-opens the first direct manifest in scrubber mode and keeps collection navigation', async () => {
+    const fetch = vi.fn(async () => ({ ok: true, json: async () => manifest }));
+    vi.stubGlobal('fetch', fetch);
+    const onManifestLoad = vi.fn();
+    const onCanvasChange = vi.fn();
+    viewer = new IIIFViewer(container, { timeline: 'scrubber', initialCanvas: 1, onManifestLoad,
+      onCanvasChange, proxyUrl: '/proxy?url=', fetchOptions: { credentials: 'include' } });
+    await viewer.setManifest({ type: 'Collection', id: 'https://example.test/series/', items: [
+      { type: 'Collection', id: 'nested', label: { en: ['Nested'] } },
+      { type: 'Manifest', id: 'first', label: { en: ['First'] }, navDate: '2000-01-01T00:00:00Z' },
+      { type: 'Manifest', id: 'second', label: { en: ['Second'] }, navDate: '1990-01-01T00:00:00Z' },
+    ] });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch.mock.calls[0][0]).toBe('/proxy?url=https%3A%2F%2Fexample.test%2Fseries%2Ffirst');
+    expect(fetch.mock.calls[0][1].credentials).toBe('include');
+    expect(viewer.state.canvasIndex).toBe(0);
+    expect(onManifestLoad).toHaveBeenCalledOnce();
+    expect(onCanvasChange).toHaveBeenCalledWith(expect.objectContaining({ id: manifest.items[0].id }), 0);
+    const root = container.shadowRoot;
+    expect(root.querySelector('[data-el="collection-browser"]').hidden).toBe(true);
+    const toggle = root.querySelector('[data-action="toggle-timeline"]');
+    expect(toggle.hidden).toBe(false);
+    expect(root.querySelector('[data-el="timeline-overlay"]').hidden).toBe(true);
+    toggle.click();
+    const slider = root.querySelector('[data-el="collection-timeline"] input');
+    expect(slider.getAttribute('aria-valuetext')).toContain('First');
+    slider.value = '0';
+    slider.dispatchEvent(new Event('input'));
+    expect(fetch).toHaveBeenCalledOnce();
+    slider.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(fetch.mock.calls[1][0]).toBe('/proxy?url=https%3A%2F%2Fexample.test%2Fseries%2Fsecond');
+    await vi.waitFor(() => expect(onManifestLoad).toHaveBeenCalledTimes(2));
+    expect(viewer.state.canvasIndex).toBe(0);
+  });
+
+  it('does not auto-traverse collections and leaves load failures visible', async () => {
+    const fetch = vi.fn(async () => ({ ok: false, status: 500, statusText: 'Server error' }));
+    vi.stubGlobal('fetch', fetch);
+    viewer = new IIIFViewer(container, { timeline: 'scrubber' });
+    await viewer.setManifest({ type: 'Collection', items: [{ type: 'Collection', id: 'https://example.test/nested' }] });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(viewer.collectionBrowser.host.hidden).toBe(false);
+    await viewer.setManifest({ type: 'Collection', items: [{ type: 'Manifest', id: 'https://example.test/first' }] });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(viewer.state.manifest).toBeNull();
+    expect(viewer.collectionBrowser.host.hidden).toBe(false);
+    expect(viewer.collectionBrowser.host.querySelector('[role="alert"]').textContent).toContain('HTTP 500');
+  });
+
+  it('cancels a pending automatic member load when another resource is selected', async () => {
+    let finish;
+    const fetch = vi.fn(() => new Promise((resolve) => { finish = resolve; }));
+    vi.stubGlobal('fetch', fetch);
+    viewer = new IIIFViewer(container, { timeline: 'scrubber' });
+    const pending = viewer.setManifest({ type: 'Collection', items: [
+      { type: 'Manifest', id: 'https://example.test/first', navDate: '2000-01-01T00:00:00Z' },
+    ] });
+    await viewer.setManifest({ ...manifest, label: { en: ['Replacement'] } });
+    finish({ ok: true, json: async () => manifest });
+    await pending;
+    expect(viewer.state.manifest.label).toBe('Replacement');
+    expect(viewer.collectionPath).toHaveLength(0);
+    expect(container.shadowRoot.querySelector('[data-action="toggle-timeline"]').hidden).toBe(true);
+  });
+
+  it('synchronizes the scrubber with dated and undated canvases', async () => {
+    const dated = { ...manifest, items: [
+      { ...manifest.items[0], navDate: '2000-01-01T00:00:00Z' },
+      { ...manifest.items[1], navDate: '1990-01-01T00:00:00Z' },
+      { ...manifest.items[0], id: 'undated', navDate: 'invalid' },
+    ] };
+    const onCanvasChange = vi.fn();
+    viewer = new IIIFViewer(container, { manifest: dated, timeline: 'scrubber', onCanvasChange });
+    const root = container.shadowRoot;
+    const toggle = root.querySelector('[data-action="toggle-timeline"]');
+    const host = root.querySelector('[data-el="canvas-timeline"]');
+    const slider = host.querySelector('input');
+    expect(toggle.hidden).toBe(false);
+    toggle.click();
+    expect(host.hidden).toBe(false);
+    expect(slider.value).toBe('1');
+    expect(slider.getAttribute('aria-valuetext')).toContain('Page 1');
+    slider.value = '0';
+    slider.dispatchEvent(new Event('input'));
+    expect(viewer.state.canvasIndex).toBe(1);
+    expect(onCanvasChange).toHaveBeenLastCalledWith(expect.objectContaining({ id: dated.items[1].id }), 1);
+    await viewer.goToCanvas(2);
+    expect(slider.value).toBe('-1');
+    expect(slider.getAttribute('aria-valuetext')).toContain('no valid navDate');
+    slider.value = '0';
+    slider.dispatchEvent(new Event('input'));
+    expect(viewer.state.canvasIndex).toBe(1);
+    viewer.setLanguage('fr');
+    expect(slider.getAttribute('aria-valuetext')).toContain('Feuille 2');
+    slider.focus();
+    await viewer.setManifest(manifest);
+    expect(toggle.hidden).toBe(true);
+    expect(host.hidden).toBe(true);
+    expect(root.activeElement).toBe(root.querySelector('[data-el="viewer-root"]'));
+  });
+
+  it('only exposes a canvas timeline when enabled and valid dates are available', async () => {
+    viewer = new IIIFViewer(container, { manifest });
+    expect(container.shadowRoot.querySelector('[data-action="toggle-timeline"]')).toBeNull();
+    viewer.destroy();
+    viewer = new IIIFViewer(container, { timeline: true });
+    const dated = { ...manifest, items: manifest.items.map((canvas, index) => ({
+      ...canvas, navDate: index ? '1986-01-01T00:00:00Z' : 'invalid',
+    })) };
+    await viewer.setManifest(dated);
+    const button = container.shadowRoot.querySelector('[data-action="toggle-timeline"]');
+    expect(button.hidden).toBe(false);
+    button.click();
+    const host = container.shadowRoot.querySelector('[data-el="canvas-timeline"]');
+    expect(host.hidden).toBe(false);
+    host.querySelector('button').click();
+    expect(viewer.state.canvasIndex).toBe(1);
+    await viewer.setManifest(manifest);
+    expect(button.hidden).toBe(true);
+    expect(host.hidden).toBe(true);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('cancels pending image authorization when replacing a manifest with a collection', async () => {
     viewer = new IIIFViewer(container, { manifest });
     let finish;

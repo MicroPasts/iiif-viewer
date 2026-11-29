@@ -95,6 +95,7 @@
  * @property {string} id
  * @property {unknown} rawLabel
  * @property {string} label
+ * @property {string | null} navDate
  * @property {NormalizedImage} image
  * @property {NormalizedAnnotation[]} annotations
  * @property {string[]} externalAnnotationUrls
@@ -168,6 +169,7 @@
  * @property {boolean} [persistCanvasTransform]
  * @property {boolean | PermalinkOptions} [permalink]
  * @property {boolean} [inspector]
+ * @property {boolean | 'scrubber'} [timeline]
  * @property {boolean | ImageDownloadOptions} [imageDownload]
  * @property {string} [height]
  * @property {boolean} [showUrlInput]

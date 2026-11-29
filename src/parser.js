@@ -400,6 +400,7 @@ function canvasesFromAnnotationPage(annoPage, preferredLang) {
       id: targetId,
       rawLabel: anno.label || rawBody?.label || label,
       label,
+      navDate: null,
       image: {
         serviceUrl,
         serviceProfile,
@@ -761,6 +762,7 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
                 id: itemId,
                 rawLabel: c.label,
                 label: canvasLabel,
+                navDate: typeof c.navDate === 'string' ? c.navDate : null,
                 image: {
                   serviceUrl: null,
                   serviceProfile: null,
@@ -784,7 +786,8 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
             const media = isV3 ? normalizeMedia(c, preferredLang) : null;
             if (media) {
               return {
-                index, kind: 'media', id: itemId, rawLabel: c.label, label: canvasLabel, media,
+                index, kind: 'media', id: itemId, rawLabel: c.label, label: canvasLabel,
+                navDate: typeof c.navDate === 'string' ? c.navDate : null, media,
                 image: { thumbnail: media.poster, width: c.width || null, height: c.height || null },
                 scene: null, annotations, externalAnnotationUrls, externalAnnotationsLoaded: false,
                 navPlace: canvasNav.featureCollection, navPlaceRefUrl: canvasNav.refUrl,
@@ -799,6 +802,7 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
               id: itemId,
               rawLabel: c.label,
               label: canvasLabel,
+              navDate: typeof c.navDate === 'string' ? c.navDate : null,
               image,
               layers: normalizeCanvasLayers(c, isV3, preferredLang),
               imageCoversCanvas: paintingCoversCanvas(canvasPaintingAnnotations(c, isV3)[0], c),

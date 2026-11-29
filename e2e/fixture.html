@@ -24,6 +24,7 @@
         showSidebar: true,
         resizableSidebar: new URLSearchParams(location.search).has('resizableSidebar'),
         sideBySide: new URLSearchParams(location.search).has('sideBySide'),
+        timeline: new URLSearchParams(location.search).has('scrubber') ? 'scrubber' : new URLSearchParams(location.search).has('timeline'),
         manifest: {
           type: 'Manifest',
           id: 'https://example.test/manifest',

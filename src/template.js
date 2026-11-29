@@ -3,7 +3,7 @@ import { SIDEBAR_TABS } from './sidebar-tabs.js';
 
 let nextViewerId = 0;
 
-export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl, height, inspector = false, permalink = false, resizableSidebar = false, sidebarTabs = SIDEBAR_TABS.map(({ id }) => id), sideBySide = false }) {
+export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl, height, inspector = false, permalink = false, resizableSidebar = false, sidebarTabs = SIDEBAR_TABS.map(({ id }) => id), sideBySide = false, timeline = false }) {
   const id = `iiif-viewer-${++nextViewerId}`;
   const urlBar = showUrlInput
     ? `
@@ -58,6 +58,7 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
           ${permalink ? `<button type="button" data-action="copy-permalink" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Copy link to current view</button>` : ''}
 
           <button type="button" data-action="toggle-collection" aria-expanded="false" aria-controls="${id}-collections" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700" hidden>Collections</button>
+          ${timeline ? `<button type="button" data-action="toggle-timeline" aria-expanded="false" aria-controls="${id}-timeline" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700" hidden>Timeline</button>` : ''}
           <button type="button" data-action="toggle-sidebar" title="Toggle Info Panel (I)" aria-expanded="false" aria-controls="${id}-sidebar" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:hover:bg-purple-700 aria-expanded:border-purple-600 aria-expanded:text-white transition">
             Info
           </button>
@@ -85,6 +86,7 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
       <!-- Main Workspace -->
       <div data-el="workspace" class="relative flex-1 min-h-0 flex overflow-hidden">
         <section id="${id}-collections" data-el="collection-browser" class="iiif-collection-browser" aria-label="Collection browser" hidden></section>
+        ${timeline && timeline !== 'scrubber' ? `<section id="${id}-timeline" data-el="canvas-timeline" class="iiif-canvas-timeline" aria-label="Canvas timeline" hidden></section>` : ''}
         ${permalink ? `<div data-el="permalink-status" role="status" class="iiif-permalink-status"></div>` : ''}
         <!-- Deep Zoom 2D & 3D Viewport -->
         <div data-el="comparison-stage" class="iiif-comparison-stage flex-1 min-w-0 min-h-0">
@@ -156,6 +158,11 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
             <span data-el="canvas-counter" class="font-mono text-[11px] text-slate-500 dark:text-slate-400">1 / 1</span>
             <button type="button" data-action="next-canvas" title="Next Canvas (Right Arrow)" class="font-semibold hover:text-purple-600 dark:hover:text-purple-400 px-1">Next &rarr;</button>
           </div>
+          ${timeline === 'scrubber' ? `<section id="${id}-timeline" data-el="timeline-overlay" class="iiif-timeline-overlay" aria-label="Timeline" hidden>
+            <button type="button" data-action="close-timeline" class="iiif-timeline-close" aria-label="Close timeline">Close</button>
+            <section data-el="collection-timeline" class="iiif-timeline-scrubber" aria-label="Collection timeline" hidden></section>
+            <section data-el="canvas-timeline" class="iiif-timeline-scrubber" aria-label="Canvas timeline" hidden></section>
+          </section>` : ''}
         </div>
         <section id="${id}-compare" data-el="secondary-pane" class="iiif-secondary-pane" aria-label="Secondary comparison pane" hidden></section>
         </div>

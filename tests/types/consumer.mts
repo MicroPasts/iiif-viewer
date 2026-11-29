@@ -18,7 +18,7 @@ const options: IIIFViewerOptions = {
   proxyRoutes: [rule], proxyUrl: '/manifest/', assetProxyUrl: '/assets/', dracoDecoderPath: '/draco/',
   mapStyle: {}, theme: 'dark', themeVars: { '--iiif-accent': '#123456', '--iiif-border': null },
   language: 'en', summaryCollapseLength: 300, ...inspection, sideBySide: true,
-  persistCanvasTransform: true, permalink, inspector: true, imageDownload: downloads,
+  persistCanvasTransform: true, permalink, inspector: true, timeline: true, imageDownload: downloads,
   height: '680px', showUrlInput: false, allowManifestDrop: false, showSidebar: true,
   resizableSidebar: true, sidebarTabs: ['metadata', 'map'], externalViewers: external,
   initialCanvas: 0, fetchOptions: { credentials: 'include' },
@@ -30,6 +30,7 @@ const options: IIIFViewerOptions = {
   onManifestLoad: (manifest: ParsedManifest, raw) => { manifest.canvases.length; raw.type; },
   onCanvasChange: (canvas: NormalizedCanvas, index) => {
     index.toFixed();
+    canvas.navDate?.toUpperCase();
     if (canvas.kind === 'media') canvas.media.tracks[0]?.url.toUpperCase();
     if (canvas.kind === 'scene') canvas.scene.format.toUpperCase();
     if (canvas.kind === 'canvas') canvas.image.infoJsonUrl?.toUpperCase();
@@ -41,6 +42,7 @@ const options: IIIFViewerOptions = {
 
 const viewer = new IIIFViewer(document.createElement('div'), options);
 new IIIFViewer('#viewer', { proxyRoutes: resolve });
+new IIIFViewer('#viewer', { timeline: 'scrubber' });
 viewer.loadManifest('https://example.org/manifest').then(() => {});
 viewer.setManifest('{}').then(() => {});
 viewer.goToCanvas(0, { focusRegion: [0, 0, 1, 1], temporal: { start: 1, end: null } });
@@ -56,6 +58,8 @@ viewer.enterFullscreen(); viewer.exitFullscreen(); viewer.toggleFullscreen(); vi
 new IIIFViewer('#viewer', { imaginaryOption: true });
 // @ts-expect-error invalid theme
 new IIIFViewer('#viewer', { theme: 'blue' });
+// @ts-expect-error invalid timeline mode
+new IIIFViewer('#viewer', { timeline: 'slider' });
 // @ts-expect-error custom property must be an iiif token
 viewer.setThemeVars({ color: 'red' });
 // @ts-expect-error canvas index must be numeric

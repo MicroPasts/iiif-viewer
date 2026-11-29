@@ -1,10 +1,13 @@
+import { Timeline } from './timeline.js';
+
 export class CollectionBrowser {
-  constructor(wrapper, { onSelect, onNavigate }) {
+  constructor(wrapper, { onSelect, onNavigate, timeline = false }) {
     this.wrapper = wrapper;
     this.host = wrapper.querySelector('[data-el="collection-browser"]');
     this.toggleButton = wrapper.querySelector('[data-action="toggle-collection"]');
     this.onSelect = onSelect;
     this.onNavigate = onNavigate;
+    this.timelineEnabled = timeline;
     this.path = [];
     this.error = '';
     this.host.addEventListener('click', (event) => {
@@ -80,6 +83,12 @@ export class CollectionBrowser {
         dl.append(node('dt', entry.label), node('dd', entry.value));
       }
       content.append(dl);
+    }
+    if (this.timelineEnabled && this.timelineEnabled !== 'scrubber') {
+      const timelineHost = node('section', '', 'iiif-timeline');
+      timelineHost.setAttribute('aria-label', 'Collection timeline');
+      new Timeline(timelineHost, this.onSelect).render(collection.items);
+      content.append(timelineHost);
     }
     const list = document.createElement('ul');
     if (!collection.items.length) content.append(node('p', 'No supported collection members.'));

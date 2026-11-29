@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>IIIF Viewer — Presentation 2.0, 3.0 &amp; 4.0 Sandbox</title>
-    <script type="module" crossorigin src="./assets/index-rpvdDAnl.js"></script>
+    <script type="module" crossorigin src="./assets/index-2gD4qpvs.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/openseadragon-1AIgNfqS.js">
-    <link rel="modulepreload" crossorigin href="./assets/index-BBO9-3pA.js">
+    <link rel="modulepreload" crossorigin href="./assets/index-CYdSRPIw.js">
     <link rel="stylesheet" crossorigin href="./assets/index-tn0RQdqM.css">
-    <link rel="stylesheet" crossorigin href="./assets/index-JHFP_gCQ.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-DzaQxCUH.css">
   </head>
   <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 p-6 sm:p-8 font-sans">
     <div class="max-w-6xl mx-auto space-y-4">
@@ -95,7 +95,7 @@
       <section id="configuration-examples" aria-labelledby="examples-heading" class="space-y-4 pt-6">
         <div>
           <h2 id="examples-heading" class="text-xl font-bold">Configuration examples</h2>
-          <p class="text-sm text-slate-600 dark:text-slate-300">Open an example to load a separate viewer. Most use a local mock-up of a British Museum Caryatid manifest; other examples use a collection, a UCLA book or audio/video samples.</p>
+          <p class="text-sm text-slate-600 dark:text-slate-300">Open an example to load a separate viewer. Most use a local mock-up of a British Museum Caryatid manifest; other examples use collections, a UCLA book or audio/video samples.</p>
         </div>
 
         <details class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
@@ -111,6 +111,46 @@
   showSidebar: false,
 });</code></pre>
             <div id="example-collection"></div>
+          </div>
+        </details>
+
+        <details class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Browse a navDate timeline</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Explore the IIIF Cookbook's dated map collection in chronological order. Select a timeline entry to open its manifest. This example requires network access and CORS support from the resource providers.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-timeline', {
+  manifestUrl: 'https://iiif.io/api/cookbook/recipe/0230-navdate/navdate-collection.json',
+  timeline: true,
+  showSidebar: false,
+});</code></pre>
+            <div id="example-timeline"></div>
+          </div>
+        </details>
+
+        <details class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Wellcome collection timeline scrubber</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">The first issue opens automatically. Select Timeline and move the slider to open another dated issue. The collection, manifests and images require network access and CORS support.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-wellcome-timeline', {
+  manifestUrl: 'https://iiif.wellcomecollection.org/presentation/b19974760_1',
+  timeline: 'scrubber',
+  showSidebar: false,
+});</code></pre>
+            <div id="example-wellcome-timeline"></div>
+          </div>
+        </details>
+
+        <details class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Canvas timeline scrubber</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Open the Timeline overlay and use the slider or arrow keys to navigate dated canvases. This example repeats a British Museum image with illustrative dates; the image requires network access.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-timeline-scrubber', {
+  manifest: datedManifest,
+  timeline: 'scrubber',
+  showSidebar: false,
+  showUrlInput: true,
+});</code></pre>
+            <div id="example-timeline-scrubber"></div>
           </div>
         </details>
 
