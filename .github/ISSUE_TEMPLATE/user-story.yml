@@ -1,12 +1,3 @@
----
-name: User story
-about: Add user story for requesting a new feature
-title: ''
-labels: ''
-assignees: ''
-
----
-
 name: User Story
 description: Define a feature or capability from an end-user perspective
 title: "[Story]: "
