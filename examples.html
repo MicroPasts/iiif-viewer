@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IIIF Viewer examples</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 p-6 sm:p-8 font-sans">
+    <main class="max-w-6xl mx-auto space-y-4">
+      <nav class="flex flex-wrap gap-4 text-sm font-semibold" aria-label="Demo navigation">
+        <a class="underline" href="./index.html">Playground</a>
+        <a class="underline" href="./examples.html">All examples</a>
+        <button id="demo-theme" type="button" aria-pressed="true" class="underline">Switch to light mode</button>
+      </nav>
+      <section id="configuration-examples" aria-labelledby="examples-heading" class="space-y-4 pt-6">
+        <div>
+          <h1 id="examples-heading" class="text-xl font-bold">Examples gallery</h1>
+          <p id="examples-intro" class="text-sm text-slate-600 dark:text-slate-300">Choose a focused example to try it and see the configuration. Some resources are hosted externally and require network access and CORS.</p>
+        </div>
+        <div id="examples-gallery" class="space-y-8"></div>
+        <p id="example-error" role="alert" hidden></p>
+        <noscript><p>The examples gallery requires JavaScript.</p></noscript>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Configuration playground</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Combine common options in one viewer. Changing an option restarts the viewer.</p>
+            <fieldset class="flex flex-wrap gap-4 text-sm">
+              <legend class="font-semibold">Viewer options</legend>
+              <label><input type="checkbox" data-option="showUrlInput" checked /> Show URL bar</label>
+              <label><input type="checkbox" data-option="allowManifestDrop" checked /> Allow manifest drops</label>
+              <label><input type="checkbox" data-option="showSidebar" checked /> Start with Info open</label>
+            </fieldset>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code></code></pre>
+            <div id="example-configuration"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Browse a collection</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Select Sample volumes, then choose a manifest. Use the breadcrumbs to go back and the Collections button to reopen the browser. The Caryatid image is served by the British Museum; audio and video samples require an internet connection.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-collection', {
+  manifestUrl: './examples/collection.json',
+  proxyRoutes: {
+    'https://micropasts.github.io/iiif-viewer/examples/': new URL('./examples/', window.location.href).href,
+  },
+  showUrlInput: false,
+  showSidebar: false,
+});</code></pre>
+            <div id="example-collection"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Browse a navDate timeline</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Explore the IIIF Cookbook's dated map collection in chronological order. Select a timeline entry to open its manifest. This example requires network access and CORS support from the resource providers.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-timeline', {
+  manifestUrl: 'https://iiif.io/api/cookbook/recipe/0230-navdate/navdate-collection.json',
+  timeline: true,
+  showSidebar: false,
+});</code></pre>
+            <div id="example-timeline"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Wellcome collection timeline scrubber</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">The first issue opens automatically. Select Timeline and move the slider to open another dated issue. The collection, manifests and images require network access and CORS support.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-wellcome-timeline', {
+  manifestUrl: 'https://iiif.wellcomecollection.org/presentation/b19974760_1',
+  timeline: 'scrubber',
+  showSidebar: false,
+});</code></pre>
+            <div id="example-wellcome-timeline"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Canvas timeline scrubber</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Open the Timeline overlay and use the slider or arrow keys to navigate dated canvases. This example repeats a British Museum image with illustrative dates; the image requires network access.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-timeline-scrubber', {
+  manifest: datedManifest,
+  timeline: 'scrubber',
+  showSidebar: false,
+  showUrlInput: true,
+});</code></pre>
+            <div id="example-timeline-scrubber"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Play audio and video</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Use the filmstrip to switch between a short video and an audio clip. Open Info, then select an Index entry or a time in Notes to seek without starting playback. Use the player controls to play, seek or make the video fullscreen, and Playback options for volume, speed and video captions.</p>
+            <p class="text-sm">Media samples are from <a class="underline" href="https://developer.mozilla.org/en-US/docs/Web/HTML/Element/video">MDN's public-domain examples</a> and require an internet connection. Playback and caption rendering depend on your browser.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-media', {
+  manifestUrl: './examples/media-manifest.json',
+  showUrlInput: false,
+  showSidebar: true,
+});</code></pre>
+            <div id="example-media"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary data-tour="colours" class="cursor-pointer font-semibold">Customise viewer colours</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Choose an accent to update this viewer without changing the rest of the page. Default restores the viewer's theme colours. Try the page theme toggle too; custom colours stay in place in both themes. Check that your chosen colours have sufficient contrast.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>const viewer = new IIIFViewer('#example-colours', {
+  manifestUrl: './examples/caryatid-manifest.json',
+  themeVars: { '--iiif-accent': '#b45309', '--iiif-accent-hover': '#92400e' },
+});
+
+viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e59' });
+// Use null to remove an inline override and restore the CSS default.</code></pre>
+            <div role="group" aria-label="Viewer accent colour" class="flex flex-wrap items-center gap-2">
+              <span class="text-sm font-medium">Accent:</span>
+              <button type="button" data-colour="amber" aria-pressed="true" class="rounded border border-amber-700 bg-amber-700 px-3 py-1 text-sm font-medium text-white hover:bg-amber-800 aria-pressed:ring-2 aria-pressed:ring-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700">Amber</button>
+              <button type="button" data-colour="teal" aria-pressed="false" class="rounded border border-teal-700 bg-teal-700 px-3 py-1 text-sm font-medium text-white hover:bg-teal-800 aria-pressed:ring-2 aria-pressed:ring-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700">Teal</button>
+              <button type="button" data-colour="default" aria-pressed="false" class="rounded border border-slate-400 bg-white px-3 py-1 text-sm font-medium text-slate-900 hover:bg-slate-100 aria-pressed:ring-2 aria-pressed:ring-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-600 dark:border-slate-500 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700">Default</button>
+            </div>
+            <div id="example-colours"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Hide the URL bar</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">The URL input and Load button are hidden, but dropping a manifest link still works.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-no-url', {
+  manifestUrl: './examples/caryatid-manifest.json',
+  showUrlInput: false,
+});</code></pre>
+            <div id="example-no-url"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Disable manifest drops</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">The URL bar remains available, but dropping a manifest link does not load it.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-no-drop', {
+  manifestUrl: './examples/caryatid-manifest.json',
+  allowManifestDrop: false,
+});</code></pre>
+            <div id="example-no-drop"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Start with fewer controls</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">The URL bar and manifest drops are disabled, and the sidebar starts closed. The Info button can still open it.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-minimal', {
+  manifestUrl: './examples/caryatid-manifest.json',
+  showUrlInput: false,
+  allowManifestDrop: false,
+  showSidebar: false,
+});</code></pre>
+            <div id="example-minimal"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Resize the information panel</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">On desktop, drag the divider at the left of the Info panel to change its width. You can also use its keyboard controls or open Panel width at the bottom for narrower, wider and reset buttons. On narrow screens the panel remains an overlay.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-resizable-sidebar', {
+  manifestUrl: './examples/caryatid-manifest.json',
+  showSidebar: true,
+  resizableSidebar: true,
+});</code></pre>
+            <div id="example-resizable-sidebar"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Choose information tabs</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Show only the information sections your audience needs. This example keeps Metadata and Search; the other tabs are omitted.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-sidebar-tabs', {
+  manifestUrl: './examples/caryatid-manifest.json',
+  showSidebar: true,
+  sidebarTabs: ['metadata', 'search'],
+});</code></pre>
+            <div id="example-sidebar-tabs"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Hide external viewer links</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">The Metadata tab remains available without links to external IIIF tools.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-no-external-viewers', {
+  manifestUrl: './examples/caryatid-manifest.json',
+  externalViewers: false,
+});</code></pre>
+            <div id="example-no-external-viewers"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary data-tour="comparison" class="cursor-pointer font-semibold">Compare canvases side by side</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Select Compare to view two pages of this book. Open Comparison settings to choose another canvas, load a different manifest, or swap panes. Sync View remains available while you compare.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-side-by-side', {
+  manifestUrl: 'https://iiif.library.ucla.edu/ark%3A%2F21198%2Fn16c9s/manifest',
+  showSidebar: false,
+  sideBySide: true,
+});</code></pre>
+            <div id="example-side-by-side"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Canvas orientation & Rotation</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Rotate the image or use the flip buttons in Filters, then choose another canvas. Orientation follows you within the manifest and resets when a new manifest is loaded.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-orientation', {
+  manifestUrl: 'https://iiif.library.ucla.edu/ark%3A%2F21198%2Fn16c9s/manifest',
+  showUrlInput: false,
+  showSidebar: false,
+  persistCanvasTransform: true,
+});</code></pre>
+            <div id="example-orientation"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Inspect IIIF JSON</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Open Inspector to explore the loaded manifest or current canvas as a collapsible tree or syntax-highlighted JSON. Copy or download the selected resource; navigate between canvases to update the canvas view.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-inspector', {
+  manifestUrl: './examples/caryatid-manifest.json',
+  showUrlInput: false,
+  showSidebar: false,
+  inspector: true,
+});</code></pre>
+            <div id="example-inspector"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Measure an image</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Open Measure, choose point-to-point, polyline or area, then select Start and click points on the image. Select Finish for a polyline or area; Escape cancels a drawing. Results are in image pixels unless a physical scale is available. Open Ruler to calibrate a known distance, but note that a photograph of a three-dimensional object does not generally have a uniform physical scale.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-measurement', {
+  manifestUrl: './examples/caryatid-manifest.json',
+  showUrlInput: false,
+  allowManifestDrop: false,
+  showSidebar: false,
+  physicalRuler: true,
+  measurement: true,
+});</code></pre>
+            <div id="example-measurement"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Download an image</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Enable a size-selectable full-image download. The image provider's rights and size restrictions still apply. The British Museum's policies are restrictive...</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-download', {
+  manifestUrl: './examples/caryatid-manifest.json',
+  showUrlInput: false,
+  allowManifestDrop: false,
+  physicalRuler: true,
+  imageDownload: { widths: [300, 600], maxPixels: 4000000 },
+  showSidebar: false,
+});</code></pre>
+            <div id="example-download"></div>
+          </div>
+        </details>
+      </section>
+    </main>
+    <script type="module">
+      import { IIIFViewer } from './src/index.js';
+      let theme = sessionStorage.getItem('iiif-demo-theme') === 'light' ? 'light' : 'dark';
+      const viewers = new Set();
+      const themeButton = document.getElementById('demo-theme');
+      function applyDemoTheme() {
+        document.documentElement.classList.toggle('dark', theme === 'dark');
+        themeButton.setAttribute('aria-pressed', String(theme === 'dark'));
+        themeButton.textContent = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+        viewers.forEach((instance) => instance.setTheme(theme));
+      }
+      function toggleDemoTheme() {
+        theme = theme === 'dark' ? 'light' : 'dark';
+        sessionStorage.setItem('iiif-demo-theme', theme);
+        applyDemoTheme();
+      }
+      applyDemoTheme();
+      themeButton.addEventListener('click', toggleDemoTheme);
+      document.addEventListener('click', (event) => {
+        if (!event.composedPath().some((element) => element instanceof Element && element.matches('[data-action="toggle-theme"]'))) return;
+        event.stopPropagation();
+        toggleDemoTheme();
+      }, true);
+      const exampleManifest = './examples/caryatid-manifest.json';
+      const sampleImage = 'https://media.britishmuseum.org/iiif/Repository/Documents/2014_11/12_17/f2edcae6_45cf_4de8_b421_a3e1011e5ea5/00117221_001.ptif/full/max/0/default.jpg';
+      const datedManifest = {
+        type: 'Manifest', label: { en: ['Illustrative dated canvases'] },
+        items: ['1987', '1986', '1988'].map((year) => ({
+          type: 'Canvas', id: `https://example.org/canvas/${year}`,
+          label: { en: [`Illustrative date ${year}`] }, navDate: `${year}-01-01T00:00:00Z`,
+          items: [{ items: [{ motivation: 'painting', body: { type: 'Image', id: sampleImage } }] }],
+        })),
+      };
+      const colourPresets = {
+        amber: { '--iiif-accent': '#b45309', '--iiif-accent-hover': '#92400e' },
+        teal: { '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e59' },
+        default: { '--iiif-accent': null, '--iiif-accent-hover': null },
+      };
+      const exampleOptions = {
+        'example-configuration': {},
+        'example-wellcome-timeline': {
+          manifestUrl: 'https://iiif.wellcomecollection.org/presentation/b19974760_1',
+          timeline: 'scrubber', showUrlInput: false, showSidebar: false,
+        },
+        'example-timeline-scrubber': { manifest: datedManifest, timeline: 'scrubber', showUrlInput: false, showSidebar: false },
+        'example-timeline': {
+          manifestUrl: 'https://iiif.io/api/cookbook/recipe/0230-navdate/navdate-collection.json',
+          timeline: true, showUrlInput: false, showSidebar: false,
+        },
+        'example-collection': {
+          manifestUrl: './examples/collection.json',
+          proxyRoutes: { 'https://micropasts.github.io/iiif-viewer/examples/': new URL('./examples/', window.location.href).href },
+          showUrlInput: false,
+          showSidebar: false,
+        },
+        'example-media': { manifestUrl: './examples/media-manifest.json', showUrlInput: false, showSidebar: true },
+        'example-colours': { showSidebar: true, themeVars: colourPresets.amber },
+        'example-no-url': { showUrlInput: false },
+        'example-no-drop': { allowManifestDrop: false },
+        'example-minimal': {
+          showUrlInput: false,
+          allowManifestDrop: false,
+          showSidebar: false,
+        },
+        'example-resizable-sidebar': { showSidebar: true, resizableSidebar: true },
+        'example-sidebar-tabs': { showSidebar: true, sidebarTabs: ['metadata', 'search'] },
+        'example-no-external-viewers': { externalViewers: false },
+        'example-side-by-side': { manifestUrl: 'https://iiif.library.ucla.edu/ark%3A%2F21198%2Fn16c9s/manifest', showSidebar: false, sideBySide: true },
+        'example-orientation': { manifestUrl: 'https://iiif.library.ucla.edu/ark%3A%2F21198%2Fn16c9s/manifest', showUrlInput: false, showSidebar: false, persistCanvasTransform: true },
+        'example-inspector': { showUrlInput: false, showSidebar: false, inspector: true },
+        'example-measurement': { showUrlInput: false, allowManifestDrop: false, showSidebar: false, physicalRuler: true, measurement: true },
+        'example-download': { showUrlInput: false, allowManifestDrop: false, physicalRuler: true, imageDownload: { widths: [300, 600], maxPixels: 4000000 }, showSidebar: false},
+      };
+
+      const groups = [
+        { title: 'Explore content', ids: ['example-collection', 'example-timeline', 'example-wellcome-timeline', 'example-timeline-scrubber', 'example-media'] },
+        { title: 'Inspect and compare', ids: ['example-side-by-side', 'example-orientation', 'example-inspector', 'example-measurement', 'example-download'] },
+        { title: 'Configure the viewer', ids: ['example-configuration', 'example-colours', 'example-no-url', 'example-no-drop', 'example-minimal', 'example-resizable-sidebar', 'example-sidebar-tabs', 'example-no-external-viewers'] },
+      ];
+      const requested = new URLSearchParams(location.search).get('example');
+      const gallery = document.getElementById('examples-gallery');
+      const heading = document.getElementById('examples-heading');
+      const intro = document.getElementById('examples-intro');
+
+      for (const [id, options] of Object.entries(exampleOptions)) {
+        const container = document.getElementById(id);
+        const details = container.closest('details');
+        let exampleViewer;
+        details.hidden = true;
+        const controls = details.querySelectorAll('[data-option]');
+        const configuration = () => Object.fromEntries([...controls].map((control) => [control.dataset.option, control.checked]));
+        const updateCode = () => {
+          if (!controls.length) return;
+          const settings = Object.entries(configuration()).map(([key, value]) => `  ${key}: ${value},`).join('\n');
+          details.querySelector('code').textContent = `new IIIFViewer('#example-configuration', {\n  manifestUrl: './examples/caryatid-manifest.json',\n${settings}\n});`;
+        };
+        const mount = () => {
+          exampleViewer = new IIIFViewer(container, { manifestUrl: exampleManifest, ...options, ...configuration(), theme });
+          viewers.add(exampleViewer);
+        };
+        const unmount = () => {
+          viewers.delete(exampleViewer);
+          exampleViewer.destroy();
+          exampleViewer = null;
+        };
+        controls.forEach((control) => control.addEventListener('change', () => {
+          updateCode();
+          if (exampleViewer) {
+            unmount();
+            mount();
+          }
+        }));
+        updateCode();
+        if (id === 'example-colours') {
+          const buttons = details.querySelectorAll('[data-colour]');
+          buttons.forEach((button) => button.addEventListener('click', () => {
+            exampleViewer.setThemeVars(colourPresets[button.dataset.colour]);
+            buttons.forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+          }));
+        }
+        details.addEventListener('toggle', () => {
+          if (details.open && !exampleViewer) {
+            mount();
+            if (id === 'example-colours') {
+              details.querySelectorAll('[data-colour]').forEach((button) =>
+                button.setAttribute('aria-pressed', String(button.dataset.colour === 'amber')));
+            }
+          } else if (!details.open && exampleViewer) {
+            unmount();
+          }
+        });
+      }
+
+      if (requested && Object.hasOwn(exampleOptions, requested)) {
+        const details = document.getElementById(requested).closest('details');
+        const title = details.querySelector('summary').textContent;
+        heading.textContent = title;
+        document.title = `${title} - IIIF Viewer examples`;
+        intro.textContent = 'Close the example to release its viewer; open it again to restart. Some resources require network access and CORS.';
+        details.hidden = false;
+        details.open = true;
+
+        const pre = details.querySelector('pre');
+        const codeDetails = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.className = 'cursor-pointer font-semibold';
+        summary.textContent = 'Show example code';
+        pre.before(codeDetails);
+        codeDetails.append(summary, pre);
+        const copy = document.createElement('button');
+        copy.type = 'button';
+        copy.className = 'mt-2 rounded border border-slate-400 px-3 py-1 text-sm';
+        copy.textContent = 'Copy code';
+        const status = document.createElement('span');
+        status.className = 'ml-2 text-sm';
+        status.setAttribute('role', 'status');
+        copy.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(pre.textContent);
+            status.textContent = 'Copied.';
+          } catch (error) {
+            status.textContent = `Could not copy code: ${error.message}`;
+          }
+        });
+        codeDetails.append(copy, status);
+      } else {
+        if (requested) {
+          const error = document.getElementById('example-error');
+          error.hidden = false;
+          error.textContent = 'That example was not found. Choose an example from the gallery.';
+        }
+        for (const group of groups) {
+          const section = document.createElement('section');
+          const title = document.createElement('h2');
+          title.className = 'text-lg font-bold mb-3';
+          title.textContent = group.title;
+          const cards = document.createElement('div');
+          cards.className = 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3';
+          for (const id of group.ids) {
+            const details = document.getElementById(id).closest('details');
+            const card = document.createElement('a');
+            card.href = `./examples.html?example=${encodeURIComponent(id)}`;
+            card.className = 'block rounded-lg border border-slate-300 bg-white p-4 hover:border-purple-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-500 dark:border-slate-700 dark:bg-slate-900';
+            const label = document.createElement('h3');
+            label.className = 'font-semibold underline';
+            label.textContent = details.querySelector('summary').textContent;
+            const description = document.createElement('p');
+            description.className = 'mt-2 text-sm text-slate-600 dark:text-slate-300';
+            description.textContent = details.querySelector('p').textContent.split(/(?<=[.!?])\s/)[0];
+            card.append(label, description);
+            cards.append(card);
+          }
+          section.append(title, cards);
+          gallery.append(section);
+        }
+        const integrations = document.createElement('section');
+        integrations.innerHTML = '<h2 class="text-lg font-bold mb-3">Integrate</h2><ul class="flex flex-wrap gap-4"><li><a class="underline" href="./shadow-demo.html">Shadow DOM isolation</a></li><li><a class="underline" href="./auth-demo.html">Authorization</a></li><li><a class="underline" href="./examples/bootstrap.html">Bootstrap</a></li></ul>';
+        gallery.append(integrations);
+      }
+    </script>
+  </body>
+</html>

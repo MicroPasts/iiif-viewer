@@ -13,10 +13,8 @@ test('opens the comparison example and compares two pages', async ({ page }) => 
     },
   }));
   await page.route('https://iiif.vam.ac.uk/collections/O24955/manifest.json', (route) => route.abort());
-  await page.goto('/');
+  await page.goto('/examples.html?example=example-side-by-side');
   const viewer = page.locator('#example-side-by-side');
-  await expect(viewer.locator('[data-el="viewer-root"]')).toHaveCount(0);
-  await page.getByText('Compare canvases side by side', { exact: true }).click();
   await expect(viewer.locator('[data-el="manifest-title"]')).toHaveText('Comparison book');
   await viewer.getByRole('button', { name: 'Compare', exact: true }).click();
   await expect(viewer.getByRole('region', { name: 'Secondary comparison pane' })).toBeVisible();

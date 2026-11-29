@@ -91,7 +91,7 @@ The [Bootstrap integration example](https://micropasts.github.io/iiif-viewer/exa
 
 When a Collection is loaded through `manifestUrl` / `url`, `manifest` / `data`, `loadManifest`, or `setManifest`, the **Collections** button opens a separate browser even if the Info sidebar is closed or its tabs are restricted. Choose nested collections, use the breadcrumbs to go back, and select a manifest to open it. By default the browser appears immediately rather than automatically selecting a volume; scrubber mode instead opens the first direct manifest as described below. Reopening the browser retains the current path. Collection labels, descriptions, metadata, thumbnails and dates are shown when supplied. Changing language updates the collection labels. A selected manifest replaces the primary view and drives the usual filmstrip, Info tabs, inspector and callbacks; comparison closes when loading a different resource.
 
-Try **Browse a collection** in the [demo](https://micropasts.github.io/iiif-viewer/#configuration-examples) to navigate a nested collection and open a sample manifest.
+Try **Browse a collection** in the [demo](https://micropasts.github.io/iiif-viewer/examples.html?example=example-collection) to navigate a nested collection and open a sample manifest.
 
 Set `timeline: true` to show a chronological list of dated direct members in the Collections browser. For manifests with dated canvases, the **Timeline** toolbar button opens a separate canvas timeline; choosing an entry uses the normal canvas navigation and marks the active canvas. Dated sub-collections are selectable and their own members appear when opened. Entries with the same instant retain their original order. The list displays dates as supplied, including their timezone. Other items remain in the collection list or filmstrip. Try **Browse a navDate timeline** in the demo with the [IIIF Cookbook example](https://iiif.io/api/cookbook/recipe/0230-navdate/).
 
@@ -147,6 +147,9 @@ npm install @micropasts/iiif-viewer
 
 ### Vanilla JS / ES Modules
 
+Bundlers resolve the declared npm dependencies. Direct browser imports of the
+ES module require an import map or a CDN that resolves those dependencies.
+
 ```javascript
 import { IIIFViewer } from '@micropasts/iiif-viewer';
 import '@micropasts/iiif-viewer/style.css';
@@ -193,7 +196,7 @@ Set semantic CSS custom properties on the host element; they are inherited into 
 
 Alternatively, pass `themeVars: { '--iiif-accent': '#b45309' }` to the constructor or call `viewer.setThemeVars({ '--iiif-accent': '#b45309' })` later. Values must be strings; pass `null` to remove an inline property and return to the CSS cascade. Supply colours with adequate contrast for the chosen theme.
 
-Try the interactive **Customise viewer colours** example in the [demo](https://micropasts.github.io/iiif-viewer/#configuration-examples).
+Try the interactive **Customise viewer colours** example in the [demo](https://micropasts.github.io/iiif-viewer/examples.html?example=example-colours).
 
 ### Load a manifest without the URL bar
 
@@ -222,7 +225,7 @@ The manifest and its resources must be accessible to the browser, including any 
 
 Drag-and-drop is enabled by default, independently of the URL bar. Disabling it only prevents manifest drops; image and model drag controls still work, and your application can still call `viewer.loadManifest(url)`. These options are not access controls. The preset buttons in the demo are part of the demo page, not the viewer; omit them from your page if they are not needed.
 
-For interactive examples, open [Configuration examples in the demo](https://micropasts.github.io/iiif-viewer/#configuration-examples). They include side-by-side comparison, selected information tabs, a resizable information panel, a hidden URL bar, disabled manifest drops, a sidebar initially closed, hidden external viewer links, and image downloading. `showSidebar: false` does not remove the sidebar; the Info button can still open it. Most examples use a [local copy of the supplied Caryatid manifest](./public/examples/caryatid-manifest.json); images are served by the British Museum and remain subject to the rights statement in the manifest.
+Explore the [examples gallery](https://micropasts.github.io/iiif-viewer/examples.html) for focused demos of navigation, comparison, inspection, configuration and integration. The [configuration playground](https://micropasts.github.io/iiif-viewer/examples.html?example=example-configuration) combines common options in one viewer; changing an option restarts it. `showSidebar: false` does not remove the sidebar; the Info button can still open it. Many examples use a [local copy of the supplied Caryatid manifest](./public/examples/caryatid-manifest.json); images are served by the British Museum and remain subject to the rights statement in the manifest. Remote resources require network access and suitable CORS settings.
 
 ### Configure external viewer links
 
@@ -339,19 +342,33 @@ the public types against TypeScript consumer examples.
 
 ### UMD Script Tag
 
-```html
-<link rel="stylesheet" href="./node_modules/@micropasts/iiif-viewer/dist/iiif-viewer.css" />
-<div id="iiif-viewer"></div>
+The UMD bundle includes its runtime dependencies and does not require separate
+OpenSeadragon or Three.js scripts. Copy `dist/iiif-viewer.umd.cjs` from the
+installed package to your server and serve it with a JavaScript MIME type.
 
-<script src="./node_modules/@micropasts/iiif-viewer/dist/iiif-viewer.umd.cjs"></script>
-<script>
-  const viewer = new IIIFViewer.IIIFViewer('#iiif-viewer', {
-    manifestUrl: 'https://iiif.io/api/cookbook/recipe/0608-mvm-3d/v4/manifest.json',
-  });
-</script>
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>IIIF viewer</title>
+</head>
+<body>
+  <div id="viewer"></div>
+  <script src="/assets/iiif-viewer.umd.cjs"></script>
+  <script>
+    const viewer = new window.IIIFViewer.IIIFViewer('#viewer', {
+      manifestUrl: 'https://iiif.io/api/cookbook/recipe/0001-mvm-image/manifest.json',
+      height: '680px',
+    });
+    // Call viewer.destroy() when removing the viewer.
+  </script>
+</body>
+</html>
 ```
 
-Serve the UMD file and stylesheet over HTTP with a JavaScript-compatible MIME type for the `.cjs` file; opening the HTML directly via `file://` can prevent manifests and assets from loading.
+The page and assets must be served over HTTP(S); the manifest and image servers
+must permit cross-origin requests. No separate viewer stylesheet is required.
 
 ### React
 

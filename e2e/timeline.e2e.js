@@ -52,8 +52,7 @@ test('demo opens the cookbook-shaped collection timeline', async ({ page }) => {
         { type: 'Manifest', id: 'https://example.test/1986', label: { en: ['1986 map'] }, navDate: '1986-01-01T00:00:00Z' },
       ],
     } }));
-  await page.goto('/');
-  await page.getByText('Browse a navDate timeline', { exact: true }).click();
+  await page.goto('/examples.html?example=example-timeline');
   const timeline = page.locator('#example-timeline').getByRole('region', { name: 'Collection timeline' });
   await expect(timeline.locator('button')).toHaveText(['1986-01-01T00:00:00Z1986 map', '1987-01-01T00:00:00Z1987 map']);
 });
@@ -102,8 +101,7 @@ test('scrubber navigates canvases and stays separate from viewport controls', as
 });
 
 test('scrubber demo opens a dated canvas timeline', async ({ page }) => {
-  await page.goto('/');
-  await page.getByText('Canvas timeline scrubber', { exact: true }).click();
+  await page.goto('/examples.html?example=example-timeline-scrubber');
   const viewer = page.locator('#example-timeline-scrubber');
   await viewer.getByRole('button', { name: 'Timeline', exact: true }).click();
   const slider = viewer.getByRole('slider', { name: 'Dated canvas timeline' });
@@ -156,8 +154,7 @@ test('Wellcome-style collection scrubber opens the selected issue automatically'
       items: [{ type: 'Canvas', id: 'page' }, { type: 'Canvas', id: 'page2' }],
     } });
   });
-  await page.goto('/');
-  await page.getByText('Wellcome collection timeline scrubber', { exact: true }).click();
+  await page.goto('/examples.html?example=example-wellcome-timeline');
   const viewer = page.locator('#example-wellcome-timeline');
   await expect(viewer.locator('[data-el="manifest-title"]')).toHaveText('September issue');
   await expect(viewer.locator('[data-el="canvas-counter"]')).toHaveText('1 / 2');

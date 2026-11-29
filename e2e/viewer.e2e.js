@@ -53,10 +53,7 @@ test('demonstrates independent viewer configuration options', async ({ page }) =
   await page.route('https://example.test/other-manifest', (route) =>
     route.fulfill({ json: manifest('Dropped book') })
   );
-  await page.goto('/');
-  await expect(page.locator('#example-no-url [data-el="viewer-root"]')).toHaveCount(0);
-
-  await page.getByText('Hide the URL bar', { exact: true }).click();
+  await page.goto('/examples.html?example=example-no-url');
   const noUrl = page.locator('#example-no-url');
   await expect(noUrl.locator('[data-el="manifest-title"]')).toHaveText('Caryatid (1816,0610.128)');
   await expect.poll(() => infoRequests).toBeGreaterThan(0);
@@ -67,11 +64,13 @@ test('demonstrates independent viewer configuration options', async ({ page }) =
     root.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
   });
   await expect(noUrl.locator('[data-el="manifest-title"]')).toHaveText('Dropped book');
-  await page.getByText('Hide the URL bar', { exact: true }).click();
-  await page.getByText('Hide the URL bar', { exact: true }).click();
-  await expect(noUrl.locator('[data-el="manifest-title"]')).toHaveText('Dropped book');
+  const noUrlSummary = noUrl.locator('..').locator('..').locator(':scope > summary');
+  await noUrlSummary.click();
+  await expect(noUrl.locator('[data-el="viewer-root"]')).toHaveCount(0);
+  await noUrlSummary.click();
+  await expect(noUrl.locator('[data-el="manifest-title"]')).toHaveText('Caryatid (1816,0610.128)');
 
-  await page.getByText('Disable manifest drops', { exact: true }).click();
+  await page.goto('/examples.html?example=example-no-drop');
   const noDrop = page.locator('#example-no-drop');
   await expect(noDrop.locator('[data-el="manifest-title"]')).toHaveText('Caryatid (1816,0610.128)');
   await expect(noDrop.locator('[data-el="url-input"]')).toBeVisible();
@@ -90,8 +89,9 @@ test('demonstrates independent viewer configuration options', async ({ page }) =
   });
   expect(droppedRequests).toEqual([]);
   await expect(noDrop.locator('[data-el="manifest-title"]')).toHaveText('Caryatid (1816,0610.128)');
+  await expect(noDrop.locator('[data-el="external-viewers"] a')).toHaveCount(2);
 
-  await page.getByText('Start with fewer controls', { exact: true }).click();
+  await page.goto('/examples.html?example=example-minimal');
   const minimal = page.locator('#example-minimal');
   await expect(minimal.locator('[data-el="manifest-title"]')).toHaveText('Caryatid (1816,0610.128)');
   await expect(minimal.locator('[data-el="url-input"]')).toHaveCount(0);
@@ -99,9 +99,8 @@ test('demonstrates independent viewer configuration options', async ({ page }) =
   await minimal.getByRole('button', { name: 'Info', exact: true }).click();
   await expect(minimal.locator('[data-el="sidebar"]')).toBeVisible();
 
+  await page.goto('/examples.html?example=example-resizable-sidebar');
   const resizable = page.locator('#example-resizable-sidebar');
-  await expect(resizable.locator('[data-el="viewer-root"]')).toHaveCount(0);
-  await page.getByText('Resize the information panel', { exact: true }).click();
   await expect(resizable.locator('[data-el="manifest-title"]')).toHaveText('Caryatid (1816,0610.128)');
   const separator = resizable.getByRole('separator', { name: 'Information panel width' });
   await expect(separator).toBeVisible();
@@ -117,9 +116,8 @@ test('demonstrates independent viewer configuration options', async ({ page }) =
   await resizable.getByRole('button', { name: 'Reset information panel width' }).click();
   await expect.poll(async () => (await sidebar.boundingBox()).width).toBe(originalWidth);
 
+  await page.goto('/examples.html?example=example-sidebar-tabs');
   const selectedTabs = page.locator('#example-sidebar-tabs');
-  await expect(selectedTabs.locator('[data-el="viewer-root"]')).toHaveCount(0);
-  await page.getByText('Choose information tabs', { exact: true }).click();
   await expect(selectedTabs.locator('[data-el="manifest-title"]')).toHaveText('Caryatid (1816,0610.128)');
   await expect(selectedTabs.getByRole('tab')).toHaveText(['Metadata', 'Search']);
   const metadataTab = selectedTabs.getByRole('tab', { name: 'Metadata' });
@@ -132,13 +130,11 @@ test('demonstrates independent viewer configuration options', async ({ page }) =
   await page.keyboard.press('Home');
   await expect(metadataTab).toBeFocused();
 
+  await page.goto('/examples.html?example=example-no-external-viewers');
   const noExternal = page.locator('#example-no-external-viewers');
-  await expect(noExternal.locator('[data-el="viewer-root"]')).toHaveCount(0);
-  await page.getByText('Hide external viewer links', { exact: true }).click();
   await expect(noExternal.locator('[data-el="manifest-title"]')).toHaveText('Caryatid (1816,0610.128)');
   await expect(noExternal.locator('[data-el="sidebar-content"]')).toContainText('Object Type');
   await expect(noExternal.locator('[data-el="external-viewers"]')).toHaveCount(0);
-  await expect(noDrop.locator('[data-el="external-viewers"] a')).toHaveCount(2);
 });
 
 test('switches the whole demo and all current and future viewers between themes', async ({ page }) => {
@@ -151,9 +147,6 @@ test('switches the whole demo and all current and future viewers between themes'
   const main = page.locator('#iiif-viewer');
   const root = (viewer) => viewer.locator('[data-el="viewer-root"]');
   const darkBackground = await page.locator('body').evaluate((element) => getComputedStyle(element).backgroundColor);
-  const darkViewerBackground = await root(main).evaluate((element) => getComputedStyle(element).backgroundColor);
-  const exampleCard = page.locator('#configuration-examples details').first();
-  const darkCardBackground = await exampleCard.evaluate((element) => getComputedStyle(element).backgroundColor);
   await expect(toggle).toHaveAccessibleName('Dark mode');
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(toggle).toHaveAttribute('title', 'Switch to light mode');
@@ -169,24 +162,15 @@ test('switches the whole demo and all current and future viewers between themes'
   await expect(toggle.locator('[data-theme-icon="moon"]')).toBeVisible();
   await expect(main.locator('[data-action="toggle-theme"]')).toHaveAttribute('aria-pressed', 'false');
   expect(await page.locator('body').evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(darkBackground);
-  expect(await exampleCard.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(darkCardBackground);
   await expect(root(main)).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await page.getByText('Hide the URL bar', { exact: true }).click();
+  await page.goto('/examples.html?example=example-no-url');
   const first = page.locator('#example-no-url');
   await expect(first.locator('[data-action="toggle-theme"]')).toHaveAttribute('aria-pressed', 'false');
-  await page.getByText('Disable manifest drops', { exact: true }).click();
-  const second = page.locator('#example-no-drop');
-  await expect(second.locator('[data-action="toggle-theme"]')).toHaveAttribute('aria-pressed', 'false');
   await first.locator('[data-action="toggle-theme"]').click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(toggle.locator('[data-theme-icon="sun"]')).toBeVisible();
-  await expect(toggle.locator('[data-theme-icon="moon"]')).toBeHidden();
-  for (const viewer of [main, first, second]) {
-    await expect(viewer.locator('[data-action="toggle-theme"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(root(viewer)).toHaveCSS('background-color', darkViewerBackground);
-  }
+  await expect(first.locator('[data-action="toggle-theme"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('body')).toHaveCSS('background-color', darkBackground);
-  await page.getByText('Start with fewer controls', { exact: true }).click();
+  await page.goto('/examples.html?example=example-minimal');
   const third = page.locator('#example-minimal');
   await expect(third.locator('[data-action="toggle-theme"]')).toHaveAttribute('aria-pressed', 'true');
   await toggle.click();

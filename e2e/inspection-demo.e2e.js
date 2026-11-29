@@ -20,7 +20,7 @@ test('enables toolbar inspection tools only for the miniature demo', async ({ pa
   await expect(viewer.locator('[data-el="manifest-title"]')).toHaveText('Default');
   await expect(viewer.locator('[data-inspect="ruler"]')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Miniature (v3)' }).click();
+  await page.getByRole('button', { name: 'Fitzwilliam Miniature - curtain (v3)' }).click();
   await expect(viewer.locator('[data-el="manifest-title"]')).toHaveText('Miniature');
   const toolbar = viewer.locator('[data-el="inspection-buttons"]');
   const ruler = toolbar.locator('[data-inspect="ruler"]');

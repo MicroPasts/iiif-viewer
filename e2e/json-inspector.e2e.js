@@ -61,8 +61,7 @@ test('demonstrates the inspector in the configuration examples', async ({ page }
     }],
   } }));
   await page.route('https://iiif.vam.ac.uk/collections/O24955/manifest.json', (route) => route.abort());
-  await page.goto('/');
-  await page.getByText('Inspect IIIF JSON', { exact: true }).click();
+  await page.goto('/examples.html?example=example-inspector');
   const viewer = page.locator('#example-inspector');
   await expect(viewer.locator('[data-el="manifest-title"]')).toHaveText('Demo');
   await viewer.locator('[data-action="toggle-json-inspector"]').click();

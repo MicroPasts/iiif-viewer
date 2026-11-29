@@ -126,8 +126,7 @@ test('orientation demo loads a navigable book with persistence enabled', async (
       items: [{ items: [{ motivation: 'painting', target: id, body: { type: 'Image', id: image } }] }],
     })),
   } }));
-  await page.goto('/');
-  await page.getByText('Keep canvas orientation', { exact: true }).click();
+  await page.goto('/examples.html?example=example-orientation');
   const viewer = page.locator('#example-orientation');
   await expect(viewer.locator('[data-el="manifest-title"]')).toHaveText('Book');
   await viewer.locator('[data-action="toggle-filters"]').click();

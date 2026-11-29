@@ -239,8 +239,7 @@ test('reports image service failures without producing a download', async ({ pag
 test('downloads a configured size from the live Caryatid image service', async ({ page }) => {
   test.skip(process.env.IIIF_LIVE_TEST !== '1', 'Set IIIF_LIVE_TEST=1 to test the external service.');
   test.setTimeout(90000);
-  await page.goto('/');
-  await page.getByText('Download an image', { exact: true }).click();
+  await page.goto('/examples.html?example=example-download');
   const viewer = page.locator('#example-download');
   await expect(viewer.locator('[data-el="manifest-title"]')).toContainText('Caryatid');
   await viewer.locator('[data-el="download-button"] button').click();

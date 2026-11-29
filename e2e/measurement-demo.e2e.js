@@ -13,10 +13,8 @@ test('opens the measurement configuration demo and measures an image', async ({ 
     },
   }));
   await page.route('https://iiif.vam.ac.uk/collections/O24955/manifest.json', (route) => route.abort());
-  await page.goto('/');
+  await page.goto('/examples.html?example=example-measurement');
   const viewer = page.locator('#example-measurement');
-  await expect(viewer.locator('[data-el="viewer-root"]')).toHaveCount(0);
-  await page.getByText('Measure an image', { exact: true }).click();
   await expect(viewer.locator('[data-el="manifest-title"]')).toHaveText('Demo');
   await expect(viewer.locator('[data-inspect="ruler"]')).toBeVisible();
   await viewer.locator('[data-inspect="measurement"]').click();

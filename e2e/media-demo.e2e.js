@@ -35,10 +35,8 @@ test('opens the audio and video demo and navigates to temporal cues', async ({ p
     });
 
   });
-  await page.goto('/');
+  await page.goto('/examples.html?example=example-media');
   const viewer = page.locator('#example-media');
-  await expect(viewer.locator('[data-el="viewer-root"]')).toHaveCount(0);
-  await page.getByText('Play audio and video', { exact: true }).click();
   await expect(viewer.locator('[data-el="manifest-title"]')).toHaveText('Audio and video demo');
   const video = viewer.locator('video');
   await expect(video).toBeVisible();
@@ -69,8 +67,7 @@ test('keeps the compact controls and options usable on a narrow screen', async (
   await page.route('https://iiif.vam.ac.uk/collections/O24955/manifest.json', (route) => route.abort());
   await page.route('https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', (route) =>
     route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } }));
-  await page.goto('/');
-  await page.getByText('Play audio and video', { exact: true }).click();
+  await page.goto('/examples.html?example=example-media');
   const viewer = page.locator('#example-media');
   await viewer.getByRole('button', { name: 'Close Info Panel' }).click();
   const controls = viewer.getByRole('group', { name: 'Playback controls' });

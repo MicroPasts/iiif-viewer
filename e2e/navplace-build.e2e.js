@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { installBuildDependencies } from './build-dependencies.js';
 
 test.skip(!process.env.RUN_BUILD_E2E, 'Run npm run build and npm run build:docs, then set RUN_BUILD_E2E=1.');
 test.use({ baseURL: process.env.BUILD_E2E_URL || 'http://127.0.0.1:46781' });
@@ -20,7 +21,7 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }));
 });
 
-for (const build of ['docs', 'library']) {
+for (const build of ['docs', 'library', 'UMD']) {
   test(`${build} build loads the worker and renders navPlace`, async ({ page }) => {
     const workers = [];
     page.on('worker', (worker) => workers.push(worker.url()));
@@ -31,8 +32,16 @@ for (const build of ['docs', 'library']) {
     if (build === 'docs') {
       viewer = page.locator('#iiif-viewer');
     } else {
-      await page.evaluate(async (data) => {
-        const { IIIFViewer } = await import('/dist/iiif-viewer.js');
+      if (build === 'library') await installBuildDependencies(page);
+      if (build === 'UMD') {
+        await page.route('**/dist/iiif-viewer.umd.cjs', async (route) => {
+          const response = await route.fetch();
+          await route.fulfill({ response, headers: { ...response.headers(), 'content-type': 'text/javascript' } });
+        });
+        await page.addScriptTag({ url: '/dist/iiif-viewer.umd.cjs' });
+      }
+      await page.evaluate(async ({ data, format }) => {
+        const { IIIFViewer } = format === 'UMD' ? window.IIIFViewer : await import('/dist/iiif-viewer.js');
         const container = document.createElement('div');
         container.id = 'build-test-viewer';
         document.body.append(container);
@@ -41,7 +50,7 @@ for (const build of ['docs', 'library']) {
           showSidebar: true,
           themeVars: { '--iiif-accent': '#b45309' },
         });
-      }, manifest);
+      }, { data: manifest, format: build });
       viewer = page.locator('#build-test-viewer');
       await expect(viewer.getByRole('button', { name: 'Load', exact: true }))
         .toHaveCSS('background-color', 'rgb(180, 83, 9)');
