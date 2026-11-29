@@ -63,6 +63,16 @@ function extractDroppedManifestUrl(dataTransfer) {
   return null;
 }
 
+function configureLogo(logo) {
+  if (logo == null) return null;
+  if (typeof logo !== 'object' || Array.isArray(logo) ||
+      typeof logo.src !== 'string' || !logo.src.trim() ||
+      (logo.alt !== undefined && typeof logo.alt !== 'string')) {
+    throw new TypeError('logo must be an object with a non-empty src and an optional string alt.');
+  }
+  return { src: logo.src, alt: logo.alt ?? '' };
+}
+
 /** IIIF viewer. Public API types are maintained in declarations/iiif-viewer.js. */
 export class IIIFViewer {
   /**
@@ -88,6 +98,7 @@ export class IIIFViewer {
       mapStyle: options.mapStyle || undefined,
       theme: options.theme || 'dark',
       themeVars: options.themeVars ?? {},
+      logo: configureLogo(options.logo),
       language: options.language || 'en',
       showUrlInput: options.showUrlInput ?? true,
       allowManifestDrop: options.allowManifestDrop ?? true,
@@ -201,6 +212,7 @@ export class IIIFViewer {
     this.wrapper.className = this.state.theme === 'dark' ? 'iiif-theme dark' : 'iiif-theme';
     this.wrapper.innerHTML = renderShell({
       showUrlInput: this.options.showUrlInput,
+      logo: this.options.logo,
       allowManifestDrop: this.options.allowManifestDrop,
       currentUrl: this.state.currentUrl,
       height: this.options.height,

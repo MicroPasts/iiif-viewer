@@ -59,6 +59,15 @@
 }
 
 :host { display: block; }
+.iiif-toolbar-logo {
+  display: block;
+  flex: none;
+  width: auto;
+  height: auto;
+  max-width: 120px;
+  max-height: 32px;
+  object-fit: contain;
+}
 .iiif-auth-prompt {
   flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem;
   padding: 0.6rem 1rem; border-bottom: 1px solid var(--iiif-effective-border);

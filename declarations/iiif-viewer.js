@@ -160,6 +160,7 @@
  * @property {string | object} [mapStyle]
  * @property {ViewerTheme} [theme]
  * @property {ThemeVars} [themeVars]
+ * @property {{src: string, alt?: string} | null} [logo]
  * @property {string} [language]
  * @property {number} [summaryCollapseLength]
  * @property {boolean} [physicalRuler]

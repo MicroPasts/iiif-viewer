@@ -33,6 +33,7 @@
               <label><input type="checkbox" data-option="showSidebar" checked /> Start with Info open</label>
               <label><input type="checkbox" data-option="resizableSidebar" /> Resizable Info panel</label>
               <label><input type="checkbox" data-option="externalViewers" checked /> External viewer links</label>
+              <label><input type="checkbox" data-configuration-logo /> Show example toolbar logo</label>
             </fieldset>
             <fieldset class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
               <legend class="font-semibold mb-2">Tools</legend>
@@ -394,7 +395,7 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
         const details = container.closest('details');
         let exampleViewer;
         details.hidden = true;
-        const controls = details.querySelectorAll('[data-option], [data-configuration-select]');
+        const controls = details.querySelectorAll('[data-option], [data-configuration-select], [data-configuration-logo]');
         const configuration = () => {
           const settings = Object.fromEntries([...details.querySelectorAll('[data-option]')].map((control) => [control.dataset.option, control.checked]));
           if (!controls.length) return settings;
@@ -403,6 +404,9 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
           if (tabs !== 'all') settings.sidebarTabs = tabs === 'metadata' ? ['metadata'] : ['metadata', 'search'];
           const accent = details.querySelector('[data-configuration-select="accent"]').value;
           if (accent !== 'default') settings.themeVars = colourPresets[accent];
+          if (details.querySelector('[data-configuration-logo]').checked) {
+            settings.logo = { src: './examples/images/MP_SOCIALMEDIA.webp', alt: 'MicroPasts' };
+          }
           return settings;
         };
         const updateCode = () => {

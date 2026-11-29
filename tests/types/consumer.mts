@@ -17,6 +17,7 @@ const options: IIIFViewerOptions = {
   manifestUrl: 'https://example.org/manifest', url: '', manifest: { type: 'Manifest', items: [] }, data: '{}',
   proxyRoutes: [rule], proxyUrl: '/manifest/', assetProxyUrl: '/assets/', dracoDecoderPath: '/draco/',
   mapStyle: {}, theme: 'dark', themeVars: { '--iiif-accent': '#123456', '--iiif-border': null },
+  logo: { src: '/logo.png', alt: 'Example organisation' },
   language: 'en', summaryCollapseLength: 300, ...inspection, sideBySide: true,
   persistCanvasTransform: true, permalink, inspector: true, timeline: true, imageDownload: downloads,
   height: '680px', showUrlInput: false, allowManifestDrop: false, showSidebar: true,
@@ -43,6 +44,7 @@ const options: IIIFViewerOptions = {
 const viewer = new IIIFViewer(document.createElement('div'), options);
 new IIIFViewer('#viewer', { proxyRoutes: resolve });
 new IIIFViewer('#viewer', { timeline: 'scrubber' });
+new IIIFViewer('#viewer', { logo: { src: '/logo.png' } });
 viewer.loadManifest('https://example.org/manifest').then(() => {});
 viewer.setManifest('{}').then(() => {});
 viewer.goToCanvas(0, { focusRegion: [0, 0, 1, 1], temporal: { start: 1, end: null } });
@@ -60,6 +62,8 @@ new IIIFViewer('#viewer', { imaginaryOption: true });
 new IIIFViewer('#viewer', { theme: 'blue' });
 // @ts-expect-error invalid timeline mode
 new IIIFViewer('#viewer', { timeline: 'slider' });
+// @ts-expect-error logo requires an image source
+new IIIFViewer('#viewer', { logo: { alt: 'Logo' } });
 // @ts-expect-error custom property must be an iiif token
 viewer.setThemeVars({ color: 'red' });
 // @ts-expect-error canvas index must be numeric

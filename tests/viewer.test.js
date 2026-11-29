@@ -54,6 +54,28 @@ afterEach(() => {
 });
 
 describe('IIIF viewer', () => {
+  it('renders an optional, escaped logo alongside the viewer badge', () => {
+    viewer = new IIIFViewer(container, { logo: { src: '/logo.png?name="example"', alt: 'Archive "logo"' } });
+    const logo = container.shadowRoot.querySelector('[data-el="toolbar-logo"]');
+    expect(logo.getAttribute('src')).toBe('/logo.png?name="example"');
+    expect(logo.getAttribute('alt')).toBe('Archive "logo"');
+    expect(logo.nextElementSibling.textContent).toContain('IIIF Viewer');
+    expect(logo.attributes).toHaveLength(4);
+    viewer.destroy();
+    viewer = new IIIFViewer(container, { logo: { src: '/decorative.svg' } });
+    expect(container.shadowRoot.querySelector('[data-el="toolbar-logo"]').getAttribute('alt')).toBe('');
+    viewer.destroy();
+    viewer = new IIIFViewer(container);
+    expect(container.shadowRoot.querySelector('[data-el="toolbar-logo"]')).toBeNull();
+  });
+
+  it.each(['logo.png', {}, { src: '' }, { src: '  ' }, { src: '/logo.png', alt: 1 }, []])(
+    'rejects invalid logo configuration %j', (logo) => {
+      expect(() => new IIIFViewer(container, { logo })).toThrow(/logo/);
+      expect(container.shadowRoot).toBeNull();
+    },
+  );
+
   it('auto-opens the first direct manifest in scrubber mode and keeps collection navigation', async () => {
     const fetch = vi.fn(async () => ({ ok: true, json: async () => manifest }));
     vi.stubGlobal('fetch', fetch);

@@ -25,10 +25,16 @@ for (const format of ['ES module', 'UMD']) {
       const Viewer = bundleFormat === 'UMD'
         ? window.IIIFViewer.IIIFViewer
         : (await import('/dist/iiif-viewer.js')).IIIFViewer;
-      window.viewer = new Viewer('#viewer', { themeVars: { '--iiif-accent': '#b45309' } });
+      window.viewer = new Viewer('#viewer', {
+        themeVars: { '--iiif-accent': '#b45309' },
+        logo: { src: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="1000" height="500"%3E%3C/svg%3E', alt: 'Logo' },
+      });
     }, format);
     expect(await hostStyles()).toEqual(before);
     const host = page.locator('#viewer');
+    const logo = host.locator('[data-el="toolbar-logo"]');
+    await expect(logo).toHaveAttribute('alt', 'Logo');
+    await expect(logo).toHaveCSS('max-height', '32px');
     const load = host.getByRole('button', { name: 'Load', exact: true });
     await expect(load).toHaveCSS('background-color', 'rgb(180, 83, 9)');
     await page.evaluate(() => window.viewer.setThemeVars({ '--iiif-accent': '#0f766e' }));

@@ -459,6 +459,7 @@ onBeforeUnmount(() => viewer?.destroy());
 | `mapStyle` | `string \| object` | OpenFreeMap Liberty | MapLibre style URL or style object for the `navPlace` map. |
 | `theme` | `'dark' \| 'light'` | `'dark'` | Initial scoped theme for the viewer container. |
 | `themeVars` | `object` | `{}` | CSS custom properties (`--iiif-*`) applied inline to the host. See [Customising Colours & Styles](#customising-colours--styles). |
+| `logo` | `{ src: string, alt?: string } \| null` | `null` | Optional toolbar image before the IIIF Viewer badge. Its aspect ratio is preserved within 120 × 32 CSS pixels. `src` can be a relative or absolute image URL; `alt` defaults to an empty string for a decorative logo. |
 | `language` | `string` | `'en'` | Preferred language code for manifest labels and metadata. |
 | `summaryCollapseLength` | `number` | `300` | Plain-text summary length above which a Show more control appears; set to `0` or a negative number to disable collapsing. |
 | `physicalRuler` | `boolean` | `false` | Enable the physical scale and manual calibration controls for 2D images. |
@@ -487,6 +488,8 @@ onBeforeUnmount(() => viewer?.destroy());
 | `onCompareChange` | `function` | `null` | Called when comparison opens, closes, or the secondary canvas or manifest changes. |
 
 `onSelectScene` receives the container element, normalized scene data (`modelUrl`, `format`, `transforms`, and `thumbnail`), and `{ theme, title }`. The `modelUrl` is already resolved through proxy routing. The returned instance may implement `destroy()`, `setTheme(theme)`, and `handleResize()`; the viewer calls these when available.
+
+For example, `logo: { src: '/images/organisation-logo.png', alt: 'Organisation name' }` adds an accessible organisational logo. The browser loads the image directly, independently of IIIF proxy settings. Use an empty `alt` for a purely decorative image.
 
 For example, `sidebarTabs: ['metadata', 'search']` displays only Metadata and Search. The array must contain at least one valid, unique tab ID. If Notes is omitted, clicking an annotation still focuses it but does not open the Notes panel. Hiding tabs is a presentation choice, not an access control; it does not remove manifest data or annotation overlays.
 

@@ -15,6 +15,14 @@ for (const width of [1280, 375]) {
   test(`navigates the gallery and a focused example at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
+    const mainLogo = page.locator('#iiif-viewer [data-el="toolbar-logo"]');
+    await expect(mainLogo).toBeVisible();
+    await expect(mainLogo).toHaveAttribute('alt', 'MicroPasts');
+    await expect.poll(() => mainLogo.evaluate((image) => image.naturalWidth)).toBe(122);
+    await expect(mainLogo.locator('xpath=following-sibling::*[1]')).toHaveText('IIIF Viewer');
+    const logoBox = await mainLogo.boundingBox();
+    const badgeBox = await mainLogo.locator('xpath=following-sibling::*[1]').boundingBox();
+    expect(logoBox.x + logoBox.width).toBeLessThanOrEqual(badgeBox.x);
     await expect(page.getByRole('group', { name: 'Sample manifests' }).getByRole('button', { name: /V&A/ }))
       .toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'Dark mode' }).first().click();
@@ -55,6 +63,31 @@ test('configuration playground combines options and updates its code', async ({ 
   await expect(viewer.locator('..').locator('pre')).toContainText('allowManifestDrop: false');
   await expect(page.locator('[data-el="viewer-root"]')).toHaveCount(1);
 });
+
+for (const width of [1280, 375]) {
+  test(`shows the supplied logo in the configuration playground at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/examples.html?example=example-configuration');
+    const viewer = page.locator('#example-configuration');
+    const logo = viewer.locator('[data-el="toolbar-logo"]');
+    await expect(logo).toHaveCount(0);
+    await page.getByLabel('Show example toolbar logo').check();
+    await expect(logo).toBeVisible();
+    await expect(logo).toHaveAttribute('alt', 'MicroPasts');
+    await expect.poll(() => logo.evaluate((image) => image.naturalWidth)).toBe(122);
+    const bounds = await logo.boundingBox();
+    expect(bounds.width).toBeLessThanOrEqual(120);
+    expect(bounds.height).toBeLessThanOrEqual(32);
+    expect(bounds.width / bounds.height).toBeCloseTo(122 / 119, 1);
+    await page.getByText('Show example code').click();
+    await expect(viewer.locator('..').locator('pre')).toContainText('logo: {"src":"./examples/images/MP_SOCIALMEDIA.webp","alt":"MicroPasts"}');
+    await page.locator('#demo-theme').click();
+    await expect(logo).toBeVisible();
+    await page.getByLabel('Show example toolbar logo').uncheck();
+    await expect(logo).toHaveCount(0);
+    await expect(viewer.locator('..').locator('pre')).not.toContainText('logo:');
+  });
+}
 
 test('configuration playground applies live tools and colours and restarts for other options', async ({ page }) => {
   let requests = 0;
