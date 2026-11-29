@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MicroPasts IIIF Viewer — Bootstrap 5 Demo</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+    integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous" />
+  <style>
+    #iiif-viewer-root {
+      display: block;
+      width: 100%;
+      --iiif-bg: var(--bs-body-bg);
+      --iiif-surface: var(--bs-body-bg);
+      --iiif-surface-muted: var(--bs-secondary-bg);
+      --iiif-text: var(--bs-body-color);
+      --iiif-text-muted: var(--bs-secondary-color);
+      --iiif-border: var(--bs-border-color);
+      --iiif-radius: var(--bs-border-radius);
+      --iiif-accent: var(--bs-primary);
+      --iiif-accent-hover: var(--bs-primary-text-emphasis);
+      --iiif-accent-contrast: var(--demo-accent-contrast);
+    }
+    #iiif-viewer-root.viewer-theme-bs-light {
+      --bs-body-bg: #ffffff; --bs-secondary-bg: #f8f9fa; --bs-body-color: #212529;
+      --bs-secondary-color: #596068; --bs-border-color: #dee2e6; --bs-primary: #0d6efd;
+      --bs-primary-text-emphasis: #084298; --demo-accent-contrast: #ffffff;
+    }
+    #iiif-viewer-root.viewer-theme-bs-dark {
+      --bs-body-bg: #16191d; --bs-secondary-bg: #212529; --bs-body-color: #f8f9fa;
+      --bs-secondary-color: #adb5bd; --bs-border-color: #373d44; --bs-primary: #3d8bfd;
+      --bs-primary-text-emphasis: #6ea8fe; --demo-accent-contrast: #0b1320;
+    }
+    #iiif-viewer-root.viewer-theme-bs-indigo {
+      --bs-body-bg: #f8f9ff; --bs-secondary-bg: #eef1ff; --bs-body-color: #1e1b4b;
+      --bs-secondary-color: #4338ca; --bs-border-color: #c7d2fe; --bs-primary: #4f46e5;
+      --bs-primary-text-emphasis: #3730a3; --demo-accent-contrast: #ffffff;
+    }
+    #iiif-viewer-root.viewer-theme-bs-archival {
+      --bs-body-bg: #fdfaf3; --bs-secondary-bg: #f4ede0; --bs-body-color: #2c241b;
+      --bs-secondary-color: #5f4f3e; --bs-border-color: #d6c8ae; --bs-primary: #7c4d21;
+      --bs-primary-text-emphasis: #5a3717; --demo-accent-contrast: #ffffff;
+    }
+  </style>
+</head>
+<body class="bg-body-tertiary text-body d-flex flex-column min-vh-100">
+  <nav class="navbar navbar-dark bg-dark border-bottom border-secondary shadow-sm">
+    <div class="container-fluid px-3 px-lg-4">
+      <a class="navbar-brand fw-semibold" href="../">MicroPasts IIIF Viewer</a>
+      <a href="https://github.com/MicroPasts/iiif-viewer" target="_blank" rel="noopener noreferrer"
+        class="btn btn-outline-light btn-sm">GitHub</a>
+    </div>
+  </nav>
+  <main class="container-fluid px-3 px-lg-4 py-4 flex-grow-1">
+    <div class="row g-4">
+      <div class="col-12">
+        <div class="card border shadow-sm">
+          <div class="card-body p-3 p-md-4">
+            <form id="manifestForm" class="row g-2 align-items-end">
+              <div class="col-lg-9 col-md-8">
+                <label for="manifestUrlInput" class="form-label fw-semibold small">IIIF manifest or collection URL</label>
+                <input type="url" id="manifestUrlInput" class="form-control form-control-lg fs-6"
+                  placeholder="https://iiif.wellcomecollection.org/presentation/b18035723" required />
+              </div>
+              <div class="col-lg-3 col-md-4 d-grid">
+                <button type="submit" id="loadManifestBtn" class="btn btn-primary btn-lg fw-semibold">Load Manifest</button>
+              </div>
+            </form>
+            <div class="mt-3 pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="small fw-semibold text-body-secondary">Bootstrap theme:</span>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Viewer Bootstrap theme">
+                  <button type="button" class="btn btn-primary viewer-theme-btn active" data-theme="viewer-theme-bs-light" data-mode="light" aria-pressed="true">BS Light</button>
+                  <button type="button" class="btn btn-outline-secondary viewer-theme-btn" data-theme="viewer-theme-bs-dark" data-mode="dark" aria-pressed="false">BS Dark</button>
+                  <button type="button" class="btn btn-outline-secondary viewer-theme-btn" data-theme="viewer-theme-bs-indigo" data-mode="light" aria-pressed="false">BS Indigo</button>
+                  <button type="button" class="btn btn-outline-secondary viewer-theme-btn" data-theme="viewer-theme-bs-archival" data-mode="light" aria-pressed="false">Archival Warm</button>
+                </div>
+              </div>
+              <span class="badge bg-body-secondary text-body border font-monospace" id="activeCssVarsBadge"></span>
+            </div>
+            <div class="mt-3 pt-3 border-top d-flex flex-wrap align-items-center gap-2" role="group" aria-label="Sample IIIF manifests">
+              <span class="small fw-semibold text-body-secondary">Sample IIIF manifests:</span>
+              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill preset-pill active"
+                data-url="https://iiif.wellcomecollection.org/presentation/b18035723">Wellcome Collection (v2)</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill preset-pill"
+                data-url="https://iiif.library.ucla.edu/ark%3A%2F21198%2Fn16c9s/manifest">UCLA book (v3)</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill preset-pill"
+                data-url="https://iiif.bodleian.ox.ac.uk/iiif/manifest/e32a277e-91e2-4a6d-8ba6-cc4bad230410.json">Bodleian Library (v2)</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill preset-pill"
+                data-url="./caryatid-manifest.json">Caryatid (v3)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-12 d-none" id="networkAlertContainer">
+        <div class="alert alert-warning mb-0" role="alert">
+          <strong id="networkAlertTitle">Unable to load</strong>
+          <p class="mb-0 small" id="networkAlertMessage"></p>
+        </div>
+      </div>
+      <div class="col-lg-8 col-xl-9">
+        <div class="card border shadow-sm rounded-3 overflow-hidden">
+          <div class="card-header bg-body py-3 px-4 d-flex justify-content-between align-items-center">
+            <h1 class="h6 mb-0 fw-bold"><code>@micropasts/iiif-viewer</code></h1>
+            <span id="viewerStatusBadge" class="badge text-bg-secondary" role="status">Initializing…</span>
+          </div>
+          <div id="iiif-viewer-root" class="viewer-theme-bs-light" aria-label="MicroPasts IIIF Viewer"></div>
+        </div>
+      </div>
+      <div class="col-lg-4 col-xl-3 d-flex flex-column gap-4">
+        <div class="card border shadow-sm">
+          <div class="card-header bg-body py-3"><h2 class="h6 mb-0 fw-bold">Package &amp; resource</h2></div>
+          <div class="card-body small" id="runtimeInfoContent">
+            <p class="mb-1">Package: <code id="packageBadge">@micropasts/iiif-viewer@1.0.13</code></p>
+            <p class="mb-1">Loaded resource: <span id="resourceLabel">None</span></p>
+            <p class="mb-0">Canvases: <span id="canvasCount">—</span></p>
+          </div>
+        </div>
+        <div class="card border shadow-sm">
+          <div class="card-header bg-body py-3 d-flex justify-content-between align-items-center">
+            <h2 class="h6 mb-0 fw-bold">Bootstrap CSS custom properties</h2>
+            <button type="button" id="copySnippetBtn" class="btn btn-sm btn-outline-secondary">Copy</button>
+          </div>
+          <div class="card-body">
+            <p class="small text-body-secondary">Viewer tokens inherit from the host into its Shadow DOM. The viewer's dark-mode button and these presets stay in sync; switching back to light restores the last light preset.</p>
+            <pre class="bg-dark text-light p-3 rounded-3 small mb-0 overflow-auto"><code id="themeSnippet">#iiif-viewer-root {
+  --iiif-bg: var(--bs-body-bg);
+  --iiif-surface: var(--bs-body-bg);
+  --iiif-surface-muted: var(--bs-secondary-bg);
+  --iiif-text: var(--bs-body-color);
+  --iiif-text-muted: var(--bs-secondary-color);
+  --iiif-border: var(--bs-border-color);
+  --iiif-radius: var(--bs-border-radius);
+  --iiif-accent: var(--bs-primary);
+  --iiif-accent-hover: var(--bs-primary-text-emphasis);
+  --iiif-accent-contrast: #fff;
+}</code></pre>
+            <p class="small mt-2 mb-0" id="copyStatus" role="status"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script type="module">
+    const root = document.getElementById('iiif-viewer-root');
+    const input = document.getElementById('manifestUrlInput');
+    const form = document.getElementById('manifestForm');
+    const loadButton = document.getElementById('loadManifestBtn');
+    const status = document.getElementById('viewerStatusBadge');
+    const alertBox = document.getElementById('networkAlertContainer');
+    const alertTitle = document.getElementById('networkAlertTitle');
+    const alertMessage = document.getElementById('networkAlertMessage');
+    const resourceLabel = document.getElementById('resourceLabel');
+    const canvasCount = document.getElementById('canvasCount');
+    const themeButtons = [...document.querySelectorAll('.viewer-theme-btn')];
+    const presets = [...document.querySelectorAll('.preset-pill')];
+    let viewer;
+    let generation = 0;
+    let selectedTheme = themeButtons[0];
+    let lastLightTheme = selectedTheme;
+
+    function setStatus(text, kind) {
+      status.textContent = text;
+      status.className = `badge text-bg-${kind}`;
+    }
+
+    function showError(title, message) {
+      alertTitle.textContent = title;
+      alertMessage.textContent = message;
+      alertBox.classList.remove('d-none');
+      setStatus('Error', 'danger');
+    }
+
+    function setTheme(button) {
+      selectedTheme = button;
+      if (button.dataset.mode === 'light') lastLightTheme = button;
+      root.className = button.dataset.theme;
+      document.documentElement.dataset.bsTheme = button.dataset.mode;
+      themeButtons.forEach((item) => {
+        const selected = item === button;
+        item.classList.toggle('active', selected);
+        item.classList.toggle('btn-primary', selected);
+        item.classList.toggle('btn-outline-secondary', !selected);
+        item.setAttribute('aria-pressed', String(selected));
+      });
+      viewer?.setTheme(button.dataset.mode);
+      const style = getComputedStyle(root);
+      document.getElementById('activeCssVarsBadge').textContent =
+        `--bs-primary: ${style.getPropertyValue('--bs-primary').trim()} | --bs-body-bg: ${style.getPropertyValue('--bs-body-bg').trim()}`;
+    }
+
+    async function loadResource(url) {
+      if (!viewer) return;
+      const current = ++generation;
+      loadButton.disabled = true;
+      alertBox.classList.add('d-none');
+      setStatus('Loading…', 'warning');
+      await viewer.loadManifest(url);
+      if (current !== generation) return;
+      loadButton.disabled = false;
+      const error = root.shadowRoot.querySelector('[data-el="error-message"]').textContent;
+      if (error) {
+        showError('Unable to load resource', error);
+      } else if (!root.shadowRoot.querySelector('[data-el="collection-browser"]').hidden) {
+        resourceLabel.textContent = root.shadowRoot.querySelector('[data-el="collection-browser"] [aria-current="page"]')?.textContent || 'Collection';
+        canvasCount.textContent = '—';
+        setStatus('Choose a manifest', 'info');
+      } else if (viewer.state.manifest) {
+        setStatus('Loaded', 'success');
+      } else {
+        setStatus('Access required', 'warning');
+      }
+    }
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      presets.forEach((button) => {
+        button.classList.remove('active', 'btn-outline-primary');
+        button.classList.add('btn-outline-secondary');
+      });
+      loadResource(input.value.trim());
+    });
+    presets.forEach((button) => button.addEventListener('click', () => {
+      presets.forEach((item) => {
+        item.classList.toggle('active', item === button);
+        item.classList.toggle('btn-outline-primary', item === button);
+        item.classList.toggle('btn-outline-secondary', item !== button);
+      });
+      input.value = new URL(button.dataset.url, window.location.href).href;
+      loadResource(input.value);
+    }));
+    themeButtons.forEach((button) => button.addEventListener('click', () => setTheme(button)));
+    document.getElementById('copySnippetBtn').addEventListener('click', async () => {
+      const copyStatus = document.getElementById('copyStatus');
+      try {
+        await navigator.clipboard.writeText(document.getElementById('themeSnippet').textContent);
+        copyStatus.textContent = 'Copied.';
+      } catch (error) {
+        copyStatus.textContent = `Could not copy: ${error.message}`;
+      }
+    });
+
+    setTheme(themeButtons[0]);
+    input.value = presets[0].dataset.url;
+    try {
+      const { IIIFViewer } = await import('https://esm.sh/@micropasts/iiif-viewer@1.0.13');
+      viewer = new IIIFViewer(root, {
+        theme: selectedTheme.dataset.mode,
+        showUrlInput: false,
+        onManifestLoad: (manifest) => {
+          resourceLabel.textContent = manifest.label;
+          canvasCount.textContent = String(manifest.canvases.length);
+          setStatus('Loaded', 'success');
+        },
+      });
+      root.shadowRoot.addEventListener('click', (event) => {
+        const toggle = event.target.closest('[data-action="toggle-theme"]');
+        if (!toggle) return;
+        const dark = toggle.getAttribute('aria-pressed') === 'true';
+        setTheme(dark ? themeButtons.find((button) => button.dataset.mode === 'dark') : lastLightTheme);
+      });
+      setTheme(selectedTheme);
+      await loadResource(input.value);
+    } catch (error) {
+      loadButton.disabled = true;
+      showError('Unable to initialize the viewer', error.message);
+    }
+  </script>
+</body>
+</html>
