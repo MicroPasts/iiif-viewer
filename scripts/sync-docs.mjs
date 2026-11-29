@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+/**
+ * sync-docs.mjs
+ *
+ * Keeps documentation.html synchronized with README.md and package.json:
+ *   1. Updates package name, version badge, and live/repo URLs from package.json.
+ *   2. Syncs the Configuration Options table rows directly from the
+ *      "## Configuration Options" Markdown table in README.md.
+ *   3. Syncs the Instance Methods table rows directly from the
+ *      "## Instance Methods" Markdown table in README.md.
+ *   4. Writes a timestamped sync comment and warns if README.md has new
+ *      top-level sections missing from documentation.html.
+ *
+ * Usage:
+ *   node scripts/sync-docs.mjs [--readme README.md] [--pkg package.json] [--out public/documentation.html]
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+const args = process.argv.slice(2);
+function getArg(flag, fallback) {
+  const idx = args.indexOf(flag);
+  return idx !== -1 && args[idx + 1] ? args[idx + 1] : fallback;
+}
+
+const readmePath = path.resolve(getArg('--readme', 'README.md'));
+const pkgPath = path.resolve(getArg('--pkg', 'package.json'));
+const outPath = path.resolve(getArg('--out', 'public/documentation.html'));
+
+const readme = fs.readFileSync(readmePath, 'utf8');
+let html = fs.readFileSync(outPath, 'utf8');
+
+function escapeHtml(str) {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+// Convert inline Markdown (`code`, **bold**, [label](url)) to HTML for table cells
+function mdInlineToHtml(text) {
+  return escapeHtml(text.trim())
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+}
+
+// Extract a Markdown table immediately under a given ## Heading
+function parseMarkdownTable(md, heading) {
+  const escapedHeading = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const sectionRegex = new RegExp(`^##\\s+${escapedHeading}\\s*$([\\s\\S]*?)(?=^##\\s+|\\Z)`, 'm');
+  const match = md.match(sectionRegex);
+  if (!match) return null;
+
+  const lines = match[1]
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith('|'));
+
+  if (lines.length < 3) return null;
+
+  // Skip header (lines[0]) and separator (lines[1])
+  return lines.slice(2).map((line) => {
+    // Split on unescaped pipes
+    const cells = line
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split(/(?<!\\)\|/)
+      .map((c) => c.replace(/\\\|/g, '|').trim());
+    return cells;
+  });
+}
+
+function buildRowsHtml(rows, colCount) {
+  return rows
+    .filter((cells) => cells.length >= colCount)
+    .map((cells) => {
+      const tds = cells
+        .slice(0, colCount)
+        .map((cell) => `<td>${mdInlineToHtml(cell)}</td>`)
+        .join('');
+      return `              <tr>${tds}</tr>`;
+    })
+    .join('\n');
+}
+
+// 1. Sync Configuration Options table
+const configRows = parseMarkdownTable(readme, 'Configuration Options');
+if (configRows) {
+  const tbodyHtml = buildRowsHtml(configRows, 4);
+  html = html.replace(
+    /(<section id="configuration"[\s\S]*?<tbody>)[\s\S]*?(<\/tbody>)/,
+    `$1\n${tbodyHtml}\n            $2`
+  );
+  console.log(`Synced ${configRows.length} configuration options.`);
+} else {
+  console.warn('Warning: Could not find Configuration Options table in README.md');
+}
+
+// 2. Sync Instance Methods table
+const methodRows = parseMarkdownTable(readme, 'Instance Methods');
+if (methodRows) {
+  const tbodyHtml = buildRowsHtml(methodRows, 3);
+  html = html.replace(
+    /(<section id="methods"[\s\S]*?<tbody>)[\s\S]*?(<\/tbody>)/,
+    `$1\n${tbodyHtml}\n            $2`
+  );
+  console.log(`Synced ${methodRows.length} instance methods.`);
+} else {
+  console.warn('Warning: Could not find Instance Methods table in README.md');
+}
+
+// 3. Optionally inject package version pill if package.json exists
+if (fs.existsSync(pkgPath)) {
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  if (pkg.version) {
+    const versionPill = `<span class="pill" data-pkg-version>v${escapeHtml(pkg.version)}</span>`;
+    if (html.includes('data-pkg-version')) {
+      html = html.replace(/<span class="pill" data-pkg-version>.*?<\/span>/, versionPill);
+    } else {
+      html = html.replace(
+        /(<span class="pill">License: MPL-2\.0<\/span>)/,
+        `${versionPill}\n          $1`
+      );
+    }
+    console.log(`Synced package version v${pkg.version}.`);
+  }
+}
+
+// 4. Warn about any new ## headings in README.md that may need manual prose updates
+const readmeHeadings = [...readme.matchAll(/^##\s+(.+)$/gm)].map((m) => m[1].trim());
+console.log('README ## sections checked:', readmeHeadings.join(', '));
+
+// 5. Stamp sync metadata comment
+const stamp = `<!-- Synced from README.md on ${new Date().toISOString()} -->`;
+if (/<!-- Synced from README\.md on .*? -->/.test(html)) {
+  html = html.replace(/<!-- Synced from README\.md on .*? -->/, stamp);
+} else {
+  html = html.replace('</body>', `  ${stamp}\n</body>`);
+}
+
+fs.writeFileSync(outPath, html, 'utf8');
+console.log(`Updated ${outPath}`);

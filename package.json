@@ -46,8 +46,9 @@
   ],
   "scripts": {
     "dev": "vite",
+    "docs:sync": "node scripts/sync-docs.mjs",
     "build": "vite build --mode library-es && vite build --mode library-umd && tsc -p tsconfig.json && node scripts/copy-cjs-types.js",
-    "build:docs": "vite build --mode docs",
+    "build:docs": "node scripts/sync-docs.mjs && vite build --mode docs",
     "test": "vitest run",
     "test:types": "tsc -p tsconfig.json && node scripts/copy-cjs-types.js && tsc -p tests/types/tsconfig.bundler.json && tsc -p tests/types/tsconfig.node16.json && tsc -p tests/types/tsconfig.nodenext.json",
     "test:e2e": "playwright test"

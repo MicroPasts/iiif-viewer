@@ -1,0 +1,966 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IIIF Viewer (@micropasts/iiif-viewer) — Documentation</title>
+  <style>
+    :root {
+      --iiif-accent: #f59e0b;
+      --iiif-accent-hover: #d97706;
+      --iiif-accent-contrast: #0f172a;
+      --iiif-bg: #f8fafc;
+      --iiif-surface: #ffffff;
+      --iiif-surface-muted: #f1f5f9;
+      --iiif-text: #0f172a;
+      --iiif-text-muted: #475569;
+      --iiif-border: #cbd5e1;
+      --iiif-code-bg: #1e293b;
+      --iiif-code-text: #f8fafc;
+      --iiif-radius: 0.625rem;
+      --sidebar-width: 280px;
+    }
+
+    html.dark {
+      --iiif-accent: #f59e0b;
+      --iiif-accent-hover: #fbbf24;
+      --iiif-accent-contrast: #0f172a;
+      --iiif-bg: #020617;
+      --iiif-surface: #0f172a;
+      --iiif-surface-muted: #1e293b;
+      --iiif-text: #f1f5f9;
+      --iiif-text-muted: #94a3b8;
+      --iiif-border: #334155;
+      --iiif-code-bg: #090d16;
+      --iiif-code-text: #e2e8f0;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--iiif-bg);
+      color: var(--iiif-text);
+      line-height: 1.65;
+      font-size: 15.5px;
+    }
+
+    a { color: var(--iiif-accent); text-decoration: none; }
+    a:hover { text-decoration: underline; color: var(--iiif-accent-hover); }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 0.875em;
+      background: var(--iiif-surface-muted);
+      border: 1px solid var(--iiif-border);
+      padding: 0.12rem 0.35rem;
+      border-radius: 0.3rem;
+    }
+
+    pre {
+      position: relative;
+      background: var(--iiif-code-bg);
+      color: var(--iiif-code-text);
+      border: 1px solid var(--iiif-border);
+      border-radius: var(--iiif-radius);
+      padding: 1rem 1.15rem;
+      overflow-x: auto;
+      font-size: 0.86rem;
+      line-height: 1.55;
+      margin: 1rem 0 1.4rem;
+    }
+
+    pre code {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 0.55rem;
+      right: 0.55rem;
+      background: rgba(148, 163, 184, 0.16);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 0.375rem;
+      padding: 0.25rem 0.6rem;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(148, 163, 184, 0.28); }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 58px;
+      background: var(--iiif-surface);
+      border-bottom: 1px solid var(--iiif-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 1.25rem;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--iiif-text);
+    }
+
+    .brand-badge {
+      background: var(--iiif-accent);
+      color: var(--iiif-accent-contrast);
+      font-weight: 800;
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      padding: 0.18rem 0.48rem;
+      border-radius: 0.35rem;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .search-box {
+      background: var(--iiif-surface-muted);
+      color: var(--iiif-text);
+      border: 1px solid var(--iiif-border);
+      border-radius: 0.45rem;
+      padding: 0.38rem 0.75rem;
+      font-size: 0.875rem;
+      width: 240px;
+    }
+    .search-box:focus { outline: 2px solid var(--iiif-accent); border-color: transparent; }
+
+    .btn {
+      background: var(--iiif-surface-muted);
+      color: var(--iiif-text);
+      border: 1px solid var(--iiif-border);
+      border-radius: 0.45rem;
+      padding: 0.38rem 0.75rem;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--iiif-accent); }
+
+    .menu-toggle { display: none; }
+
+    /* Layout */
+    .layout {
+      display: flex;
+      min-height: calc(100vh - 58px);
+    }
+
+    .sidebar {
+      width: var(--sidebar-width);
+      flex-shrink: 0;
+      position: sticky;
+      top: 58px;
+      height: calc(100vh - 58px);
+      overflow-y: auto;
+      background: var(--iiif-surface);
+      border-right: 1px solid var(--iiif-border);
+      padding: 1.25rem 1rem 2.5rem;
+    }
+
+    .nav-group { margin-bottom: 1.25rem; }
+    .nav-group-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--iiif-text-muted);
+      margin: 0 0 0.45rem 0.5rem;
+    }
+
+    .nav-list { list-style: none; padding: 0; margin: 0; }
+    .nav-list a {
+      display: block;
+      padding: 0.32rem 0.6rem;
+      border-radius: 0.375rem;
+      color: var(--iiif-text-muted);
+      font-size: 0.88rem;
+      text-decoration: none;
+    }
+    .nav-list a:hover,
+    .nav-list a.active {
+      background: var(--iiif-surface-muted);
+      color: var(--iiif-text);
+    }
+    .nav-list a.active {
+      border-left: 3px solid var(--iiif-accent);
+      font-weight: 600;
+    }
+
+    .main {
+      flex: 1;
+      max-width: 940px;
+      padding: 2.25rem 2.75rem 5rem;
+      margin: 0 auto;
+    }
+
+    section {
+      scroll-margin-top: 76px;
+      padding-bottom: 2.25rem;
+      margin-bottom: 2.25rem;
+      border-bottom: 1px solid var(--iiif-border);
+    }
+    section:last-of-type { border-bottom: 0; }
+
+    h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 0.75rem; }
+    h2 { font-size: 1.45rem; line-height: 1.3; margin: 0 0 0.85rem; }
+    h3 { font-size: 1.12rem; line-height: 1.35; margin: 1.5rem 0 0.55rem; }
+
+    p { margin: 0 0 1rem; }
+    ul { margin: 0 0 1rem; padding-left: 1.35rem; }
+    li { margin-bottom: 0.4rem; }
+
+    .lead { font-size: 1.06rem; color: var(--iiif-text-muted); }
+
+    .badges { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 1.25rem; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--iiif-surface-muted);
+      border: 1px solid var(--iiif-border);
+      color: var(--iiif-text);
+    }
+
+    .screenshot {
+      width: 100%;
+      border-radius: var(--iiif-radius);
+      border: 1px solid var(--iiif-border);
+      margin: 1rem 0 1.5rem;
+      display: block;
+    }
+
+    /* Callouts / Admonitions */
+    .callout {
+      background: var(--iiif-surface);
+      border: 1px solid var(--iiif-border);
+      border-left: 4px solid var(--iiif-accent);
+      border-radius: var(--iiif-radius);
+      padding: 0.9rem 1.1rem;
+      margin: 1rem 0 1.35rem;
+    }
+    .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.92rem; }
+
+    /* Feature Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 0.95rem;
+      margin: 1rem 0 1.25rem;
+    }
+    .card {
+      background: var(--iiif-surface);
+      border: 1px solid var(--iiif-border);
+      border-radius: var(--iiif-radius);
+      padding: 1rem 1.1rem;
+    }
+    .card h4 { margin: 0 0 0.4rem; font-size: 0.98rem; color: var(--iiif-accent); }
+    .card p { margin: 0; font-size: 0.9rem; color: var(--iiif-text-muted); }
+
+    /* Tabs */
+    .tabs {
+      border: 1px solid var(--iiif-border);
+      border-radius: var(--iiif-radius);
+      background: var(--iiif-surface);
+      margin: 1rem 0 1.5rem;
+      overflow: hidden;
+    }
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      background: var(--iiif-surface-muted);
+      border-bottom: 1px solid var(--iiif-border);
+      padding: 0.35rem 0.5rem 0;
+      gap: 0.25rem;
+    }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      border-bottom: 0;
+      color: var(--iiif-text-muted);
+      padding: 0.45rem 0.85rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border-radius: 0.4rem 0.4rem 0 0;
+      cursor: pointer;
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--iiif-surface);
+      color: var(--iiif-text);
+      border-color: var(--iiif-border);
+    }
+    .tab-panel { padding: 1rem 1.15rem; }
+    .tab-panel[hidden] { display: none; }
+    .tab-panel pre { margin: 0.5rem 0 0; }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--iiif-border);
+      border-radius: var(--iiif-radius);
+      margin: 1rem 0 1.5rem;
+      background: var(--iiif-surface);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td {
+      text-align: left;
+      padding: 0.65rem 0.85rem;
+      border-bottom: 1px solid var(--iiif-border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--iiif-surface-muted);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: 0; }
+
+    /* Collapsible details */
+    details {
+      background: var(--iiif-surface);
+      border: 1px solid var(--iiif-border);
+      border-radius: var(--iiif-radius);
+      padding: 0.75rem 1rem;
+      margin-bottom: 0.75rem;
+    }
+    summary { font-weight: 700; cursor: pointer; }
+    details[open] summary { margin-bottom: 0.65rem; }
+
+    .hidden-by-filter { display: none !important; }
+
+    @media (max-width: 900px) {
+      .menu-toggle { display: inline-block; }
+      .sidebar {
+        position: fixed;
+        left: -100%;
+        top: 58px;
+        z-index: 50;
+        transition: left 0.2s ease;
+      }
+      .sidebar.open { left: 0; }
+      .main { padding: 1.5rem 1.25rem 4rem; }
+      .search-box { width: 150px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:0.65rem;">
+      <button class="btn menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button>
+      <div class="brand">
+        <span class="brand-badge">IIIF</span>
+        <span>@micropasts/iiif-viewer</span>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <input type="search" id="docSearch" class="search-box" placeholder="Filter docs &amp; options…" aria-label="Filter documentation" />
+      <button class="btn" id="themeToggle" type="button">Light mode</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="nav-group">
+        <div class="nav-group-title">Overview</div>
+        <ul class="nav-list">
+          <li><a href="#overview">Introduction</a></li>
+          <li><a href="#features">Core Capabilities</a></li>
+          <li><a href="#limitations">Current Limitations</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">Getting Started</div>
+        <ul class="nav-list">
+          <li><a href="#installation">Installation</a></li>
+          <li><a href="#quick-start">Quick Start &amp; Embedding</a></li>
+          <li><a href="#frameworks">Framework Examples</a></li>
+          <li><a href="#theming">Theming &amp; Shadow DOM</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">Guides</div>
+        <ul class="nav-list">
+          <li><a href="#sidebar-collections">Collections, Timelines &amp; Sidebar</a></li>
+          <li><a href="#maps">Maps (navPlace)</a></li>
+          <li><a href="#inspection-tools">Ruler, Measure &amp; Curtain</a></li>
+          <li><a href="#side-by-side">Side-by-Side Comparison</a></li>
+          <li><a href="#sharing-export">Permalinks, Inspector &amp; Export</a></li>
+          <li><a href="#proxy-auth">Proxy Routing &amp; IIIF Auth</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">Reference</div>
+        <ul class="nav-list">
+          <li><a href="#configuration">Configuration Options</a></li>
+          <li><a href="#methods">Instance Methods</a></li>
+          <li><a href="#accessibility">Keyboard &amp; Accessibility</a></li>
+          <li><a href="#development">Development &amp; License</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="main" id="mainContent">
+      <!-- OVERVIEW -->
+      <section id="overview" data-searchable>
+        <h1>IIIF Viewer (<code>@micropasts/iiif-viewer</code>)</h1>
+        <p class="lead">
+          A framework-agnostic <strong>IIIF Presentation API 2.x, 3.0 &amp; 4.0</strong> viewer built with
+          <strong>OpenSeadragon</strong>, <strong>Three.js</strong>, <strong>MapLibre GL JS</strong>, and
+          <strong>Tailwind CSS v4</strong>. Designed for museums, archives, libraries, and digital heritage platforms
+          to display deep-zoom 2D canvases, interactive 3D <code>.glb</code>/<code>.gltf</code> scenes, audio/video,
+          tables of contents, metadata, annotations, and geographic locations.
+        </p>
+
+        <div class="badges">
+          <a class="pill" href="https://micropasts.github.io/iiif-viewer/" target="_blank" rel="noopener">Live Demo ↗</a>
+          <a class="pill" href="https://github.com/micropasts/iiif-viewer" target="_blank" rel="noopener">GitHub Repository ↗</a>
+          <a class="pill" href="https://doi.org/10.6084/m9.figshare.35145877" target="_blank" rel="noopener">DOI: 10.6084/m9.figshare.35145877</a>
+          <a class="pill" href="http://orcid.org/0000-0002-0246-2335" target="_blank" rel="noopener">ORCiD: 0000-0002-0246-2335</a>
+          <span class="pill" data-pkg-version>v1.0.16</span>
+          <span class="pill">License: MPL-2.0</span>
+        </div>
+
+        <img class="screenshot" src="https://raw.githubusercontent.com/MicroPasts/iiif-viewer/main/images/screenshot-iiif.png" alt="Screenshot of the IIIF Viewer interface" />
+      </section>
+
+      <!-- FEATURES -->
+      <section id="features" data-searchable>
+        <h2>Core Capabilities</h2>
+        <div class="grid">
+          <div class="card">
+            <h4>IIIF Presentation 2.x, 3.0 &amp; 4.0</h4>
+            <p>Normalizes P2 (<code>sequences</code>/<code>canvases</code>), P3 (<code>items</code>/<code>AnnotationPage</code>), and P4 (<code>Scene</code>/<code>Model</code>/<code>SpecificResource</code>) structures, plus standalone P3 painting annotation pages.</p>
+          </div>
+          <div class="card">
+            <h4>Collections &amp; navDate Timelines</h4>
+            <p>Browse nested P2/P3 collections and member manifests without leaving the viewer, with optional chronological drawer or bottom scrubber timelines.</p>
+          </div>
+          <div class="card">
+            <h4>Deep-Zoom 2D &amp; Interactive 3D</h4>
+            <p>Unified filmstrip for OpenSeadragon 2D images and Three.js WebGL 3D scenes (<code>GLTFLoader</code> + <code>DRACOLoader</code>) with camera presets, wireframe, raking light, local file picker, and IIIF transforms.</p>
+          </div>
+          <div class="card">
+            <h4>Presentation 3 Audio &amp; Video</h4>
+            <p>Compact themed controls, uncropped video with fullscreen support, playback speed, embedded WebVTT captions, and temporal fragment seeking (<code>t=start,end</code>).</p>
+          </div>
+          <div class="card">
+            <h4>Image Inspection &amp; Annotations</h4>
+            <p>Zoom, rotate, flip, and adjust brightness, contrast, grayscale, and inversion. View sanitized HTML metadata, structural ranges, and <code>xywh</code> annotation regions.</p>
+          </div>
+          <div class="card">
+            <h4>Side-by-Side Comparison</h4>
+            <p>Compare 2D, A/V, or 3D resources within or across manifests with synchronized 2D zoom/pan, pane swapping, and pane-aware Info tabs.</p>
+          </div>
+          <div class="card">
+            <h4>Search, Maps &amp; Languages</h4>
+            <p>IIIF Search API support with local metadata/label fallback, MapLibre GL JS <code>navPlace</code> maps, and runtime metadata language switching.</p>
+          </div>
+          <div class="card">
+            <h4>Proxies, Auth &amp; Shadow DOM</h4>
+            <p>Flexible URL rewriting (<code>proxyRoutes</code>), IIIF Auth 1 &amp; 2 sign-in/probe flows, Fullscreen API with iframe fallback, and isolated Shadow DOM styling.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- CURRENT LIMITATIONS -->
+      <section id="limitations" data-searchable>
+        <h2>Current Limitations</h2>
+        <p>Review these specification and browser boundaries when integrating the viewer into production portals:</p>
+
+        <details open>
+          <summary>IIIF Authorization &amp; Access Control</summary>
+          <ul>
+            <li>IIIF Auth does not protect 3D models, image-curtain layers, downloads, or thumbnails; these require independently accessible URLs or a suitable proxy.</li>
+            <li>The viewer uses the first advertised probe and does not recursively authorize a substitute resource.</li>
+            <li>A bare manifest <code>401</code>/<code>403</code> or CORS failure cannot identify an authorization service. Auth 2 probes require CORS, token services require working cross-site iframe cookies, and sign-in requires popups over HTTPS (<code>localhost</code> is permitted for development).</li>
+            <li>Native media elements cannot send Auth 1 bearer tokens; A/V authorization depends on browser-supported cookies or a trusted proxy.</li>
+          </ul>
+        </details>
+
+        <details>
+          <summary>Collections, Timelines, Ranges &amp; Annotations</summary>
+          <ul>
+            <li>Collection browsing displays supported members present in the response; it does not follow paged collections, auto-expand references, or guard against cyclic collection links.</li>
+            <li>Timelines read <code>navDate</code> from direct collection members or primary-manifest canvases only (not ranges, manifest dates as canvas dates, or secondary comparison panes).</li>
+            <li>Accepted <code>navDate</code> strings include zoned ISO date-times (4–6 year digits, astronomical year numbering where <code>0000</code> = 1 BCE) and explicit BC/BCE/AD/CE year strings as a non-standard convenience. Unzoned, date-only, and ambiguous free-text dates are omitted from timelines.</li>
+            <li>Overlays support rectangular <code>xywh</code> regions, not arbitrary annotation selectors. Range navigation resolves direct canvas references only.</li>
+          </ul>
+        </details>
+
+        <details>
+          <summary>3D Models, Audio/Video &amp; Languages</summary>
+          <ul>
+            <li>The local 3D picker works best with self-contained <code>.glb</code> files; <code>.gltf</code> files with external buffers or textures need those assets reachable.</li>
+            <li>Draco-compressed models load decoders from Google CDN 1.5.7 by default; set <code>dracoDecoderPath</code> to self-host decoders.</li>
+            <li>A/V playback plays the first recognized painting body (including a <code>Choice</code>); it does not compose multiple timed bodies or enforce fragment end times. Only embedded supplementing WebVTT bodies become caption tracks.</li>
+            <li>Language maps prefer the selected language, then <code>none</code>, then the first available entry.</li>
+          </ul>
+        </details>
+      </section>
+
+      <!-- INSTALLATION -->
+      <section id="installation" data-searchable>
+        <h2>Installation</h2>
+        <div class="tabs" data-tabs>
+          <div class="tab-bar" role="tablist">
+            <button class="tab-btn" role="tab" aria-selected="true" data-tab="npm">npm</button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="gh">GitHub Packages</button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="umd">UMD Script Tag</button>
+          </div>
+          <div class="tab-panel" data-panel="npm">
+            <pre><code>npm install @micropasts/iiif-viewer</code></pre>
+          </div>
+          <div class="tab-panel" data-panel="gh" hidden>
+            <p>Add a <code>.npmrc</code> file in your project root, then install:</p>
+            <pre><code>@micropasts:registry=https://npm.pkg.github.com</code></pre>
+            <pre><code>npm install @micropasts/iiif-viewer</code></pre>
+          </div>
+          <div class="tab-panel" data-panel="umd" hidden>
+            <p>Copy <code>dist/iiif-viewer.umd.cjs</code> to your server (includes OpenSeadragon &amp; Three.js):</p>
+            <pre><code>&lt;div id="viewer"&gt;&lt;/div&gt;
+&lt;script src="/assets/iiif-viewer.umd.cjs"&gt;&lt;/script&gt;
+&lt;script&gt;
+  const viewer = new window.IIIFViewer.IIIFViewer('#viewer', {
+    manifestUrl: 'https://iiif.io/api/cookbook/recipe/0001-mvm-image/manifest.json',
+    height: '680px',
+  });
+&lt;/script&gt;</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- QUICK START -->
+      <section id="quick-start" data-searchable>
+        <h2>Quick Start &amp; Embedding Patterns</h2>
+        <p>Instantiate the viewer in a browser with a DOM (3D models and maps also require WebGL). Always call <code>viewer.destroy()</code> when unmounting.</p>
+
+        <pre><code>import { IIIFViewer } from '@micropasts/iiif-viewer';
+
+const viewer = new IIIFViewer('#iiif-viewer', {
+  manifestUrl: 'https://iiif.vam.ac.uk/collections/O24955/manifest.json',
+  theme: 'dark',
+  height: '680px',
+});</code></pre>
+
+        <h3>Embedded Mode (Hide URL Bar &amp; Drag-and-Drop)</h3>
+        <pre><code>const viewer = new IIIFViewer('#iiif-viewer', {
+  manifestUrl: 'https://iiif.io/api/cookbook/recipe/0009-book-1/manifest.json',
+  showUrlInput: false,
+  allowManifestDrop: false,
+  theme: 'light',
+  language: 'en',
+  showSidebar: true,
+  initialCanvas: 0,
+});</code></pre>
+
+        <h3>Inline Manifest Object &amp; Callbacks</h3>
+        <pre><code>const viewer = new IIIFViewer('#iiif-viewer', {
+  manifest: myManifestJsonObject, // takes precedence over manifestUrl
+  language: 'en',
+  externalViewers: {
+    mode: 'append', // 'append' | 'replace', or set externalViewers: false to hide
+    viewers: [
+      { label: 'My IIIF tool', url: 'https://example.org/viewer?manifest={manifest}' },
+    ],
+  },
+  onManifestLoad(parsed, raw) { console.log('Loaded:', parsed.label); },
+  onCanvasChange(canvas, index) { console.log('Canvas:', index, canvas.label); },
+  onSelectLocation(feature, { canvasIndex }) { console.log('Location:', feature.properties); },
+});</code></pre>
+      </section>
+
+      <!-- FRAMEWORKS -->
+      <section id="frameworks" data-searchable>
+        <h2>Framework Integration Examples</h2>
+        <div class="tabs" data-tabs>
+          <div class="tab-bar" role="tablist">
+            <button class="tab-btn" role="tab" aria-selected="true" data-tab="react">React (JSX)</button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="vue">Vue 3</button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="ts">TypeScript</button>
+          </div>
+          <div class="tab-panel" data-panel="react">
+            <pre><code>import { useEffect, useRef } from 'react';
+import { IIIFViewer } from '@micropasts/iiif-viewer';
+
+export function MuseumIIIFViewer({ manifestUrl, theme = 'dark', proxyRoutes = null }) {
+  const containerRef = useRef(null);
+  const instanceRef = useRef(null);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    instanceRef.current = new IIIFViewer(containerRef.current);
+    return () => {
+      instanceRef.current?.destroy();
+      instanceRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => { instanceRef.current?.setTheme(theme); }, [theme]);
+  useEffect(() => { instanceRef.current?.setProxyRoutes(proxyRoutes); }, [proxyRoutes]);
+  useEffect(() => {
+    if (manifestUrl) instanceRef.current?.loadManifest(manifestUrl);
+  }, [manifestUrl]);
+
+  return &lt;div ref={containerRef} /&gt;;
+}</code></pre>
+          </div>
+          <div class="tab-panel" data-panel="vue" hidden>
+            <pre><code>&lt;script setup&gt;
+import { onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import { IIIFViewer } from '@micropasts/iiif-viewer';
+
+const props = defineProps({
+  manifestUrl: { type: String, required: true },
+  theme: { type: String, default: 'dark' },
+  proxyRoutes: { type: [Object, Array, Function], default: null },
+});
+
+const container = ref(null);
+let viewer = null;
+
+onMounted(() => {
+  viewer = new IIIFViewer(container.value, {
+    manifestUrl: props.manifestUrl,
+    theme: props.theme,
+    proxyRoutes: props.proxyRoutes,
+  });
+});
+
+watch(() => props.manifestUrl, (url) => url &amp;&amp; viewer?.loadManifest(url));
+watch(() => props.theme, (theme) => viewer?.setTheme(theme));
+watch(() => props.proxyRoutes, (routes) => viewer?.setProxyRoutes(routes));
+onBeforeUnmount(() => viewer?.destroy());
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;div ref="container" /&gt;
+&lt;/template&gt;</code></pre>
+          </div>
+          <div class="tab-panel" data-panel="ts" hidden>
+            <pre><code>import { IIIFViewer } from '@micropasts/iiif-viewer';
+import type { IIIFViewerOptions, NormalizedCanvas } from '@micropasts/iiif-viewer';
+
+const options: IIIFViewerOptions = {
+  manifestUrl: 'https://example.org/manifest.json',
+  themeVars: { '--iiif-accent': '#7e22ce' },
+  onCanvasChange(canvas: NormalizedCanvas, index: number) {
+    console.log(index, canvas.label);
+  },
+};
+const viewer = new IIIFViewer('#viewer', options);</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- THEMING -->
+      <section id="theming" data-searchable>
+        <h2>Theming &amp; Shadow DOM Isolation</h2>
+        <p>Each viewer mounts inside an open <strong>Shadow DOM</strong> and injects its own compiled styles, isolating Tailwind preflight from your host application. Importing <code>@micropasts/iiif-viewer/style.css</code> is retained for compatibility but is no longer required.</p>
+        <p>Customize semantic tokens on the host element or via <code>themeVars</code> / <code>viewer.setThemeVars()</code> (pass <code>null</code> to clear an inline override):</p>
+
+        <pre><code>#iiif-viewer {
+  --iiif-accent: #b45309;
+  --iiif-accent-hover: #92400e;
+  --iiif-accent-contrast: #fff;
+  --iiif-bg: #f8fafc;
+  --iiif-surface: #fff;
+  --iiif-surface-muted: #f1f5f9;
+  --iiif-text: #1e293b;
+  --iiif-text-muted: #475569;
+  --iiif-border: #cbd5e1;
+  --iiif-radius: 0.75rem;
+}</code></pre>
+      </section>
+
+      <!-- SIDEBAR & COLLECTIONS -->
+      <section id="sidebar-collections" data-searchable>
+        <h2>Collections, Timelines &amp; Sidebar Tabs</h2>
+        <ul>
+          <li><strong>Collections Browser:</strong> Automatically activates when a Collection is loaded, providing breadcrumb navigation across nested collections and manifests.</li>
+          <li><strong>Timeline Drawer (<code>timeline: true</code>):</strong> Shows a chronological list of dated direct collection members and adds a toolbar Timeline button for manifests with dated canvases.</li>
+          <li><strong>Timeline Scrubber (<code>timeline: 'scrubber'</code>):</strong> Opens the first direct manifest immediately and displays a compact bottom slider overlay (evenly spaced chronological stops, arrow-key navigation, up to 40 decorative dots).</li>
+          <li><strong>Metadata:</strong> Manifest summary (collapsible via <code>summaryCollapseLength</code>), metadata pairs, attribution, rights, external viewer links, and language switcher.</li>
+          <li><strong>Index:</strong> Structural and nested ranges; temporal range targets seek A/V canvases.</li>
+          <li><strong>Notes:</strong> Canvas annotations with <strong>Zoom region</strong> for <code>xywh</code> boxes, time cues for A/V, and <strong>Hide/Show Boxes</strong> toggle.</li>
+          <li><strong>Search:</strong> Uses an advertised IIIF Search API service or falls back to local manifest/metadata/loaded-annotation search.</li>
+        </ul>
+      </section>
+
+      <!-- MAPS -->
+      <section id="maps" data-searchable>
+        <h2>Maps (<code>navPlace</code>)</h2>
+        <p>The <strong>Map</strong> tab loads MapLibre GL JS on demand to render embedded or referenced <code>navPlace</code> GeoJSON features (points, lines, polygons) from the manifest and current canvas.</p>
+        <div class="callout">
+          <div class="callout-title">Basemap &amp; Content Security Policy (CSP)</div>
+          Default basemap is <strong>OpenFreeMap Liberty</strong> (no API key required); supply <code>mapStyle</code> to use another MapLibre style. Because the map worker is bundled inline, restrictive CSP headers may need to permit <code>blob:</code> workers, <code>data:</code> module imports, and requests to your map tile provider.
+        </div>
+      </section>
+
+      <!-- INSPECTION TOOLS -->
+      <section id="inspection-tools" data-searchable>
+        <h2>Physical Ruler, Measurement &amp; Image Curtain</h2>
+        <p>Enable opt-in 2D inspection tools via constructor options or at runtime with <code>viewer.setInspectionTools(...)</code>:</p>
+        <ul>
+          <li><strong>Physical Ruler (<code>physicalRuler: true</code>):</strong> Reads the IIIF <code>physicalDimensions</code> extension (<code>mm</code>, <code>cm</code>, <code>in</code>) or lets users enter mm/pixel or draw a manual calibration line across a known distance.</li>
+          <li><strong>Measurement (<code>measurement: true</code>):</strong> Point-to-point distance, multi-segment polylines, and shoelace polygon area in source pixels or calibrated millimetres/mm².</li>
+          <li><strong>Image Curtain (<code>layersCurtain: true</code>):</strong> Reveals alternative painting images, IIIF <code>Choice</code> layers, or matching-dimension canvases from left or top via a draggable divider.</li>
+          <li><strong>Persistent Orientation (<code>persistCanvasTransform: true</code>):</strong> Preserves 90° rotations and horizontal/vertical flips when moving between canvases in the same manifest.</li>
+        </ul>
+      </section>
+
+      <!-- SIDE BY SIDE -->
+      <section id="side-by-side" data-searchable>
+        <h2>Side-by-Side Comparison</h2>
+        <p>Set <code>sideBySide: true</code> to enable the <strong>Compare</strong> toolbar button and <code>enterSideBySide()</code> / <code>exitSideBySide()</code> / <code>toggleSideBySide()</code> methods.</p>
+        <ul>
+          <li>Compare any combination of 2D, A/V, or 3D canvases within the same manifest or from a secondary manifest URL.</li>
+          <li><strong>Sync View</strong> locks normalized pan and zoom across two 2D panes; <strong>Swap Panes</strong> exchanges primary and secondary resources.</li>
+          <li>Clicking or focusing a pane updates the Info sidebar to reflect that pane's metadata, annotations, and map features.</li>
+        </ul>
+      </section>
+
+      <!-- SHARING & EXPORT -->
+      <section id="sharing-export" data-searchable>
+        <h2>Permalinks, JSON Inspector &amp; Image Export</h2>
+        <ul>
+          <li><strong>Share a View (<code>permalink: true</code> or <code>{ prefix: 'book' }</code>):</strong> Generates and restores URLs encoding <code>iiif-manifest</code>, <code>iiif-canvas</code>, <code>iiif-xywh</code>, <code>iiif-lang</code>, <code>iiif-rotation</code>, and <code>iiif-flip</code> (for HTTP(S) manifests in 2D view).</li>
+          <li><strong>JSON Inspector (<code>inspector: true</code>):</strong> Opens a non-blocking drawer with an expandable tree and syntax-highlighted raw JSON for the loaded manifest or current canvas, with Copy and Download buttons.</li>
+          <li><strong>Image Download (<code>imageDownload: true</code> or config object):</strong> Exports a full-canvas PNG (including visible curtain layers, rotation, flips, and filters, up to <code>maxPixels</code> / <code>maxWidth</code> / <code>maxHeight</code>) or downloads the service's full-resolution derivative when <code>allowOriginal</code> is enabled.</li>
+        </ul>
+      </section>
+
+      <!-- PROXY & AUTH -->
+      <section id="proxy-auth" data-searchable>
+        <h2>Proxy Routing &amp; IIIF Authorization</h2>
+        <p>Rewrite manifest and downstream asset URLs for local development or CORS proxying using <code>proxyRoutes</code> (prefix object, <code>[{ match, replace, types }]</code> array, or <code>(url, resourceType) =&gt; string</code> function), <code>proxyUrl</code>, or <code>assetProxyUrl</code>:</p>
+        <pre><code>const viewer = new IIIFViewer('#iiif-viewer', {
+  manifestUrl: 'http://localhost:8000/finds/1704/iiif/manifest',
+  proxyRoutes: {
+    'http://localhost:8000/images': '/images',
+    'http://localhost:8000/finds': '/finds',
+  },
+});</code></pre>
+        <p>For access-controlled resources advertising <strong>IIIF Auth 1</strong> or <strong>Auth 2</strong> services, the viewer handles sign-in popups, hidden-iframe token requests, Auth 2 probes/substitutes, and logout actions while keeping tokens strictly in memory and notifying the host via <code>onAuthChange</code>.</p>
+      </section>
+
+      <!-- CONFIGURATION TABLE -->
+      <section id="configuration" data-searchable>
+        <h2>Configuration Options</h2>
+        <div class="table-wrap">
+          <table id="optionsTable">
+            <thead>
+              <tr>
+                <th>Option</th>
+                <th>Type</th>
+                <th>Default</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>manifestUrl</code> (or <code>url</code>)</td><td><code>string</code></td><td><code>''</code></td><td>URL of a IIIF Presentation manifest or Presentation 2.x/3.0 collection to fetch on mount.</td></tr>
+              <tr><td><code>manifest</code> (or <code>data</code>)</td><td><code>object | string</code></td><td><code>null</code></td><td>Pre-loaded IIIF manifest or collection JSON object or JSON string.</td></tr>
+              <tr><td><code>proxyRoutes</code></td><td><code>object | array | function</code></td><td><code>null</code></td><td>Rewrites URLs of type <code>'manifest'</code>, <code>'image'</code>, <code>'media'</code>, <code>'model'</code>, <code>'thumbnail'</code>, <code>'annotation'</code>, <code>'search'</code>, or <code>'navplace'</code>. Accepts <code>{ prefix: replacement }</code>, <code>[{ match, replace, types }]</code> with string or <code>RegExp</code> matches, or <code>(url, resourceType) =&gt; string</code>. Array rule <code>types</code> is optional.</td></tr>
+              <tr><td><code>proxyUrl</code></td><td><code>string</code></td><td><code>''</code></td><td>Prefix URL prepended to <code>encodeURIComponent(url)</code> when fetching manifests and collections.</td></tr>
+              <tr><td><code>assetProxyUrl</code></td><td><code>string</code></td><td><code>''</code></td><td>Prefix URL prepended to <code>encodeURIComponent(url)</code> for downstream resources when no <code>proxyRoutes</code> rule matches.</td></tr>
+              <tr><td><code>dracoDecoderPath</code></td><td><code>string</code></td><td>Google CDN 1.5.7</td><td>Path/URL to Draco WASM/JS decoders for Draco-compressed <code>.glb</code> models.</td></tr>
+              <tr><td><code>mapStyle</code></td><td><code>string | object</code></td><td>OpenFreeMap Liberty</td><td>MapLibre style URL or style object for the <code>navPlace</code> map.</td></tr>
+              <tr><td><code>theme</code></td><td><code>'dark' | 'light'</code></td><td><code>'dark'</code></td><td>Initial scoped theme for the viewer container.</td></tr>
+              <tr><td><code>themeVars</code></td><td><code>object</code></td><td><code>{}</code></td><td>CSS custom properties (<code>--iiif-*</code>) applied inline to the host. See <a href="#customising-colours--styles">Customising Colours &amp; Styles</a>.</td></tr>
+              <tr><td><code>logo</code></td><td><code>{ src: string, alt?: string } | null</code></td><td><code>null</code></td><td>Optional toolbar image before the IIIF Viewer badge. Its aspect ratio is preserved within 120 × 32 CSS pixels. <code>src</code> can be a relative or absolute image URL; <code>alt</code> defaults to an empty string for a decorative logo.</td></tr>
+              <tr><td><code>language</code></td><td><code>string</code></td><td><code>'en'</code></td><td>Preferred language code for manifest labels and metadata.</td></tr>
+              <tr><td><code>summaryCollapseLength</code></td><td><code>number</code></td><td><code>300</code></td><td>Plain-text summary length above which a Show more control appears; set to <code>0</code> or a negative number to disable collapsing.</td></tr>
+              <tr><td><code>physicalRuler</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the physical scale and manual calibration controls for 2D images.</td></tr>
+              <tr><td><code>layersCurtain</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the image-layer curtain and comparison canvas controls for 2D images.</td></tr>
+              <tr><td><code>sideBySide</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the Compare button and programmatic split-pane comparison.</td></tr>
+              <tr><td><code>measurement</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable point-to-point, polyline and area measurement for 2D images.</td></tr>
+              <tr><td><code>persistCanvasTransform</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Keep 2D rotation and horizontal/vertical flips when navigating within a manifest.</td></tr>
+              <tr><td><code>permalink</code></td><td><code>boolean | object</code></td><td><code>false</code></td><td>Enable copyable view links and URL restoration; use <code>{ prefix: 'name' }</code> to isolate multiple viewers.</td></tr>
+              <tr><td><code>inspector</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the IIIF JSON inspector drawer for manifests and the current canvas or scene.</td></tr>
+              <tr><td><code>timeline</code></td><td><code>boolean | 'scrubber'</code></td><td><code>false</code></td><td>Enable chronological collection-member navigation and a primary-canvas timeline; <code>true</code> uses a drawer, <code>'scrubber'</code> a bottom pane.</td></tr>
+              <tr><td><code>imageDownload</code></td><td><code>boolean | object</code></td><td><code>false</code></td><td>Enable full-canvas image downloads; optionally configure sizes, limits and full-resolution access.</td></tr>
+              <tr><td><code>height</code></td><td><code>string</code></td><td><code>'680px'</code></td><td>CSS height of the viewer container when not in fullscreen; the viewer has a 540px minimum height.</td></tr>
+              <tr><td><code>showUrlInput</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Shows or hides the manifest URL input bar in the top toolbar.</td></tr>
+              <tr><td><code>allowManifestDrop</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Allows manifest URLs or IIIF links to be dropped onto the viewer for loading.</td></tr>
+              <tr><td><code>showSidebar</code></td><td><code>boolean</code></td><td><code>true</code> at widths ≥ 768px; otherwise <code>false</code></td><td>Initial visibility of the Metadata / Index / Notes / Search / Map sidebar.</td></tr>
+              <tr><td><code>resizableSidebar</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable desktop information-panel resizing; the mobile overlay remains unchanged.</td></tr>
+              <tr><td><code>sidebarTabs</code></td><td><code>string[]</code></td><td>All five tabs</td><td>Select one or more Info tabs using <code>metadata</code>, <code>structures</code> (Index), <code>annotations</code> (Notes), <code>search</code>, and <code>map</code>. Tabs retain their standard order; the first enabled tab is selected initially.</td></tr>
+              <tr><td><code>externalViewers</code></td><td><code>false | object</code></td><td>Universal Viewer and Tify</td><td>Hide, append to, or replace links in the Metadata tab. See <a href="#configure-external-viewer-links">Configure external viewer links</a>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- INSTANCE METHODS -->
+      <section id="methods" data-searchable>
+        <h2>Instance Methods</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>Signature</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>loadManifest</code></td><td><code>async loadManifest(url)</code></td><td>Fetches a IIIF manifest or collection from the given URL (applying <code>proxyRoutes</code> / <code>proxyUrl</code>).</td></tr>
+              <tr><td><code>setManifest</code></td><td><code>async setManifest(jsonOrString)</code></td><td>Parses a manifest or collection JSON object or string directly.</td></tr>
+              <tr><td><code>goToCanvas</code></td><td><code>async goToCanvas(index)</code></td><td>Navigates to the specified zero-based canvas or 3D scene index.</td></tr>
+              <tr><td><code>setProxyRoutes</code></td><td><code>setProxyRoutes(routes)</code></td><td>Updates <code>proxyRoutes</code> at runtime and reloads the active canvas/scene.</td></tr>
+              <tr><td><code>setInspectionTools</code></td><td><code>setInspectionTools({ physicalRuler, layersCurtain, measurement })</code></td><td>Enables or disables 2D inspection tools at runtime; omitted options retain their current values. Changing the options resets manual calibration, measurements and layer controls.</td></tr>
+              <tr><td><code>enterSideBySide</code></td><td><code>enterSideBySide()</code></td><td>Opens comparison when enabled and a manifest is loaded; otherwise throws.</td></tr>
+              <tr><td><code>exitSideBySide</code></td><td><code>exitSideBySide()</code></td><td>Closes comparison and disposes secondary resources.</td></tr>
+              <tr><td><code>toggleSideBySide</code></td><td><code>toggleSideBySide()</code></td><td>Opens or closes comparison.</td></tr>
+              <tr><td><code>getPermalink</code></td><td><code>getPermalink()</code></td><td>Returns a shareable URL for the loaded 2D image view when <code>permalink</code> is enabled; throws if the view cannot be shared.</td></tr>
+              <tr><td><code>resolveUrl</code></td><td><code>resolveUrl(url, resourceType)</code></td><td>Resolves a URL through configured <code>proxyRoutes</code>, <code>assetProxyUrl</code>, or <code>proxyUrl</code>.</td></tr>
+              <tr><td><code>setTheme</code></td><td><code>setTheme('dark' | 'light')</code></td><td>Switches the viewer theme between dark and light mode.</td></tr>
+              <tr><td><code>setThemeVars</code></td><td><code>setThemeVars(vars)</code></td><td>Updates <code>--iiif-*</code> host properties; use <code>null</code> to remove an inline value.</td></tr>
+              <tr><td><code>setLanguage</code></td><td><code>setLanguage(language)</code></td><td>Updates manifest, canvas, and range labels and metadata for the selected language.</td></tr>
+              <tr><td><code>toggleTheme</code></td><td><code>toggleTheme()</code></td><td>Toggles between dark and light mode.</td></tr>
+              <tr><td><code>toggleSidebar</code></td><td><code>toggleSidebar()</code></td><td>Shows or hides the sidebar.</td></tr>
+              <tr><td><code>enterFullscreen</code></td><td><code>async enterFullscreen()</code></td><td>Expands the viewer to fullscreen (with fixed-viewport fallback).</td></tr>
+              <tr><td><code>exitFullscreen</code></td><td><code>async exitFullscreen()</code></td><td>Exits fullscreen mode.</td></tr>
+              <tr><td><code>toggleFullscreen</code></td><td><code>toggleFullscreen()</code></td><td>Toggles fullscreen mode.</td></tr>
+              <tr><td><code>destroy</code></td><td><code>destroy()</code></td><td>Aborts outstanding manifest/search requests and cleans up the map, OpenSeadragon, Three.js resources, event listeners, and DOM nodes.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ACCESSIBILITY -->
+      <section id="accessibility" data-searchable>
+        <h2>Keyboard Shortcuts &amp; Accessibility</h2>
+        <ul>
+          <li><strong>Viewer Container Focused:</strong> <code>←</code> / <code>→</code> change canvas, <code>I</code> toggles sidebar, <code>F</code> toggles fullscreen, <code>+</code>/<code>=</code> and <code>-</code> zoom 2D images, <code>0</code> resets view, <code>Esc</code> exits fullscreen fallback or closes overlays.</li>
+          <li><strong>2D &amp; 3D Canvas Focused:</strong> Arrow keys pan; in 3D, <code>Shift + Arrow</code> rotates and <code>+</code>/<code>-</code> zoom (non-drag <strong>Move view</strong> buttons are also provided).</li>
+          <li><strong>Sidebar &amp; Resizer:</strong> Arrow keys, <code>Home</code>, and <code>End</code> navigate tabs and resize the desktop sidebar divider when <code>resizableSidebar: true</code>.</li>
+          <li><strong>Accessibility Note:</strong> Includes labeled controls, visible focus indicators, and live status announcements; integrators should still test host contrast, alt/summary quality, and assistive technologies (see <code>ACCESSIBILITY.md</code>).</li>
+        </ul>
+      </section>
+
+      <!-- DEVELOPMENT -->
+      <section id="development" data-searchable>
+        <h2>Local Development, Testing &amp; License</h2>
+        <p>Requires <strong>Node.js 22</strong> and npm (project uses Vite 6):</p>
+        <pre><code>npm install          # Install dependencies
+npm run dev          # Local dev server (proxies /images and /finds to localhost:8000)
+npm run build        # Build npm library bundle into dist/
+npm run build:docs   # Build static demo site into docs/ for GitHub Pages
+npm test             # Run Vitest unit &amp; component tests
+npm run test:e2e     # Run Playwright browser tests</code></pre>
+        <p>Licensed under <strong>Mozilla Public License 2.0 (MPL-2.0)</strong>. See <code>CONTRIBUTING.md</code>, <code>CITATION.cff</code>, and <code>SECURITY.md</code> in the repository.</p>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // 1. Theme toggle
+    const themeToggle = document.getElementById('themeToggle');
+    const root = document.documentElement;
+    function syncThemeLabel() {
+      themeToggle.textContent = root.classList.contains('dark') ? 'Light mode' : 'Dark mode';
+    }
+    syncThemeLabel();
+    themeToggle.addEventListener('click', () => {
+      root.classList.toggle('dark');
+      syncThemeLabel();
+    });
+
+    // 2. Mobile sidebar toggle
+    const sidebar = document.getElementById('sidebar');
+    document.getElementById('menuToggle').addEventListener('click', () => {
+      sidebar.classList.toggle('open');
+    });
+    sidebar.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', () => sidebar.classList.remove('open'));
+    });
+
+    // 3. Framework / installation tabs
+    document.querySelectorAll('[data-tabs]').forEach((group) => {
+      const buttons = group.querySelectorAll('[role="tab"]');
+      const panels = group.querySelectorAll('[data-panel]');
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          buttons.forEach((b) => b.setAttribute('aria-selected', String(b === btn)));
+          panels.forEach((p) => { p.hidden = p.dataset.panel !== target; });
+        });
+      });
+    });
+
+    // 4. Copy buttons on code blocks
+    document.querySelectorAll('pre').forEach((pre) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'copy-btn';
+      btn.textContent = 'Copy';
+      btn.addEventListener('click', async () => {
+        const code = pre.querySelector('code')?.innerText || '';
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+
+    // 5. Live search filter across sections and table rows
+    const searchInput = document.getElementById('docSearch');
+    const sections = Array.from(document.querySelectorAll('main section[data-searchable]'));
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      sections.forEach((sec) => {
+        const rows = sec.querySelectorAll('tbody tr');
+        if (rows.length > 0) {
+          let visibleRows = 0;
+          rows.forEach((row) => {
+            const match = !q || row.innerText.toLowerCase().includes(q);
+            row.classList.toggle('hidden-by-filter', !match);
+            if (match) visibleRows++;
+          });
+          sec.classList.toggle('hidden-by-filter', Boolean(q) && visibleRows === 0);
+        } else {
+          const match = !q || sec.innerText.toLowerCase().includes(q);
+          sec.classList.toggle('hidden-by-filter', !match);
+        }
+      });
+    });
+
+    // 6. Active nav highlight on scroll
+    const navLinks = Array.from(document.querySelectorAll('.nav-list a'));
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          const id = entry.target.id;
+          navLinks.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === `#${id}`));
+        }
+      });
+    }, { rootMargin: '-20% 0px -70% 0px' });
+    sections.forEach((sec) => observer.observe(sec));
+  </script>
+  <!-- Synced from README.md on 2026-11-29T10:09:30.053Z -->
+</body>
+</html>
