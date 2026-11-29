@@ -85,6 +85,8 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
 
 ### Sidebar
 
+The [Bootstrap integration example](https://micropasts.github.io/iiif-viewer/examples/bootstrap.html) maps Bootstrap colours to the viewer's `--iiif-*` tokens and lets you load a manifest or collection URL. It loads Bootstrap and the published viewer from CDNs; external manifests and images require network access and suitable CORS headers.
+
 When a Collection is loaded through `manifestUrl` / `url`, `manifest` / `data`, `loadManifest`, or `setManifest`, the **Collections** button opens a separate browser even if the Info sidebar is closed or its tabs are restricted. Choose nested collections, use the breadcrumbs to go back, and select a manifest to open it. The browser appears immediately rather than automatically selecting a volume; reopening it retains the current path. Collection labels, descriptions, metadata, thumbnails and dates are shown when supplied. Changing language updates the collection labels. A selected manifest replaces the primary view and drives the usual filmstrip, Info tabs, inspector and callbacks; comparison closes when loading a different resource.
 
 Try **Browse a collection** in the [demo](https://micropasts.github.io/iiif-viewer/#configuration-examples) to navigate a nested collection and open a sample manifest.
