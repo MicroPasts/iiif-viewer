@@ -25,13 +25,40 @@
         <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
           <summary class="cursor-pointer font-semibold">Configuration playground</summary>
           <div class="space-y-3 pt-3">
-            <p class="text-sm">Combine common options in one viewer. Changing an option restarts the viewer.</p>
-            <fieldset class="flex flex-wrap gap-4 text-sm">
-              <legend class="font-semibold">Viewer options</legend>
+            <p class="text-sm">Combine options and try them in the viewer below. Colours, ruler and measurement update without reloading; other changes restart the viewer and reset its current view.</p>
+            <fieldset class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+              <legend class="font-semibold mb-2">Navigation and information</legend>
               <label><input type="checkbox" data-option="showUrlInput" checked /> Show URL bar</label>
               <label><input type="checkbox" data-option="allowManifestDrop" checked /> Allow manifest drops</label>
               <label><input type="checkbox" data-option="showSidebar" checked /> Start with Info open</label>
+              <label><input type="checkbox" data-option="resizableSidebar" /> Resizable Info panel</label>
+              <label><input type="checkbox" data-option="externalViewers" checked /> External viewer links</label>
             </fieldset>
+            <fieldset class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+              <legend class="font-semibold mb-2">Tools</legend>
+              <label><input type="checkbox" data-option="inspector" /> JSON inspector</label>
+              <label><input type="checkbox" data-option="sideBySide" /> Side-by-side comparison</label>
+              <label><input type="checkbox" data-option="imageDownload" /> Image download</label>
+              <label><input type="checkbox" data-option="physicalRuler" data-live /> Physical ruler</label>
+              <label><input type="checkbox" data-option="measurement" data-live /> Measurement</label>
+            </fieldset>
+            <div class="flex flex-wrap items-center gap-4 text-sm">
+              <label>Info tabs
+                <select data-configuration-select="sidebarTabs" class="ml-1 rounded border border-slate-400 bg-white p-1 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white">
+                  <option value="all">All tabs</option>
+                  <option value="metadata-search">Metadata and Search</option>
+                  <option value="metadata">Metadata only</option>
+                </select>
+              </label>
+              <label>Accent colour
+                <select data-configuration-select="accent" data-live class="ml-1 rounded border border-slate-400 bg-white p-1 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white">
+                  <option value="default">Default</option>
+                  <option value="amber">Amber</option>
+                  <option value="teal">Teal</option>
+                </select>
+              </label>
+            </div>
+            <p class="text-sm text-slate-600 dark:text-slate-300">Open Info to see tabs and external links. Ruler, measurement and download require a 2D image; comparison is most useful with multiple canvases. Changing ruler or measurement resets calibration and measurements.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code></code></pre>
             <div id="example-configuration"></div>
           </div>
@@ -367,11 +394,20 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
         const details = container.closest('details');
         let exampleViewer;
         details.hidden = true;
-        const controls = details.querySelectorAll('[data-option]');
-        const configuration = () => Object.fromEntries([...controls].map((control) => [control.dataset.option, control.checked]));
+        const controls = details.querySelectorAll('[data-option], [data-configuration-select]');
+        const configuration = () => {
+          const settings = Object.fromEntries([...details.querySelectorAll('[data-option]')].map((control) => [control.dataset.option, control.checked]));
+          if (!controls.length) return settings;
+          if (settings.externalViewers) delete settings.externalViewers;
+          const tabs = details.querySelector('[data-configuration-select="sidebarTabs"]').value;
+          if (tabs !== 'all') settings.sidebarTabs = tabs === 'metadata' ? ['metadata'] : ['metadata', 'search'];
+          const accent = details.querySelector('[data-configuration-select="accent"]').value;
+          if (accent !== 'default') settings.themeVars = colourPresets[accent];
+          return settings;
+        };
         const updateCode = () => {
           if (!controls.length) return;
-          const settings = Object.entries(configuration()).map(([key, value]) => `  ${key}: ${value},`).join('\n');
+          const settings = Object.entries(configuration()).map(([key, value]) => `  ${key}: ${JSON.stringify(value)},`).join('\n');
           details.querySelector('code').textContent = `new IIIFViewer('#example-configuration', {\n  manifestUrl: './examples/caryatid-manifest.json',\n${settings}\n});`;
         };
         const mount = () => {
@@ -386,8 +422,16 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
         controls.forEach((control) => control.addEventListener('change', () => {
           updateCode();
           if (exampleViewer) {
-            unmount();
-            mount();
+            if (control.hasAttribute('data-live')) {
+              if (control.dataset.configurationSelect === 'accent') {
+                exampleViewer.setThemeVars(colourPresets[control.value]);
+              } else {
+                exampleViewer.setInspectionTools({ [control.dataset.option]: control.checked });
+              }
+            } else {
+              unmount();
+              mount();
+            }
           }
         }));
         updateCode();

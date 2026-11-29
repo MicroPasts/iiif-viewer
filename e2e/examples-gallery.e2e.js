@@ -56,6 +56,74 @@ test('configuration playground combines options and updates its code', async ({ 
   await expect(page.locator('[data-el="viewer-root"]')).toHaveCount(1);
 });
 
+test('configuration playground applies live tools and colours and restarts for other options', async ({ page }) => {
+  let requests = 0;
+  await page.route('**/examples/caryatid-manifest.json', (route) => {
+    requests++;
+    return route.fulfill({ json: {
+      id: 'https://example.test/manifest', type: 'Manifest', label: { en: ['Demo'] },
+      items: [{ type: 'Canvas', id: 'canvas', width: 1, height: 1, items: [{ items: [{
+        motivation: 'painting', body: { type: 'Image', id: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' },
+      }] }] }],
+    } });
+  });
+  await page.goto('/examples.html?example=example-configuration');
+  const viewer = page.locator('#example-configuration');
+  await expect(viewer.locator('[data-el="manifest-title"]')).toHaveText('Demo');
+  const load = viewer.getByRole('button', { name: 'Load', exact: true });
+  const defaultColour = await load.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const initialRequests = requests;
+  await page.getByLabel('Physical ruler').check();
+  await expect(viewer.locator('[data-inspect="ruler"]')).toBeVisible();
+  await page.getByLabel('Measurement', { exact: true }).check();
+  await expect(viewer.locator('[data-inspect="measurement"]')).toBeVisible();
+  await page.locator('[data-configuration-select="accent"]').selectOption('teal');
+  await expect(load).toHaveCSS('background-color', 'rgb(15, 118, 110)');
+  expect(requests).toBe(initialRequests);
+
+  await page.getByLabel('JSON inspector').check();
+  await expect(viewer.locator('[data-action="toggle-json-inspector"]')).toBeVisible();
+  await expect(load).toHaveCSS('background-color', 'rgb(15, 118, 110)');
+  await expect(viewer.locator('[data-inspect="measurement"]')).toBeVisible();
+  await page.getByLabel('Side-by-side comparison').check();
+  await expect(viewer.locator('[data-action="toggle-compare"]')).toBeVisible();
+  await page.getByLabel('Image download').check();
+  await expect(viewer.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
+  await page.getByLabel('Resizable Info panel').check();
+  await expect(viewer.getByRole('separator', { name: 'Information panel width' })).toBeVisible();
+  await page.getByLabel('Info tabs').selectOption('metadata-search');
+  await expect(viewer.getByRole('tab')).toHaveText(['Metadata', 'Search']);
+  await page.getByLabel('External viewer links').uncheck();
+  await expect(viewer.locator('[data-el="external-viewers"]')).toHaveCount(0);
+
+  await page.getByText('Show example code').click();
+  const code = viewer.locator('..').locator('pre');
+  await expect(code).toContainText('sidebarTabs: ["metadata","search"]');
+  await expect(code).toContainText('"--iiif-accent":"#0f766e"');
+  await expect(code).toContainText('inspector: true');
+  await page.locator('[data-configuration-select="accent"]').selectOption('default');
+  await expect(load).toHaveCSS('background-color', defaultColour);
+  await expect(code).not.toContainText('themeVars');
+  await page.getByLabel('Measurement', { exact: true }).uncheck();
+  await expect(viewer.locator('[data-inspect="measurement"]')).toHaveCount(0);
+  await expect(code).toContainText('measurement: false');
+  await expect(page.locator('[data-el="viewer-root"]')).toHaveCount(1);
+});
+
+test('configuration controls remain usable on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto('/examples.html?example=example-configuration');
+  await page.getByLabel('JSON inspector').check();
+  await expect(page.locator('#example-configuration [data-action="toggle-json-inspector"]')).toBeVisible();
+  await page.getByLabel('Info tabs').selectOption('metadata');
+  await expect(page.locator('#example-configuration').getByRole('tab')).toHaveText(['Metadata']);
+  const widths = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    content: document.documentElement.scrollWidth,
+  }));
+  expect(widths.content).toBeLessThanOrEqual(widths.viewport);
+});
+
 test('supports old example anchors and reports unknown examples', async ({ page }) => {
   await page.goto('/#example-inspector');
   await expect(page).toHaveURL(/examples\.html\?example=example-inspector/);
