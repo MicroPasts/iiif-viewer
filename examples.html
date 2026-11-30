@@ -380,6 +380,20 @@ new IIIFViewer('#example-scale', {
         </details>
 
         <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Rosetta Stone scale comparison</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Compare the Rosetta Stone with familiar objects using the zebra scale. Open Ruler, enter <code>0.36</code> millimetres per image pixel and select Apply scale. Then select Hide settings and Compare size to choose an object.</p>
+            <p class="text-sm">This approximate scale uses the museum's stated maximum height of 1123 mm and the stone's height in this image. Perspective, depth and the irregular outline limit its accuracy; it is not suitable for precise measurement. Alternatively, draw a vertical calibration line spanning the stone's full height and enter 1123 mm. The image requires network access.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-rosetta-scale', {
+  manifestUrl: './examples/rosetta-stone-manifest.json',
+  showUrlInput: false, allowManifestDrop: false,
+  showSidebar: false, physicalRuler: true,
+});</code></pre>
+            <div id="example-rosetta-scale"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
           <summary class="cursor-pointer font-semibold">Measure an image</summary>
           <div class="space-y-3 pt-3">
             <p class="text-sm">Open Measure, choose point-to-point, polyline or area, then select Start and click points on the image. Select Finish for a polyline or area; Escape cancels a drawing. Results are in image pixels unless a physical scale is available. Open Ruler to calibrate a known distance and compare a zebra scale bar and familiar objects. A photograph of a three-dimensional object does not generally have a uniform physical scale.</p>
@@ -523,13 +537,14 @@ new IIIFViewer('#example-scale', {
         'example-orientation': { manifestUrl: 'https://iiif.library.ucla.edu/ark%3A%2F21198%2Fn16c9s/manifest', showUrlInput: false, showSidebar: false, persistCanvasTransform: true },
         'example-inspector': { showUrlInput: false, showSidebar: false, inspector: true },
         'example-scale': { manifest: scaleManifest, showUrlInput: false, allowManifestDrop: false, showSidebar: false, physicalRuler: true },
+        'example-rosetta-scale': { manifestUrl: './examples/rosetta-stone-manifest.json', showUrlInput: false, allowManifestDrop: false, showSidebar: false, physicalRuler: true },
         'example-measurement': { showUrlInput: false, allowManifestDrop: false, showSidebar: false, physicalRuler: true, measurement: true },
         'example-download': { showUrlInput: false, allowManifestDrop: false, physicalRuler: true, imageDownload: { widths: [300, 600], maxPixels: 4000000 }, showSidebar: false},
       };
 
       const groups = [
         { title: 'Explore content', ids: ['example-collection', 'example-geographic-annotation', 'example-georeferenced-london', 'example-map-raster', 'example-timeline', 'example-wellcome-timeline', 'example-timeline-scrubber', 'example-media'] },
-        { title: 'Inspect and compare', ids: ['example-side-by-side', 'example-orientation', 'example-inspector', 'example-scale', 'example-measurement', 'example-download'] },
+        { title: 'Inspect and compare', ids: ['example-side-by-side', 'example-orientation', 'example-inspector', 'example-scale', 'example-rosetta-scale', 'example-measurement', 'example-download'] },
         { title: 'Configure the viewer', ids: ['example-configuration', 'example-kiosk', 'example-colours', 'example-no-url', 'example-no-drop', 'example-minimal', 'example-resizable-sidebar', 'example-sidebar-tabs', 'example-no-external-viewers'] },
       ];
       const requested = new URLSearchParams(location.search).get('example');

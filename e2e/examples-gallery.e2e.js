@@ -228,3 +228,46 @@ for (const width of [1280, 375]) {
     expect(dimensions.width).toBeCloseTo(dimensions.expected, 1);
   });
 }
+
+for (const path of ['/examples.html', '/docs/examples.html']) {
+  for (const width of [1280, 375]) {
+    test(`calibrates the Rosetta Stone scale example at ${width}px on ${path}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.route('https://media.britishmuseum.org/iiif/**', (route) => {
+        if (route.request().url().endsWith('/info.json')) {
+          return route.fulfill({
+            headers: { 'access-control-allow-origin': '*' },
+            json: {
+              '@context': 'http://iiif.io/api/image/3/context.json',
+              id: route.request().url().replace(/\/info\.json$/, ''),
+              type: 'ImageService3', protocol: 'http://iiif.io/api/image',
+              profile: 'level2', width: 2460, height: 3508,
+              tiles: [{ width: 128, scaleFactors: [1, 2, 4, 8, 16, 32, 64] }],
+            },
+          });
+        }
+        return route.fulfill({
+          path: 'public/examples/images/overlay-example.png',
+          contentType: 'image/png', headers: { 'access-control-allow-origin': '*' },
+        });
+      });
+      await page.goto(path);
+      await page.getByRole('link', { name: /Rosetta Stone scale comparison/ }).click();
+      await expect(page).toHaveURL(/example=example-rosetta-scale/);
+      const viewer = page.locator('#example-rosetta-scale');
+      await expect(viewer.locator('[data-el="manifest-title"]')).toHaveText('The Rosetta Stone (EA24)');
+      await viewer.locator('[data-inspect="ruler"]').click();
+      await expect(viewer.locator('[data-inspect="scale-status"]')).toContainText('No physical scale');
+      await viewer.locator('[data-inspect="scale"]').fill('0.36');
+      await viewer.locator('[data-inspect="apply-scale"]').click();
+      await expect(viewer.locator('[data-inspect="scale-status"]')).toContainText('0.36 mm per image pixel');
+      await expect(viewer.locator('[data-inspect="ruler-display"]')).toBeVisible();
+      await viewer.locator('[data-inspect="hide-ruler-settings"]').click();
+      await viewer.getByRole('button', { name: 'Compare size' }).click();
+      await expect(viewer.getByRole('group', { name: 'Select physical reference object' }).getByRole('button')).toHaveCount(4);
+      await viewer.getByRole('button', { name: 'Tennis ball' }).click();
+      await expect(viewer.locator('[data-inspect="reference-display"]')).toContainText('Tennis ball');
+      await expect(viewer.locator('[data-inspect="reference-shape"]')).toBeVisible();
+    });
+  }
+}

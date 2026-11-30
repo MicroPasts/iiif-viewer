@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>IIIF Viewer examples</title>
-    <script type="module" crossorigin src="./assets/examples-BaNEJ8dh.js"></script>
+    <script type="module" crossorigin src="./assets/examples-BGDzN54M.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/openseadragon-1AIgNfqS.js">
     <link rel="modulepreload" crossorigin href="./assets/index-CKJD0DCO.js">
     <link rel="stylesheet" crossorigin href="./assets/index-tn0RQdqM.css">
@@ -380,6 +380,20 @@ new IIIFViewer('#example-scale', {
   showSidebar: false, physicalRuler: true,
 });</code></pre>
             <div id="example-scale"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Rosetta Stone scale comparison</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Compare the Rosetta Stone with familiar objects using the zebra scale. Open Ruler, enter <code>0.36</code> millimetres per image pixel and select Apply scale. Then select Hide settings and Compare size to choose an object.</p>
+            <p class="text-sm">This approximate scale uses the museum's stated maximum height of 1123 mm and the stone's height in this image. Perspective, depth and the irregular outline limit its accuracy; it is not suitable for precise measurement. Alternatively, draw a vertical calibration line spanning the stone's full height and enter 1123 mm. The image requires network access.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-rosetta-scale', {
+  manifestUrl: './examples/rosetta-stone-manifest.json',
+  showUrlInput: false, allowManifestDrop: false,
+  showSidebar: false, physicalRuler: true,
+});</code></pre>
+            <div id="example-rosetta-scale"></div>
           </div>
         </details>
 
