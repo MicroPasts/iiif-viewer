@@ -38,6 +38,12 @@ export class FullscreenController {
     this.applyStyles(true);
   }
 
+  enterPageMode() {
+    if (this.isFullscreen || this.destroyed) return;
+    this.fallback = true;
+    this.applyStyles(true);
+  }
+
   async exit() {
     if (!this.isFullscreen) return;
 

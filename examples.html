@@ -66,6 +66,19 @@
         </details>
 
         <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Kiosk configuration</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">The viewer opens in a page-filling kiosk view. With the viewer focused, press Ctrl+Alt+K to switch to maintenance mode and back; after two minutes of inactivity it resets to the starting image. Browser or operating system kiosk controls are required to prevent leaving the page or exiting fullscreen.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-kiosk', {
+  manifestUrl: './examples/rosetta-stone-manifest.json',
+  showSidebar: false,
+  kiosk: { shortcut: 'Ctrl+Alt+K', inactivityMs: 120000 },
+});</code></pre>
+            <div id="example-kiosk"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
           <summary class="cursor-pointer font-semibold">Georeferenced London aerial imagery</summary>
           <div class="space-y-3 pt-3">
             <p class="text-sm">Open Map and enable Show raster overlay to compare real aerial imagery of central London with the basemap. Expand the map and adjust Overlay opacity to compare the layers. The <a class="underline" href="./examples/georeferenced-london-manifest.json">example IIIF manifest</a> includes the image and its geographic footprint; the four image corners are supplied separately below. Imagery and basemap require network access.</p>
@@ -461,6 +474,7 @@ new IIIFViewer('#example-scale', {
       };
       const exampleOptions = {
         'example-configuration': {},
+        'example-kiosk': { manifestUrl: './examples/rosetta-stone-manifest.json', showSidebar: false, kiosk: { shortcut: 'Ctrl+Alt+K', inactivityMs: 120000 } },
         'example-georeferenced-london': {
           manifestUrl: './examples/georeferenced-london-manifest.json', showSidebar: true,
           mapRaster: { canvasId: 'https://micropasts.github.io/iiif-viewer/examples/georeferenced-london/canvas',
@@ -516,7 +530,7 @@ new IIIFViewer('#example-scale', {
       const groups = [
         { title: 'Explore content', ids: ['example-collection', 'example-geographic-annotation', 'example-georeferenced-london', 'example-map-raster', 'example-timeline', 'example-wellcome-timeline', 'example-timeline-scrubber', 'example-media'] },
         { title: 'Inspect and compare', ids: ['example-side-by-side', 'example-orientation', 'example-inspector', 'example-scale', 'example-measurement', 'example-download'] },
-        { title: 'Configure the viewer', ids: ['example-configuration', 'example-colours', 'example-no-url', 'example-no-drop', 'example-minimal', 'example-resizable-sidebar', 'example-sidebar-tabs', 'example-no-external-viewers'] },
+        { title: 'Configure the viewer', ids: ['example-configuration', 'example-kiosk', 'example-colours', 'example-no-url', 'example-no-drop', 'example-minimal', 'example-resizable-sidebar', 'example-sidebar-tabs', 'example-no-external-viewers'] },
       ];
       const requested = new URLSearchParams(location.search).get('example');
       const gallery = document.getElementById('examples-gallery');

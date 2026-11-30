@@ -32,6 +32,7 @@ import { manifestReplacement, fetchManifestReplacement } from './manifest-access
 import { CollectionBrowser } from './collection-browser.js';
 import { Timeline } from './timeline.js';
 import { TimelineScrubber } from './timeline-scrubber.js';
+import { configureKiosk, KioskController } from './kiosk-controller.js';
 
 function extractDroppedManifestUrl(dataTransfer) {
   if (!dataTransfer) return null;
@@ -137,6 +138,7 @@ export class IIIFViewer {
       externalViewers: configureExternalViewers(options.externalViewers),
       height: options.height || '680px',
       initialCanvas: options.initialCanvas || 0,
+      kiosk: configureKiosk(options.kiosk),
       fetchOptions: options.fetchOptions || {},
       onSelectScene: options.onSelectScene || null,
       onManifestLoad: options.onManifestLoad || null,
@@ -174,10 +176,11 @@ export class IIIFViewer {
     this.activeNavMap = null;
 
     this.mount();
+    if (this.options.kiosk) this.kiosk = new KioskController(this, this.options.kiosk);
 
     let restored = null;
     try {
-      if (this.options.permalink) restored = parsePermalink(window.location.href, this.options.permalink.prefix);
+      if (this.options.permalink && !this.kiosk?.active) restored = parsePermalink(window.location.href, this.options.permalink.prefix);
     } catch (error) {
       this.setError(`Invalid permalink: ${error.message}`);
       return;
@@ -518,7 +521,7 @@ export class IIIFViewer {
     form?.addEventListener('submit', (e) => {
       e.preventDefault();
       const input = this.wrapper.querySelector('[data-el="url-input"]');
-      if (input?.value.trim()) {
+      if (!this.kiosk?.active && input?.value.trim()) {
         this.loadManifest(input.value.trim());
       }
     });
@@ -529,7 +532,7 @@ export class IIIFViewer {
     });
     root?.addEventListener('drop', (e) => {
       e.preventDefault();
-      if (!this.options.allowManifestDrop) return;
+      if (!this.options.allowManifestDrop || this.kiosk?.active) return;
       const droppedUrl = extractDroppedManifestUrl(e.dataTransfer);
       if (droppedUrl) {
         this.loadManifest(droppedUrl);
@@ -556,7 +559,7 @@ export class IIIFViewer {
       } else if (e.key.toLowerCase() === 'i') {
         e.preventDefault();
         this.toggleSidebar();
-      } else if (e.key.toLowerCase() === 'f') {
+      } else if (e.key.toLowerCase() === 'f' && !this.options.kiosk) {
         e.preventDefault();
         this.toggleFullscreen();
       }
@@ -820,6 +823,7 @@ export class IIIFViewer {
         if (permalinkState) throw new Error('A permalink must point to a manifest, not a collection.');
         const baseUrl = new URL(sourceUrl || collectionBaseUrl || document.baseURI, document.baseURI).href;
         const collection = parseIIIFCollection(raw, language, baseUrl);
+        if (!collectionNavigation) this.kiosk?.capture(raw, sourceUrl);
         if (collectionNavigation) this.collectionPath = [...(collectionParentPath || this.collectionPath), collection];
         else {
           this.clearManifest();
@@ -846,6 +850,7 @@ export class IIIFViewer {
           (permalinkState.xywh && parsed.canvases[permalinkState.canvas].kind !== 'canvas'))) {
         throw new Error('The permalink canvas or region is not available in this manifest.');
       }
+      if (!collectionNavigation && !compareSwap) this.kiosk?.capture(raw, sourceUrl);
 
       if (!collectionNavigation && !compareSwap) {
         this.collectionPath = [];
@@ -1448,6 +1453,7 @@ export class IIIFViewer {
   }
 
   destroy() {
+    this.kiosk?.destroy();
     this.exitSideBySide();
     this.fetchAbortController?.abort();
     this.authPrompt?.destroy();

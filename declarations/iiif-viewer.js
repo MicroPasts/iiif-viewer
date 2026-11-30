@@ -36,6 +36,7 @@
  * @property {Array<{label: string, url: string}>} [viewers]
  */
 /** @typedef {{prefix: string}} PermalinkOptions */
+/** @typedef {{shortcut?: string, inactivityMs?: number}} KioskOptions */
 /** @typedef {{start: number, end: number | null}} TemporalFragment */
 /** @typedef {{rawLabel: unknown, rawValue: unknown, label: string, value: string}} MetadataEntry */
 /**
@@ -191,6 +192,7 @@
  * @property {SidebarTab[]} [sidebarTabs]
  * @property {false | ExternalViewersOptions} [externalViewers]
  * @property {number} [initialCanvas]
+ * @property {boolean | KioskOptions} [kiosk]
  * @property {RequestInit} [fetchOptions]
  * @property {(container: HTMLElement, scene: NormalizedScene, meta: {theme: ViewerTheme, title: string}) => SceneViewer | void} [onSelectScene]
  * @property {(manifest: ParsedManifest, rawManifest: IIIFResource) => void} [onManifestLoad]

@@ -539,6 +539,7 @@ onBeforeUnmount(() => viewer?.destroy());
 | `sidebarTabs` | `string[]` | All five tabs | Select one or more Info tabs using `metadata`, `structures` (Index), `annotations` (Notes), `search`, and `map`. Tabs retain their standard order; the first enabled tab is selected initially. |
 | `externalViewers` | `false \| object` | Universal Viewer and Tify | Hide, append to, or replace links in the Metadata tab. See [Configure external viewer links](#configure-external-viewer-links). |
 | `initialCanvas` | `number` | `0` | Zero-based index of the initial canvas or 3D scene to display. |
+| `kiosk` | `boolean \| object` | `false` | Enable a page-filling kiosk interface with a keyboard maintenance shortcut and configurable inactivity reset. |
 | `fetchOptions` | `RequestInit` | `{}` | Optional manifest, collection and search `fetch` options (such as `credentials` or custom `headers`); the viewer supplies its own abort signal. |
 | `onAuthChange` | `function` | `null` | Called with `{ status, resourceType, service, error }` for manifest, image and media access changes in either pane. Status is `unauthorized`, `forbidden`, `authorized`, or `error`; tokens are not included. |
 | `onSelectScene` | `function` | `null` | Optional callback `(container, sceneData, meta) => instance` for custom 3D scene rendering. |
@@ -552,6 +553,21 @@ onBeforeUnmount(() => viewer?.destroy());
 For example, `logo: { src: '/images/organisation-logo.png', alt: 'Organisation name' }` adds an accessible organisational logo. The browser loads the image directly, independently of IIIF proxy settings. Use an empty `alt` for a purely decorative image.
 
 For example, `sidebarTabs: ['metadata', 'search']` displays only Metadata and Search. The array must contain at least one valid, unique tab ID. If Notes is omitted, clicking an annotation still focuses it but does not open the Notes panel. Hiding tabs is a presentation choice, not an access control; it does not remove manifest data or annotation overlays.
+
+### Kiosk configuration
+
+```js
+new IIIFViewer('#viewer', {
+  manifestUrl: '/manifest.json',
+  kiosk: { shortcut: 'Ctrl+Alt+K', inactivityMs: 120000 },
+});
+```
+
+`kiosk: true` uses the defaults shown above. The viewer starts in page-filling kiosk mode, hides the manifest URL field, disables manifest drops, hides external-viewer links and removes the fullscreen button. Zoom, pan, rotation, canvas navigation and the Info panel remain available. With focus inside the viewer, the configured shortcut toggles maintenance mode; on re-entry it requests browser fullscreen and restores the starting resource. Shortcuts use a letter or digit with at least one of `Ctrl`, `Alt`, or `Meta`, optionally with `Shift`. The timeout is in milliseconds; `0` disables the inactivity reset.
+
+After inactivity the viewer reloads the first successfully loaded manifest or collection, returns to its configured starting canvas, and resets the view, filters, theme, language, inspection state and Info panel. It does not clear browser storage or authentication sessions. The [kiosk example](https://micropasts.github.io/iiif-viewer/examples.html?example=example-kiosk) demonstrates the configuration.
+
+**Kiosk mode is not a security boundary.** Page-filling mode does not hide browser chrome; browsers require a user gesture for native fullscreen and allow users to exit it. The shortcut is not a password. Other manifest links, browser navigation, developer tools and the viewer's programmatic API remain available. Use browser/OS kiosk controls, network and server-side access controls, and a dedicated device profile to enforce restrictions.
 
 ### Physical ruler, measurement and image curtain
 

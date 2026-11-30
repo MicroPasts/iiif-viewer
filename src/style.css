@@ -544,6 +544,10 @@
   z-index: 15;
   pointer-events: none;
 }
+.iiif-kiosk-mode [data-el="url-form"],
+.iiif-kiosk-mode [data-el="external-viewers"],
+.iiif-kiosk-mode .iiif-compare-manifest,
+.iiif-kiosk-capable [data-action="toggle-fullscreen"] { display: none !important; }
 .iiif-inspection-tools[hidden],
 .iiif-inspection-tools [hidden] {
   display: none;

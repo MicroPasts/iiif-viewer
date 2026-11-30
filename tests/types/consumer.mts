@@ -2,7 +2,7 @@ import { IIIFViewer } from '@micropasts/iiif-viewer';
 import '@micropasts/iiif-viewer/style.css';
 import type {
   IIIFViewerOptions, ProxyRouteRule, ProxyRouteResolver, InspectionToolsOptions,
-  ImageDownloadOptions, ExternalViewersOptions, PermalinkOptions, CompareChangeEvent,
+  ImageDownloadOptions, ExternalViewersOptions, PermalinkOptions, KioskOptions, CompareChangeEvent,
   ParsedManifest, NormalizedCanvas, ParsedCollection, NormalizedCollectionItem, AuthChangeEvent,
 } from '@micropasts/iiif-viewer';
 
@@ -13,6 +13,7 @@ const downloads: ImageDownloadOptions = { widths: [500], maxPixels: 1000000, max
   maxHeight: 1000, excludeSizes: [{ width: 100, height: 100 }], allowOriginal: false };
 const external: ExternalViewersOptions = { mode: 'replace', viewers: [{ label: 'Viewer', url: 'https://example.org/{manifest}' }] };
 const permalink: PermalinkOptions = { prefix: 'view' };
+const kiosk: KioskOptions = { shortcut: 'Ctrl+Alt+K', inactivityMs: 120000 };
 const options: IIIFViewerOptions = {
   manifestUrl: 'https://example.org/manifest', url: '', manifest: { type: 'Manifest', items: [] }, data: '{}',
   proxyRoutes: [rule], proxyUrl: '/manifest/', assetProxyUrl: '/assets/', dracoDecoderPath: '/draco/',
@@ -23,7 +24,7 @@ const options: IIIFViewerOptions = {
   persistCanvasTransform: true, permalink, inspector: true, timeline: true, imageDownload: downloads,
   height: '680px', showUrlInput: false, allowManifestDrop: false, showSidebar: true,
   resizableSidebar: true, sidebarTabs: ['metadata', 'map'], externalViewers: external,
-  initialCanvas: 0, fetchOptions: { credentials: 'include' },
+  initialCanvas: 0, kiosk, fetchOptions: { credentials: 'include' },
   onSelectScene: (container, scene, meta) => {
     container.style.color = meta.theme;
     scene.modelUrl?.toUpperCase();

@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>IIIF Viewer examples</title>
-    <script type="module" crossorigin src="./assets/examples-B_xuK60h.js"></script>
+    <script type="module" crossorigin src="./assets/examples-BaNEJ8dh.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/openseadragon-1AIgNfqS.js">
-    <link rel="modulepreload" crossorigin href="./assets/index-Bm2PN2B-.js">
+    <link rel="modulepreload" crossorigin href="./assets/index-CKJD0DCO.js">
     <link rel="stylesheet" crossorigin href="./assets/index-tn0RQdqM.css">
-    <link rel="stylesheet" crossorigin href="./assets/style-D7s8NT7e.css">
+    <link rel="stylesheet" crossorigin href="./assets/style-B5biuXvQ.css">
   </head>
   <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 p-6 sm:p-8 font-sans">
     <main class="max-w-6xl mx-auto space-y-4">
@@ -66,6 +66,19 @@
             <p class="text-sm text-slate-600 dark:text-slate-300">The physical ruler option enables the floating zebra scale, reference objects and calibration controls together. Open Ruler, then Compare size; the scale needs physical metadata or manual calibration. Try the <a class="underline" href="./examples.html?example=example-scale">pre-calibrated scale example</a>. Ruler, measurement and download require a 2D image; comparison is most useful with multiple canvases. Changing ruler or measurement resets calibration and measurements.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code></code></pre>
             <div id="example-configuration"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Kiosk configuration</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">The viewer opens in a page-filling kiosk view. With the viewer focused, press Ctrl+Alt+K to switch to maintenance mode and back; after two minutes of inactivity it resets to the starting image. Browser or operating system kiosk controls are required to prevent leaving the page or exiting fullscreen.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-kiosk', {
+  manifestUrl: './examples/rosetta-stone-manifest.json',
+  showSidebar: false,
+  kiosk: { shortcut: 'Ctrl+Alt+K', inactivityMs: 120000 },
+});</code></pre>
+            <div id="example-kiosk"></div>
           </div>
         </details>
 

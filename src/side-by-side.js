@@ -103,6 +103,7 @@ export class SideBySide {
     this.host.addEventListener('submit', (event) => {
       if (!event.target.matches('[data-compare="manifest-form"]')) return;
       event.preventDefault();
+      if (viewer.kiosk?.active) return;
       this.loadManifest(event.target.querySelector('input').value.trim());
     }, { signal });
 
