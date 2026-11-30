@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>IIIF Viewer examples</title>
-    <script type="module" crossorigin src="./assets/examples-BFLzThSf.js"></script>
+    <script type="module" crossorigin src="./assets/examples-Dd-2-Y0p.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/openseadragon-1AIgNfqS.js">
-    <link rel="modulepreload" crossorigin href="./assets/index-DOf0oi9d.js">
+    <link rel="modulepreload" crossorigin href="./assets/index-Bsq1clRZ.js">
     <link rel="stylesheet" crossorigin href="./assets/index-tn0RQdqM.css">
-    <link rel="stylesheet" crossorigin href="./assets/style-DfzjXJ7t.css">
+    <link rel="stylesheet" crossorigin href="./assets/style-JSsGK93x.css">
   </head>
   <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 p-6 sm:p-8 font-sans">
     <main class="max-w-6xl mx-auto space-y-4">
@@ -66,6 +66,71 @@
             <p class="text-sm text-slate-600 dark:text-slate-300">Open Info to see tabs and external links. Ruler, measurement and download require a 2D image; comparison is most useful with multiple canvases. Changing ruler or measurement resets calibration and measurements.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code></code></pre>
             <div id="example-configuration"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Georeferenced London aerial imagery</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Open Map and enable Show raster overlay to compare real aerial imagery of central London with the basemap. Expand the map and adjust Overlay opacity to compare the layers. The <a class="underline" href="./examples/georeferenced-london-manifest.json">example IIIF manifest</a> includes the image and its geographic footprint; the four image corners are supplied separately below. Imagery and basemap require network access.</p>
+            <p class="text-sm">Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community. The 2048 × 1536 image is an Esri World Imagery export in EPSG:3857 with extent <code>[-20000, 6707000, -6000, 6717500]</code> metres. The corners below are that extent transformed to longitude and latitude; imagery may change as the service is updated.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>const imageUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-20000,6707000,-6000,6717500&amp;bboxSR=3857&amp;imageSR=3857&amp;size=2048,1536&amp;format=jpg&amp;f=image';
+new IIIFViewer('#example-georeferenced-london', {
+  manifestUrl: './examples/georeferenced-london-manifest.json',
+  showSidebar: true,
+  mapRaster: {
+    canvasId: 'https://micropasts.github.io/iiif-viewer/examples/georeferenced-london/canvas',
+    url: imageUrl,
+    coordinates: [
+      [-0.17966305682390432, 51.54069775057982],
+      [-0.053898917047171285, 51.54069775057982],
+      [-0.053898917047171285, 51.481994867307726],
+      [-0.17966305682390432, 51.481994867307726],
+    ],
+    opacity: 0.7,
+    attribution: 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community',
+  },
+});</code></pre>
+            <div id="example-georeferenced-london"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Raster overlay and fullscreen map</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Open Map, then select Show raster overlay or Fullscreen map. This synthetic image and its coordinates are illustrative, not a historical georeference.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-map-raster', {
+  manifest: {
+    type: 'Manifest', id: 'https://example.org/raster-manifest',
+    label: { en: ['Illustrative raster'] },
+    items: [{
+      type: 'Canvas', id: 'https://example.org/canvas/raster', width: 600, height: 400,
+      items: [{ items: [{ motivation: 'painting', body: {
+        type: 'Image', id: './examples/images/overlay-example.png'
+      } }] }],
+    }],
+  },
+  showSidebar: true,
+  mapRaster: {
+    canvasId: 'https://example.org/canvas/raster',
+    url: './examples/images/overlay-example.png',
+    coordinates: [[-0.2, 51.55], [-0.05, 51.55], [-0.05, 51.48], [-0.2, 51.48]],
+    opacity: 0.7,
+  },
+});</code></pre>
+            <div id="example-map-raster"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Geographic annotation on a map</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Open the Map tab and select the location to focus the annotated image fragment. The map shows the geographic feature, not a georeferenced image overlay. The IIIF Cookbook manifest, image and basemap require network access.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-geographic-annotation', {
+  manifestUrl: 'https://iiif.io/api/cookbook/recipe/0139-geolocate-canvas-fragment/manifest.json',
+  showSidebar: true,
+});</code></pre>
+            <div id="example-geographic-annotation"></div>
           </div>
         </details>
 

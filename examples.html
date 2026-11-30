@@ -66,6 +66,71 @@
         </details>
 
         <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Georeferenced London aerial imagery</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Open Map and enable Show raster overlay to compare real aerial imagery of central London with the basemap. Expand the map and adjust Overlay opacity to compare the layers. The <a class="underline" href="./examples/georeferenced-london-manifest.json">example IIIF manifest</a> includes the image and its geographic footprint; the four image corners are supplied separately below. Imagery and basemap require network access.</p>
+            <p class="text-sm">Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community. The 2048 × 1536 image is an Esri World Imagery export in EPSG:3857 with extent <code>[-20000, 6707000, -6000, 6717500]</code> metres. The corners below are that extent transformed to longitude and latitude; imagery may change as the service is updated.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>const imageUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-20000,6707000,-6000,6717500&amp;bboxSR=3857&amp;imageSR=3857&amp;size=2048,1536&amp;format=jpg&amp;f=image';
+new IIIFViewer('#example-georeferenced-london', {
+  manifestUrl: './examples/georeferenced-london-manifest.json',
+  showSidebar: true,
+  mapRaster: {
+    canvasId: 'https://micropasts.github.io/iiif-viewer/examples/georeferenced-london/canvas',
+    url: imageUrl,
+    coordinates: [
+      [-0.17966305682390432, 51.54069775057982],
+      [-0.053898917047171285, 51.54069775057982],
+      [-0.053898917047171285, 51.481994867307726],
+      [-0.17966305682390432, 51.481994867307726],
+    ],
+    opacity: 0.7,
+    attribution: 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community',
+  },
+});</code></pre>
+            <div id="example-georeferenced-london"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Raster overlay and fullscreen map</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Open Map, then select Show raster overlay or Fullscreen map. This synthetic image and its coordinates are illustrative, not a historical georeference.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-map-raster', {
+  manifest: {
+    type: 'Manifest', id: 'https://example.org/raster-manifest',
+    label: { en: ['Illustrative raster'] },
+    items: [{
+      type: 'Canvas', id: 'https://example.org/canvas/raster', width: 600, height: 400,
+      items: [{ items: [{ motivation: 'painting', body: {
+        type: 'Image', id: './examples/images/overlay-example.png'
+      } }] }],
+    }],
+  },
+  showSidebar: true,
+  mapRaster: {
+    canvasId: 'https://example.org/canvas/raster',
+    url: './examples/images/overlay-example.png',
+    coordinates: [[-0.2, 51.55], [-0.05, 51.55], [-0.05, 51.48], [-0.2, 51.48]],
+    opacity: 0.7,
+  },
+});</code></pre>
+            <div id="example-map-raster"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Geographic annotation on a map</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Open the Map tab and select the location to focus the annotated image fragment. The map shows the geographic feature, not a georeferenced image overlay. The IIIF Cookbook manifest, image and basemap require network access.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-geographic-annotation', {
+  manifestUrl: 'https://iiif.io/api/cookbook/recipe/0139-geolocate-canvas-fragment/manifest.json',
+  showSidebar: true,
+});</code></pre>
+            <div id="example-geographic-annotation"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
           <summary class="cursor-pointer font-semibold">Browse a collection</summary>
           <div class="space-y-3 pt-3">
             <p class="text-sm">Select Sample volumes, then choose a manifest. Use the breadcrumbs to go back and the Collections button to reopen the browser. The Caryatid image is served by the British Museum; audio and video samples require an internet connection.</p>
@@ -331,6 +396,13 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
       }, true);
       const exampleManifest = './examples/caryatid-manifest.json';
       const sampleImage = 'https://media.britishmuseum.org/iiif/Repository/Documents/2014_11/12_17/f2edcae6_45cf_4de8_b421_a3e1011e5ea5/00117221_001.ptif/full/max/0/default.jpg';
+      const rasterImage = './examples/images/overlay-example.png';
+      const londonImage = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-20000,6707000,-6000,6717500&bboxSR=3857&imageSR=3857&size=2048,1536&format=jpg&f=image';
+      const rasterManifest = {
+        type: 'Manifest', id: 'https://example.org/raster-manifest', label: { en: ['Illustrative raster'] },
+        items: [{ type: 'Canvas', id: 'https://example.org/canvas/raster', width: 600, height: 400,
+          items: [{ items: [{ motivation: 'painting', body: { type: 'Image', id: rasterImage } }] }] }],
+      };
       const datedManifest = {
         type: 'Manifest', label: { en: ['Illustrative dated canvases'] },
         items: ['1987', '1986', '1988'].map((year) => ({
@@ -346,6 +418,23 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
       };
       const exampleOptions = {
         'example-configuration': {},
+        'example-georeferenced-london': {
+          manifestUrl: './examples/georeferenced-london-manifest.json', showSidebar: true,
+          mapRaster: { canvasId: 'https://micropasts.github.io/iiif-viewer/examples/georeferenced-london/canvas',
+            url: londonImage, coordinates: [
+              [-0.17966305682390432, 51.54069775057982], [-0.053898917047171285, 51.54069775057982],
+              [-0.053898917047171285, 51.481994867307726], [-0.17966305682390432, 51.481994867307726],
+            ], opacity: 0.7, attribution: 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community' },
+        },
+        'example-map-raster': {
+          manifest: rasterManifest, showSidebar: true,
+          mapRaster: { canvasId: 'https://example.org/canvas/raster', url: rasterImage,
+            coordinates: [[-0.2, 51.55], [-0.05, 51.55], [-0.05, 51.48], [-0.2, 51.48]], opacity: 0.7 },
+        },
+        'example-geographic-annotation': {
+          manifestUrl: 'https://iiif.io/api/cookbook/recipe/0139-geolocate-canvas-fragment/manifest.json',
+          showSidebar: true,
+        },
         'example-wellcome-timeline': {
           manifestUrl: 'https://iiif.wellcomecollection.org/presentation/b19974760_1',
           timeline: 'scrubber', showUrlInput: false, showSidebar: false,
@@ -381,7 +470,7 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
       };
 
       const groups = [
-        { title: 'Explore content', ids: ['example-collection', 'example-timeline', 'example-wellcome-timeline', 'example-timeline-scrubber', 'example-media'] },
+        { title: 'Explore content', ids: ['example-collection', 'example-geographic-annotation', 'example-georeferenced-london', 'example-map-raster', 'example-timeline', 'example-wellcome-timeline', 'example-timeline-scrubber', 'example-media'] },
         { title: 'Inspect and compare', ids: ['example-side-by-side', 'example-orientation', 'example-inspector', 'example-measurement', 'example-download'] },
         { title: 'Configure the viewer', ids: ['example-configuration', 'example-colours', 'example-no-url', 'example-no-drop', 'example-minimal', 'example-resizable-sidebar', 'example-sidebar-tabs', 'example-no-external-viewers'] },
       ];

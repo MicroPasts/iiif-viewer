@@ -3,6 +3,7 @@ import './legacy-style.css';
 import {
   parseIIIFManifest,
   parseAnnotationItems,
+  parseGeographicAnnotations,
   normalizeNavPlace,
   extractLangValue,
   isIIIFCollection,
@@ -73,6 +74,23 @@ function configureLogo(logo) {
   return { src: logo.src, alt: logo.alt ?? '' };
 }
 
+function configureMapRaster(raster) {
+  if (raster == null) return null;
+  const coordinates = raster.coordinates;
+  if (typeof raster !== 'object' || Array.isArray(raster) ||
+      typeof raster.canvasId !== 'string' || !raster.canvasId.trim() ||
+      typeof raster.url !== 'string' || !raster.url.trim() ||
+      !Array.isArray(coordinates) || coordinates.length !== 4 ||
+      !coordinates.every((point) => Array.isArray(point) && point.length === 2 &&
+        point.every(Number.isFinite) && Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 85.051129) ||
+      (raster.attribution !== undefined && typeof raster.attribution !== 'string') ||
+      (raster.opacity !== undefined && (!Number.isFinite(raster.opacity) || raster.opacity < 0 || raster.opacity > 1))) {
+    throw new TypeError('mapRaster requires a canvasId, image url, four [longitude, latitude] corners, optional text attribution and an opacity between 0 and 1.');
+  }
+  return { canvasId: raster.canvasId, url: raster.url, coordinates: coordinates.map((point) => [...point]),
+    opacity: raster.opacity ?? 0.7, attribution: raster.attribution };
+}
+
 /** IIIF viewer. Public API types are maintained in declarations/iiif-viewer.js. */
 export class IIIFViewer {
   /**
@@ -96,6 +114,7 @@ export class IIIFViewer {
       proxyRoutes: options.proxyRoutes || null,
       dracoDecoderPath: options.dracoDecoderPath || undefined,
       mapStyle: options.mapStyle || undefined,
+      mapRaster: configureMapRaster(options.mapRaster),
       theme: options.theme || 'dark',
       themeVars: options.themeVars ?? {},
       logo: configureLogo(options.logo),
@@ -289,15 +308,11 @@ export class IIIFViewer {
         return search.search(q, manifest);
       },
       onSelectSearchHit: (hit) => this.goToActiveCanvas(hit.canvasIndex, { focusRegion: hit.xywh, temporal: hit.temporal }),
-      onMountMap: (hostEl, featureCollection) => this.mountNavMap(hostEl, featureCollection),
+      onMountMap: (hostEl, featureCollection, raster) => this.mountNavMap(hostEl, featureCollection, raster),
       onPanMap: (x, y) => this.activeNavMap?.panBy(x, y),
       onFocusMapFeature: (feat) => {
         this.activeNavMap?.focusFeature?.(feat);
-        const cIdx = feat?.properties?._canvasIndex;
-        if (typeof cIdx === 'number' && !Number.isNaN(cIdx) && cIdx !== this.getActivePane().index) {
-          this.goToActiveCanvas(cIdx);
-        }
-        this.options.onSelectLocation?.(feat, { canvasIndex: cIdx });
+        this.selectLocation(feat, true);
       },
     });
 
@@ -1043,10 +1058,81 @@ export class IIIFViewer {
     };
     pushList(manifest?.navPlace);
     pushList(currentCanvas?.navPlace);
+    const sourceUrl = this.comparison?.activePane === 'secondary'
+      ? this.comparison.sourceUrl || this.state.currentUrl : this.state.currentUrl;
+    let base = typeof document !== 'undefined' ? document.baseURI : undefined;
+    try {
+      if (sourceUrl) base = new URL(sourceUrl, base).href;
+      if (manifest?.id) base = new URL(manifest.id, base).href;
+    } catch (error) {
+      console.warn('Invalid manifest URL for geographic annotation targets:', error);
+    }
+    for (const [index, annotation] of (currentCanvas?.geographicAnnotations || []).entries()) {
+      let target = annotation.target;
+      let canvasIds = manifest.canvases.map((canvas) => canvas.id.split('#')[0]);
+      try {
+        const pageBase = annotation.pageId ? new URL(annotation.pageId, base).href : base;
+        target = new URL(target, pageBase).href;
+        canvasIds = canvasIds.map((id) => new URL(id, base).href);
+      } catch (error) {
+        console.warn('Invalid geographic annotation target URL:', error);
+        continue;
+      }
+      const canvasIndex = canvasIds.indexOf(target);
+      if (canvasIndex < 0 || manifest.canvases[canvasIndex].kind !== 'canvas') continue;
+      const feature = annotation.feature;
+      const targetCanvas = manifest.canvases[canvasIndex];
+      const focusAvailable = targetCanvas.imageCoversCanvas && (targetCanvas.image.infoJsonUrl || targetCanvas.image.staticUrl) &&
+        Number.isFinite(targetCanvas.canvasWidth) && targetCanvas.canvasWidth > 0 &&
+        Number.isFinite(targetCanvas.canvasHeight) && targetCanvas.canvasHeight > 0;
+      combined.push({
+        ...feature,
+        properties: {
+          ...feature.properties,
+          _title: extractLangValue(feature.properties?.label, this.state.language) || currentCanvas.label || 'Location',
+          _scope: 'annotation',
+          _canvasIndex: canvasIndex,
+          _annotationId: annotation.id,
+          _geoKey: `annotation-${index}`,
+          _focusRegion: annotation.xywh,
+          _focusUnavailable: Boolean(annotation.xywh && !focusAvailable),
+        },
+      });
+    }
     return combined;
   }
 
-  async mountNavMap(hostEl, featureCollection) {
+  resolveAnnotationPageUrl(url, manifest, sourceUrl) {
+    const source = sourceUrl ? new URL(sourceUrl, document.baseURI).href : document.baseURI;
+    const base = manifest.id ? new URL(manifest.id, source).href : source;
+    return new URL(url, base).href;
+  }
+
+  selectLocation(feature, navigateNavPlace = false) {
+    const cIdx = feature?.properties?._canvasIndex;
+    const region = feature?.properties?._focusRegion;
+    const pane = this.getActivePane();
+    if (Number.isInteger(cIdx)) {
+      const canvas = pane.manifest?.canvases[cIdx];
+      const focus = canvas && feature.properties._scope === 'annotation' && Array.isArray(region) && !feature.properties._focusUnavailable
+        ? { xywh: region, canvasSize: { width: canvas.canvasWidth, height: canvas.canvasHeight } } : null;
+      if (focus && cIdx === pane.index && (pane.controller.awaitingImage || pane.controller.osd?.world?.getItemAt(0))) {
+        pane.controller.focusAnnotation(focus);
+      } else if (focus) {
+        this.goToActiveCanvas(cIdx, { geographicFocus: focus });
+      } else if (cIdx !== pane.index && (navigateNavPlace || feature.properties._scope === 'annotation')) {
+        this.goToActiveCanvas(cIdx);
+      }
+    }
+    this.options.onSelectLocation?.(feature, { canvasIndex: cIdx });
+  }
+
+  async mountNavMap(hostEl, featureCollection, raster) {
+    if (this.activeNavMap?.container === hostEl) {
+      this.activeNavMap.setData(featureCollection);
+      this.activeNavMap.setRaster(raster);
+      return;
+    }
     this.destroyNavMap();
     const generation = this.navMapGeneration;
     const { NavPlaceMap } = await import('./navplace-map.js');
@@ -1054,9 +1140,13 @@ export class IIIFViewer {
 
     this.activeNavMap = new NavPlaceMap(hostEl, {
       featureCollection,
+      raster,
       mapStyle: this.options.mapStyle,
-      onSelectCanvas: (idx) => this.goToActiveCanvas(idx),
-      onSelectFeature: (feat, meta) => this.options.onSelectLocation?.(feat, meta),
+      onSelectCanvas: (idx, feat) => {
+        if (feat?.properties?._scope === 'annotation') this.selectLocation(feat, true);
+        else this.goToActiveCanvas(idx);
+      },
+      onSelectFeature: (feat) => this.selectLocation(feat),
     });
   }
 
@@ -1066,7 +1156,7 @@ export class IIIFViewer {
     this.activeNavMap = null;
   }
 
-  async goToCanvas(index, { focusRegion, exactRegion, temporal } = {}) {
+  async goToCanvas(index, { focusRegion, exactRegion, temporal, geographicFocus } = {}) {
     const manifest = this.state.manifest;
     if (!manifest || index < 0 || index >= manifest.canvases.length) return;
 
@@ -1160,9 +1250,9 @@ export class IIIFViewer {
         if (this.mediaAuthGeneration !== mediaGeneration || !result) return;
         const { source: tileSource, protectedResource, bearer } = result;
         const access = protectedResource || bearer ? { protectedResource, bearer } : null;
-        const focus = Array.isArray(exactRegion) && exactRegion.length === 4
+        const focus = geographicFocus || (Array.isArray(exactRegion) && exactRegion.length === 4
           ? { xywh: exactRegion, exactView: true }
-          : Array.isArray(focusRegion) && focusRegion.length === 4 ? { xywh: focusRegion } : null;
+          : Array.isArray(focusRegion) && focusRegion.length === 4 ? { xywh: focusRegion } : null);
         if (access) this.osdController.open(tileSource, item.annotations, focus, access);
         else if (focus) this.osdController.open(tileSource, item.annotations, focus);
         else this.osdController.open(tileSource, item.annotations);
@@ -1177,7 +1267,7 @@ export class IIIFViewer {
       } else {
         this.osdController.clearAnnotations();
         this.osdController.osd?.close();
-        this.imageAccess.resolve(item, () => this.goToCanvas(index, { focusRegion, exactRegion }))
+        this.imageAccess.resolve(item, () => this.goToCanvas(index, { focusRegion, exactRegion, geographicFocus }))
           .then(openImage).catch((error) => {
             if (error.name !== 'AbortError' && this.mediaAuthGeneration === mediaGeneration) this.setError(`Image authorization failed: ${error.message}`);
           });
@@ -1213,26 +1303,32 @@ export class IIIFViewer {
     }
 
     if (item.externalAnnotationUrls?.length && !item.externalAnnotationsLoaded) {
-      await this.loadExternalAnnotations(item, manifest.isV3);
+      await this.loadExternalAnnotations(item, manifest);
     }
   }
 
-  async loadExternalAnnotations(item, isV3) {
+  async loadExternalAnnotations(item, manifest) {
     item.externalAnnotationsLoaded = true;
     try {
       const fetched = await Promise.all(
         item.externalAnnotationUrls.map(async (rawUrl) => {
-          const res = await fetch(this.resolveUrl(rawUrl, 'annotation'));
-          if (!res.ok) return [];
+          const pageUrl = this.resolveAnnotationPageUrl(rawUrl, manifest, this.state.currentUrl);
+          const res = await fetch(this.resolveUrl(pageUrl, 'annotation'));
+          if (!res.ok) throw new Error(`Annotation HTTP ${res.status}`);
           const data = await res.json();
-          const list = isV3 ? data.items || [] : data.resources || [];
-          return parseAnnotationItems(list, isV3);
+          const list = manifest.isV3 ? data.items || [] : data.resources || [];
+          return {
+            annotations: parseAnnotationItems(list, manifest.isV3),
+            geographic: parseGeographicAnnotations(list, manifest.isV3, pageUrl),
+          };
         })
       );
 
-      const newAnnos = fetched.flat();
-      if (newAnnos.length) {
+      const newAnnos = fetched.flatMap((result) => result.annotations);
+      const newGeographic = fetched.flatMap((result) => result.geographic);
+      if (newAnnos.length || newGeographic.length) {
         item.annotations.push(...newAnnos);
+        item.geographicAnnotations.push(...newGeographic);
         if (this.state.manifest?.canvases[this.state.canvasIndex] === item) {
           const boxed = item.annotations.filter((a) => Array.isArray(a.xywh) && a.xywh.length === 4);
           if (boxed.length && item.kind === 'canvas' && (item.image.infoJsonUrl || item.image.staticUrl)) {
@@ -1240,13 +1336,14 @@ export class IIIFViewer {
           }
           this.renderSidebar();
         }
-        if (this.comparison?.manifest?.canvases[this.comparison.index] === item && item.kind === 'canvas') {
-          this.comparison.osd.renderAnnotationOverlays(item.annotations.filter((a) => Array.isArray(a.xywh) && a.xywh.length === 4));
+        if (this.comparison?.manifest?.canvases[this.comparison.index] === item) {
+          if (item.kind === 'canvas') this.comparison.osd.renderAnnotationOverlays(item.annotations.filter((a) => Array.isArray(a.xywh) && a.xywh.length === 4));
           this.renderSidebar();
         }
       }
-    } catch {
-      // Non-fatal if external annotation endpoint is unreachable
+    } catch (error) {
+      item.externalAnnotationsLoaded = false;
+      console.error('Could not load external annotations:', error);
     }
   }
 
@@ -1305,11 +1402,17 @@ export class IIIFViewer {
     if (this.comparison) context.textContent = `Info: ${this.comparison.activePane === 'primary' ? 'Primary' : 'Secondary'} pane`;
     if (!manifest) return;
     const currentCanvas = manifest.canvases[index];
+    const configuredRaster = this.options.mapRaster;
+    const mapRaster = configuredRaster && currentCanvas?.id === configuredRaster.canvasId
+      ? { ...configuredRaster, url: this.resolveUrl(configuredRaster.url, 'image') } : null;
+    const navFeatures = this.collectNavFeatures(manifest, currentCanvas);
+    if (this.sidebar.activeTab === 'map' && !navFeatures.length && !mapRaster) this.destroyNavMap();
     this.sidebar.render(manifest, currentCanvas, {
       manifestUrl: sourceUrl || '',
       modelStats: this.comparison?.activePane === 'secondary' ? this.comparison.modelStats : this.state.modelStats,
       hasRemoteSearch: search.hasRemoteSearch(),
-      navFeatures: this.collectNavFeatures(manifest, currentCanvas),
+      navFeatures,
+      mapRaster,
       temporal: (this.comparison?.activePane === 'secondary' ? this.comparison.media : this.activeMedia)?.fragment || null,
     });
   }

@@ -271,13 +271,17 @@ function normalizeImageSource(canvas, isV3) {
 
 function paintingCoversCanvas(annotation, canvas) {
   const target = annotation?.target || annotation?.on;
-  const targetId = typeof target === 'string' ? target : target?.id || target?.['@id'];
+  const source = target?.source || target?.full;
+  const targetId = typeof target === 'string' ? target :
+    (typeof source === 'string' ? source : source?.id || source?.['@id']) || target?.id || target?.['@id'];
   const canvasId = canvas.id || canvas['@id'];
   let body = annotation?.body || annotation?.resource;
   if (Array.isArray(body)) body = body[0];
   if (body?.type === 'Choice') body = body.items?.[0];
   if (body?.['@type'] === 'oa:Choice') body = body.default || (Array.isArray(body.item) ? body.item[0] : body.item);
-  return !target?.selector && !targetId?.includes('#') && !body?.selector && !body?.transform &&
+  const bodySource = body?.type === 'SpecificResource' ? body.source : null;
+  const bodySourceId = typeof bodySource === 'string' ? bodySource : bodySource?.id || bodySource?.['@id'];
+  return !target?.selector && !targetId?.includes('#') && !body?.selector && !body?.transform && !bodySourceId?.includes('#') &&
     (!targetId || !canvasId || targetId === canvasId);
 }
 
@@ -413,6 +417,7 @@ function canvasesFromAnnotationPage(annoPage, preferredLang) {
       },
       scene: null,
       annotations: [],
+      geographicAnnotations: [],
       externalAnnotationUrls: [],
       externalAnnotationsLoaded: true,
       navPlace: null,
@@ -490,7 +495,8 @@ export function parseAnnotationItems(items = [], isV3 = true) {
     items.forEach((anno) => {
       const bodies = Array.isArray(anno.body) ? anno.body : anno.body ? [anno.body] : [];
       const text = bodies
-        .map((b) => (typeof b === 'string' ? b : extractLangValue(b.value || b.label || '')))
+        .map((b) => (typeof b === 'string' ? b :
+          b?.type === 'Feature' || b?.type === 'FeatureCollection' ? '' : extractLangValue(b?.value || b?.label || '')))
         .filter(Boolean)
         .join(' ');
       if (text) {
@@ -531,14 +537,82 @@ export function parseAnnotationItems(items = [], isV3 = true) {
   return results;
 }
 
+function normalizeGeoGeometry(geometry) {
+  if (!geometry || typeof geometry !== 'object') return null;
+  const point = (p) => Array.isArray(p) && p.length >= 2 &&
+    p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90;
+  const line = (points) => Array.isArray(points) && points.length >= 2 && points.every(point);
+  const polygon = (rings) => {
+    if (!Array.isArray(rings) || !rings.length) return null;
+    const result = [];
+    for (const ring of rings) {
+      if (!Array.isArray(ring) || ring.length < 3 || !ring.every(point)) return null;
+      const closed = ring.map((p) => [...p]);
+      if (closed[0][0] !== closed.at(-1)[0] || closed[0][1] !== closed.at(-1)[1]) closed.push([...closed[0]]);
+      if (closed.length < 4) return null;
+      result.push(closed);
+    }
+    return result;
+  };
+  const coordinates = geometry.coordinates;
+  if (geometry.type === 'Point' && point(coordinates)) return { type: 'Point', coordinates };
+  if (geometry.type === 'MultiPoint' && Array.isArray(coordinates) && coordinates.length && coordinates.every(point)) return { type: 'MultiPoint', coordinates };
+  if (geometry.type === 'LineString' && line(coordinates)) return { type: 'LineString', coordinates };
+  if (geometry.type === 'MultiLineString' && Array.isArray(coordinates) && coordinates.length && coordinates.every(line)) return { type: 'MultiLineString', coordinates };
+  if (geometry.type === 'Polygon') {
+    const rings = polygon(coordinates);
+    return rings ? { type: 'Polygon', coordinates: rings } : null;
+  }
+  if (geometry.type === 'MultiPolygon' && Array.isArray(coordinates) && coordinates.length) {
+    const polygons = coordinates.map(polygon);
+    return polygons.every(Boolean) ? { type: 'MultiPolygon', coordinates: polygons } : null;
+  }
+  return null;
+}
+
+export function parseGeographicAnnotations(items = [], isV3 = true, pageId = '') {
+  return items.flatMap((annotation) => {
+    if (!annotation || typeof annotation !== 'object') return [];
+    const rawTarget = isV3 ? annotation.target : annotation.on;
+    const rawBody = isV3 ? annotation.body : annotation.resource;
+    const targets = Array.isArray(rawTarget) ? rawTarget : [rawTarget];
+    const bodies = Array.isArray(rawBody) ? rawBody : [rawBody];
+    return targets.flatMap((target) => {
+      const source = typeof target === 'string' ? target :
+        typeof target?.source === 'string' ? target.source : target?.source?.id || target?.source?.['@id'] || target?.full || target?.id;
+      if (typeof source !== 'string' || !source) return [];
+      if (target?.selector && (typeof target.selector.value !== 'string' ||
+          (target.selector.type && !['FragmentSelector', 'oa:FragmentSelector'].includes(target.selector.type)) ||
+          source.includes('#'))) return [];
+      const selector = target?.selector ? target.selector.value : source.includes('#') ? source.slice(source.indexOf('#')) : '';
+      if (selector && (typeof selector !== 'string' || !/^#?xywh=(?:pixel:)?\d+(?:\.\d+)?,\d+(?:\.\d+)?,\d+(?:\.\d+)?,\d+(?:\.\d+)?$/.test(selector))) return [];
+      const xywh = selector ? selector.replace(/^#?xywh=(?:pixel:)?/, '').split(',').map(Number) : null;
+      if (xywh && (!xywh.every(Number.isFinite) || xywh[2] <= 0 || xywh[3] <= 0)) return [];
+      return bodies.flatMap((body) => {
+        const features = body?.type === 'FeatureCollection' && Array.isArray(body.features) ? body.features :
+          body?.type === 'Feature' ? [body] : [];
+        return features.flatMap((feature) => {
+          const geometry = normalizeGeoGeometry(feature?.geometry);
+          if (!geometry) return [];
+          return [{ id: annotation.id || annotation['@id'] || '', target: source.split('#')[0], pageId, xywh, feature: {
+            type: 'Feature', id: feature.id, geometry, properties: { ...(feature.properties || {}) },
+          } }];
+        });
+      });
+    });
+  });
+}
+
 function extractAnnotations(canvas, isV3) {
   const annotations = [];
+  const geographicAnnotations = [];
   const externalAnnotationUrls = [];
 
   if (isV3) {
     (canvas.annotations || []).forEach((page) => {
       if (Array.isArray(page.items) && page.items.length) {
         annotations.push(...parseAnnotationItems(page.items, true));
+        geographicAnnotations.push(...parseGeographicAnnotations(page.items, true, page.id || ''));
       } else if (page.id) {
         externalAnnotationUrls.push(page.id);
       }
@@ -547,13 +621,14 @@ function extractAnnotations(canvas, isV3) {
     (canvas.otherContent || []).forEach((list) => {
       if (Array.isArray(list.resources) && list.resources.length) {
         annotations.push(...parseAnnotationItems(list.resources, false));
+        geographicAnnotations.push(...parseGeographicAnnotations(list.resources, false, list['@id'] || ''));
       } else if (list['@id']) {
         externalAnnotationUrls.push(list['@id']);
       }
     });
   }
 
-  return { annotations, externalAnnotationUrls };
+  return { annotations, geographicAnnotations, externalAnnotationUrls };
 }
 
 function buildStructureTree(rawStructures, isV3, canvasIndexById, preferredLang) {
@@ -739,7 +814,7 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
             const canvasLabel =
               extractLangValue(c.label, preferredLang) ||
               (isScene ? `3D Scene ${index + 1}` : `Canvas ${index + 1}`);
-            const { annotations, externalAnnotationUrls } = extractAnnotations(c, isV3);
+            const { annotations, geographicAnnotations, externalAnnotationUrls } = extractAnnotations(c, isV3);
             const canvasNav = normalizeNavPlace(c.navPlace, {
               scope: 'canvas',
               canvasIndex: index,
@@ -774,6 +849,7 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
                 },
                 scene,
                 annotations,
+                geographicAnnotations,
                 externalAnnotationUrls,
                 externalAnnotationsLoaded: false,
                 navPlace: canvasNav.featureCollection,
@@ -789,7 +865,7 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
                 index, kind: 'media', id: itemId, rawLabel: c.label, label: canvasLabel,
                 navDate: typeof c.navDate === 'string' ? c.navDate : null, media,
                 image: { thumbnail: media.poster, width: c.width || null, height: c.height || null },
-                scene: null, annotations, externalAnnotationUrls, externalAnnotationsLoaded: false,
+                scene: null, annotations, geographicAnnotations, externalAnnotationUrls, externalAnnotationsLoaded: false,
                 navPlace: canvasNav.featureCollection, navPlaceRefUrl: canvasNav.refUrl,
                 navPlaceLoaded: !canvasNav.refUrl, metadata: canvasMeta,
               };
@@ -811,6 +887,7 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
               millimetersPerPixel: normalizePhysicalScale(c),
               scene: null,
               annotations,
+              geographicAnnotations,
               externalAnnotationUrls,
               externalAnnotationsLoaded: false,
               navPlace: canvasNav.featureCollection,

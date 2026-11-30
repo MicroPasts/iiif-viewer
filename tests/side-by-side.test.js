@@ -97,6 +97,14 @@ describe('side-by-side comparison', () => {
     expect(viewer.options.onCompareChange).toHaveBeenLastCalledWith(expect.objectContaining({ secondaryCanvasIndex: 0 }));
   });
 
+  it('passes geographic canvas dimensions through secondary image loading', () => {
+    const focus = { xywh: [10, 20, 30, 40], canvasSize: { width: 2000, height: 1000 } };
+    comparison.selectCanvas(0, { geographicFocus: focus });
+    expect(comparison.osd.open).toHaveBeenLastCalledWith(
+      { type: 'image', url: '/proxy/image/https://example.test/0.jpg' }, [], focus
+    );
+  });
+
   it('loads a manifest using proxy resolution and fetch options', async () => {
     const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => raw });
     vi.stubGlobal('fetch', fetch);

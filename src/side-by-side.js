@@ -1,7 +1,7 @@
 import OpenSeadragon from 'openseadragon';
 import { OsdController } from './osd-controller.js';
 import { ManifestSearchController } from './search-controller.js';
-import { parseIIIFManifest, extractLangValue, parseAnnotationItems, normalizeNavPlace } from './parser.js';
+import { parseIIIFManifest, extractLangValue, parseAnnotationItems, parseGeographicAnnotations, normalizeNavPlace } from './parser.js';
 import { MediaStage } from './media-stage.js';
 import { AuthPrompt } from './auth-prompt.js';
 import { ImageAccess } from './image-access.js';
@@ -235,7 +235,7 @@ export class SideBySide {
     }
   }
 
-  selectCanvas(index, { focusRegion, temporal } = {}) {
+  selectCanvas(index, { focusRegion, temporal, geographicFocus } = {}) {
     if (!Number.isInteger(index) || !this.manifest?.canvases[index]) return;
     const previous = this.manifest?.canvases[this.index];
     this.index = index;
@@ -251,7 +251,7 @@ export class SideBySide {
     if (previous !== item && !this.viewer.options.persistCanvasTransform) this.osd.resetTransform();
     this.host.querySelector('[data-compare="error"]').textContent = '';
     if (previous === item && this.media && temporal) this.media.seek(temporal);
-    else this.renderCanvas(item, focusRegion, temporal);
+    else this.renderCanvas(item, focusRegion, temporal, geographicFocus);
     this.updateSync();
     this.viewer.syncActiveControls();
     this.viewer.renderSidebar();
@@ -287,13 +287,19 @@ export class SideBySide {
       requests.push((async () => {
         try {
           const results = await Promise.all(item.externalAnnotationUrls.map(async (url) => {
-            const response = await fetch(this.viewer.resolveUrl(url, 'annotation'), { ...this.viewer.options.fetchOptions, signal });
+            const pageUrl = this.viewer.resolveAnnotationPageUrl(url, manifest, this.sourceUrl || this.viewer.state.currentUrl);
+            const response = await fetch(this.viewer.resolveUrl(pageUrl, 'annotation'), { ...this.viewer.options.fetchOptions, signal });
             if (!response.ok) throw new Error(`Annotation HTTP ${response.status}`);
             const json = await response.json();
-            return parseAnnotationItems(manifest.isV3 ? json.items || [] : json.resources || [], manifest.isV3);
+            const list = manifest.isV3 ? json.items || [] : json.resources || [];
+            return {
+              annotations: parseAnnotationItems(list, manifest.isV3),
+              geographic: parseGeographicAnnotations(list, manifest.isV3, pageUrl),
+            };
           }));
           if (signal.aborted) { item.externalAnnotationsLoaded = false; return; }
-          item.annotations.push(...results.flat());
+          item.annotations.push(...results.flatMap((result) => result.annotations));
+          item.geographicAnnotations.push(...results.flatMap((result) => result.geographic));
           if (this.manifest === manifest && this.manifest.canvases[this.index] === item && item.kind === 'canvas') {
             this.osd.renderAnnotationOverlays(item.annotations.filter((annotation) => Array.isArray(annotation.xywh)));
           }
@@ -308,13 +314,13 @@ export class SideBySide {
     }
     try {
       await Promise.all(requests);
-      if (!signal.aborted && this.manifest === manifest) this.viewer.renderSidebar();
+      if (!signal.aborted && (this.manifest === manifest || this.viewer.state.manifest === manifest)) this.viewer.renderSidebar();
     } catch (error) {
       if (!signal.aborted) this.host.querySelector('[data-compare="error"]').textContent = `Could not load comparison data: ${error.message}`;
     }
   }
 
-  async renderCanvas(item, focusRegion, temporal) {
+  async renderCanvas(item, focusRegion, temporal, geographicFocus) {
     const generation = ++this.generation;
     this.mediaAuth.clear();
     this.imageAccess.clear();
@@ -390,13 +396,14 @@ export class SideBySide {
           ? item.image.staticUrl
             ? { source: { type: 'image', url: this.viewer.resolveUrl(item.image.staticUrl, 'image') }, protectedResource: false }
             : null
-          : await this.imageAccess.resolve(item, () => this.renderCanvas(item, focusRegion, temporal));
+          : await this.imageAccess.resolve(item, () => this.renderCanvas(item, focusRegion, temporal, geographicFocus));
         if (generation !== this.generation) return;
         if (result) {
           const access = result.protectedResource || result.bearer
             ? { protectedResource: result.protectedResource, bearer: result.bearer } : null;
-          if (access) this.osd.open(result.source, item.annotations, focusRegion ? { xywh: focusRegion } : null, access);
-          else this.osd.open(result.source, item.annotations, focusRegion ? { xywh: focusRegion } : null);
+          const focus = geographicFocus || (focusRegion ? { xywh: focusRegion } : null);
+          if (access) this.osd.open(result.source, item.annotations, focus, access);
+          else this.osd.open(result.source, item.annotations, focus);
         } else {
           this.osd.clearAnnotations();
           this.osd.osd.close();

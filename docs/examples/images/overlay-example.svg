@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <rect width="600" height="400" fill="#f3e7c7"/>
+  <path d="M0 290 C100 210 180 340 300 230 S480 120 600 180" fill="none" stroke="#6ea5c1" stroke-width="24"/>
+  <path d="M40 40 L540 350 M520 20 L80 380" fill="none" stroke="#b18660" stroke-width="8" stroke-dasharray="14 8"/>
+  <circle cx="300" cy="200" r="13" fill="#873f42"/>
+  <text x="300" y="58" text-anchor="middle" font-family="sans-serif" font-size="26" fill="#573e32">Illustrative raster</text>
+</svg>

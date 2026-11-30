@@ -139,7 +139,13 @@ export class OsdController {
     const tiledImage = this.osd.world.getItemAt(0);
     if (!tiledImage) return;
 
-    const [x, y, w, h] = anno.xywh;
+    let [x, y, w, h] = anno.xywh;
+    if (anno.canvasSize) {
+      const size = tiledImage.getContentSize();
+      const scaleX = size.x / anno.canvasSize.width;
+      const scaleY = size.y / anno.canvasSize.height;
+      [x, y, w, h] = [x * scaleX, y * scaleY, w * scaleX, h * scaleY];
+    }
     const rect = tiledImage.imageToViewportRectangle(x, y, w, h);
     if (anno.exactView) {
       this.syncViewportSize();

@@ -72,6 +72,7 @@
  * @property {string | null} [staticUrl]
  */
 /** @typedef {{id: string, motivation: string, text: string, target: string, xywh: number[] | null, temporal?: TemporalFragment | null}} NormalizedAnnotation */
+/** @typedef {{id: string, target: string, pageId: string, xywh: number[] | null, feature: IIIFResource}} GeographicAnnotation */
 /**
  * @typedef {object} NormalizedScene
  * @property {string | null} modelUrl
@@ -98,6 +99,7 @@
  * @property {string | null} navDate
  * @property {NormalizedImage} image
  * @property {NormalizedAnnotation[]} annotations
+ * @property {GeographicAnnotation[]} geographicAnnotations
  * @property {string[]} externalAnnotationUrls
  * @property {boolean} externalAnnotationsLoaded
  * @property {IIIFResource | null} navPlace
@@ -148,6 +150,14 @@
  * @property {Error | null} error
  */
 /**
+ * @typedef {object} MapRasterOptions
+ * @property {string} canvasId
+ * @property {string} url
+ * @property {[[number, number], [number, number], [number, number], [number, number]]} coordinates Longitude/latitude corners: top-left, top-right, bottom-right, bottom-left.
+ * @property {number} [opacity] A value between 0 and 1.
+ * @property {string} [attribution] Plain-text imagery attribution shown on the map.
+ */
+/**
  * @typedef {object} IIIFViewerOptions
  * @property {string} [manifestUrl]
  * @property {string} [url]
@@ -158,6 +168,7 @@
  * @property {string} [assetProxyUrl]
  * @property {string} [dracoDecoderPath]
  * @property {string | object} [mapStyle]
+ * @property {MapRasterOptions | null} [mapRaster]
  * @property {ViewerTheme} [theme]
  * @property {ThemeVars} [themeVars]
  * @property {{src: string, alt?: string} | null} [logo]

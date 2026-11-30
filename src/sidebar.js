@@ -282,7 +282,7 @@ export class SidebarPanel {
   render(
     manifest,
     currentCanvas,
-    { manifestUrl = '', modelStats = null, hasRemoteSearch = false, navFeatures = [], temporal = null } = {}
+    { manifestUrl = '', modelStats = null, hasRemoteSearch = false, navFeatures = [], mapRaster = null, temporal = null } = {}
   ) {
     const container = this.wrapper.querySelector('[data-el="sidebar-content"]');
     if (!container || !manifest) return;
@@ -294,6 +294,7 @@ export class SidebarPanel {
 
     this.hasRemoteSearch = Boolean(hasRemoteSearch);
     this.currentNavFeatures = Array.isArray(navFeatures) ? navFeatures : [];
+    this.currentMapRaster = mapRaster;
 
     const notesTab = this.wrapper.querySelector('[data-tab="annotations"]');
     const annoCount = currentCanvas?.annotations?.length || 0;
@@ -316,16 +317,27 @@ export class SidebarPanel {
     } else if (this.activeTab === 'search') {
       container.innerHTML = this.buildSearchTabHtml();
     } else if (this.activeTab === 'map') {
-      container.innerHTML = this.renderMapTab();
+      const oldHost = container.querySelector('[data-el="navplace-map-container"]');
+      const next = document.createElement('div');
+      next.innerHTML = this.renderMapTab();
+      const nextHost = next.querySelector('[data-el="navplace-map-container"]');
+      if (oldHost && nextHost) {
+        const oldContent = oldHost.parentElement;
+        const newContent = nextHost.parentElement;
+        while (oldHost.nextSibling) oldHost.nextSibling.remove();
+        while (nextHost.nextSibling) oldContent.append(nextHost.nextSibling);
+      } else {
+        container.replaceChildren(...next.childNodes);
+      }
       const mapHost = container.querySelector('[data-el="navplace-map-container"]');
-      if (mapHost && this.currentNavFeatures.length > 0) {
+      if (mapHost) {
         this.onMountMap(mapHost, {
           type: 'FeatureCollection',
           features: this.currentNavFeatures,
-        });
+        }, mapRaster);
       }
     }
-    if (focused) {
+    if (focused && !focused.isConnected) {
       const replacement = focused === container ? container
         : focusAttribute && [...container.querySelectorAll(`[${focusAttribute}]`)]
           .find((el) => el.getAttribute(focusAttribute) === focusValue);
@@ -334,8 +346,8 @@ export class SidebarPanel {
   }
 
   renderMapTab() {
-    if (!this.currentNavFeatures.length) {
-      return `<p class="text-slate-500 dark:text-slate-400 italic">No IIIF navPlace geographic features found on this manifest or canvas.</p>`;
+    if (!this.currentNavFeatures.length && !this.currentMapRaster) {
+      return `<p class="text-slate-500 dark:text-slate-400 italic">No geographic navPlace or annotation features found on this manifest or canvas.</p>`;
     }
 
     return `
@@ -368,7 +380,7 @@ export class SidebarPanel {
                 >
                   <span class="truncate font-medium text-slate-800 dark:text-slate-200">${escapeHtml(title)}</span>
                   <span class="text-[10px] font-mono text-slate-600 dark:text-slate-400 shrink-0">
-                    ${escapeHtml(geomType)}${typeof cIdx === 'number' ? ` • p.${cIdx + 1}` : ''}
+                    ${escapeHtml(geomType)}${typeof cIdx === 'number' ? ` • p.${cIdx + 1}` : ''}${feat.properties?._focusUnavailable ? ' • region unavailable' : ''}
                   </span>
                 </button>`;
             })

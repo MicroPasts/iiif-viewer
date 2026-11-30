@@ -23,7 +23,8 @@ vi.mock('openseadragon', () => {
       removeHandler: vi.fn((event, handler) => handlers.get(event)?.delete(handler)),
       raiseEvent: (event) => [...(handlers.get(event) || [])].forEach((handler) => handler()),
       addOverlay: vi.fn(), removeOverlay: vi.fn(), destroy: vi.fn(),
-      world: { getItemAt: () => ({ imageToViewportRectangle: (x, y, width, height) => ({ x, y, width, height }) }) },
+      world: { getItemAt: () => ({ getContentSize: () => ({ x: 2000, y: 500 }),
+        imageToViewportRectangle: (x, y, width, height) => ({ x, y, width, height }) }) },
       viewport: { fitBounds: vi.fn(), zoomBy: vi.fn(), goHome: vi.fn(), setFlip: vi.fn(), setRotation: vi.fn(),
         getBounds: () => ({ width: 10, height: 5 }), panBy: vi.fn(), applyConstraints: vi.fn() },
     };
@@ -118,6 +119,19 @@ describe('OpenSeadragon controller', () => {
     expect(mocks.instance.viewport.fitBounds).toHaveBeenCalledTimes(1);
     expect(mocks.instance.viewport.fitBounds).toHaveBeenCalledWith(
       expect.objectContaining({ x: 2.5, y: 10, width: 45, height: 60 }), false
+    );
+  });
+
+  it('scales canvas regions to actual image pixels after a delayed open', () => {
+    controller.open('a/info.json', [], { xywh: [100, 200, 300, 400], canvasSize: { width: 1000, height: 1000 } });
+    expect(mocks.instance.viewport.fitBounds).not.toHaveBeenCalled();
+    mocks.instance.raiseEvent('open');
+    expect(mocks.instance.viewport.fitBounds).toHaveBeenCalledWith(
+      expect.objectContaining({ x: 50, y: 50, width: 900, height: 300 }), false
+    );
+    controller.focusAnnotation({ xywh: [50, 100, 100, 200], canvasSize: { width: 1000, height: 1000 } });
+    expect(mocks.instance.viewport.fitBounds).toHaveBeenLastCalledWith(
+      expect.objectContaining({ x: 50, y: 25, width: 300, height: 150 }), false
     );
   });
 

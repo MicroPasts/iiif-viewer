@@ -1,0 +1,62 @@
+{
+  "@context": [
+    "http://geojson.org/geojson-ld/geojson-context.jsonld",
+    "http://iiif.io/api/presentation/3/context.json"
+  ],
+  "id": "https://micropasts.github.io/iiif-viewer/examples/georeferenced-london-manifest.json",
+  "type": "Manifest",
+  "label": { "en": ["London aerial imagery: georeferenced overlay example"] },
+  "summary": { "en": ["An illustrative IIIF manifest for an Esri World Imagery export over central London. The image is requested in Web Mercator with a known extent."] },
+  "requiredStatement": {
+    "label": { "en": ["Attribution"] },
+    "value": { "en": ["Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community"] }
+  },
+  "items": [{
+    "id": "https://micropasts.github.io/iiif-viewer/examples/georeferenced-london/canvas",
+    "type": "Canvas",
+    "label": { "en": ["Central London aerial imagery"] },
+    "width": 2048,
+    "height": 1536,
+    "items": [{
+      "id": "https://micropasts.github.io/iiif-viewer/examples/georeferenced-london/painting-page",
+      "type": "AnnotationPage",
+      "items": [{
+        "id": "https://micropasts.github.io/iiif-viewer/examples/georeferenced-london/painting",
+        "type": "Annotation",
+        "motivation": "painting",
+        "target": "https://micropasts.github.io/iiif-viewer/examples/georeferenced-london/canvas",
+        "body": {
+          "id": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-20000,6707000,-6000,6717500&bboxSR=3857&imageSR=3857&size=2048,1536&format=jpg&f=image",
+          "type": "Image",
+          "format": "image/jpeg",
+          "width": 2048,
+          "height": 1536
+        }
+      }]
+    }],
+    "annotations": [{
+      "id": "https://micropasts.github.io/iiif-viewer/examples/georeferenced-london/geographic-page",
+      "type": "AnnotationPage",
+      "items": [{
+        "id": "https://micropasts.github.io/iiif-viewer/examples/georeferenced-london/footprint",
+        "type": "Annotation",
+        "motivation": "tagging",
+        "target": "https://micropasts.github.io/iiif-viewer/examples/georeferenced-london/canvas",
+        "body": {
+          "type": "Feature",
+          "properties": { "label": { "en": ["London imagery footprint"] } },
+          "geometry": {
+            "type": "Polygon",
+            "coordinates": [[
+              [-0.17966305682390432, 51.54069775057982],
+              [-0.053898917047171285, 51.54069775057982],
+              [-0.053898917047171285, 51.481994867307726],
+              [-0.17966305682390432, 51.481994867307726],
+              [-0.17966305682390432, 51.54069775057982]
+            ]]
+          }
+        }
+      }]
+    }]
+  }]
+}

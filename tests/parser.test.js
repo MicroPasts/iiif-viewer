@@ -1,7 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { extractLangValue, normalizeNavPlace, parseAnnotationItems, parseIIIFManifest, parseIIIFCollection, isIIIFCollection } from '../src/parser.js';
+import { extractLangValue, normalizeNavPlace, parseAnnotationItems, parseGeographicAnnotations, parseIIIFManifest, parseIIIFCollection, isIIIFCollection } from '../src/parser.js';
 
 describe('IIIF parser', () => {
+  it('extracts geographic annotations and closes polygon rings without modifying the source', () => {
+    const ring = [[-77.019853, 38.913101], [-77.110013, 38.843254], [-77.284698, 38.997574], [-77.188911, 39.062648]];
+    const feature = { type: 'Feature', properties: { label: { en: ['Map'] } }, geometry: { type: 'Polygon', coordinates: [ring] } };
+    const anno = { id: 'geo', target: 'canvas.json#xywh=920,3600,1510,3000', body: [feature, {
+      type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [1, 2] } }],
+    }] };
+    const result = parseGeographicAnnotations([anno], true, 'page.json');
+    expect(result).toHaveLength(2);
+    expect(result[0]).toMatchObject({ id: 'geo', target: 'canvas.json', pageId: 'page.json', xywh: [920, 3600, 1510, 3000] });
+    expect(result[0].feature.geometry.coordinates[0]).toEqual([...ring, ring[0]]);
+    expect(ring).toHaveLength(4);
+    expect(parseAnnotationItems([anno])).toEqual([]);
+    expect(parseGeographicAnnotations([{ resource: feature, on: 'canvas#xywh=1,2,3,4' }], false)[0].xywh).toEqual([1, 2, 3, 4]);
+    expect(parseGeographicAnnotations([{ body: feature, target: { source: 'canvas', selector: { type: 'FragmentSelector', value: 'xywh=pixel:1,2,3,4' } } }])[0].xywh).toEqual([1, 2, 3, 4]);
+  });
+
+  it('rejects unsupported geographic selectors and malformed geometry', () => {
+    const body = { type: 'Feature', geometry: { type: 'Point', coordinates: [1, 2] } };
+    for (const target of ['canvas#xywh=percent:1,2,3,4', 'canvas#xywh=1,2,0,4', 'canvas#xywh=1,2,3', 'canvas#t=1',
+      { source: 'canvas', selector: { type: 'SvgSelector', value: 'xywh=1,2,3,4' } },
+      { source: 'canvas', selector: {} }]) {
+      expect(parseGeographicAnnotations([{ target, body }])).toEqual([]);
+    }
+    expect(parseGeographicAnnotations([{ target: 'canvas', body: { ...body, geometry: { type: 'Point', coordinates: [181, 2] } } }])).toEqual([]);
+  });
+
+  it('does not treat a painting targeting a different canvas or an image fragment as a full-canvas image', () => {
+    const make = (target, body) => parseIIIFManifest({ type: 'Manifest', items: [{
+      type: 'Canvas', id: 'canvas', width: 100, height: 100,
+      items: [{ items: [{ motivation: 'painting', target, body }] }],
+    }] }).canvases[0];
+    expect(make({ type: 'SpecificResource', source: 'other' }, { type: 'Image', id: 'image.jpg' }).imageCoversCanvas).toBe(false);
+    expect(make('canvas', { type: 'SpecificResource', source: { type: 'Image', id: 'image.jpg#xywh=1,2,3,4' } }).imageCoversCanvas).toBe(false);
+  });
   it('normalizes Presentation 3 collections and relative nested member URLs', () => {
     const raw = { type: 'Collection', id: '../root', label: { en: ['Series'], fr: ['Serie'] },
       summary: { en: ['Description'] }, metadata: [{ label: { en: ['Shelf'] }, value: { en: ['A'] } }],

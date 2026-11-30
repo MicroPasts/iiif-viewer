@@ -54,6 +54,120 @@ afterEach(() => {
 });
 
 describe('IIIF viewer', () => {
+  it('validates raster corner configuration and scopes it to the active canvas', async () => {
+    expect(() => new IIIFViewer(container, { mapRaster: { canvasId: 'canvas', url: 'image', coordinates: [[0, 1]] } })).toThrow(/mapRaster/);
+    expect(() => new IIIFViewer(container, { mapRaster: { canvasId: 'canvas', url: 'image',
+      coordinates: [[0, 1], [1, 1], [1, 0], [0, 0]], opacity: 2 } })).toThrow(/mapRaster/);
+    const raster = { canvasId: 'https://example.test/canvas/0', url: 'https://images.test/overlay.jpg',
+      coordinates: [[0, 1], [1, 1], [1, 0], [0, 0]] };
+    viewer = new IIIFViewer(container, { mapRaster: raster, assetProxyUrl: '/proxy?url=' });
+    await viewer.setManifest(manifest);
+    viewer.sidebar.setTab('map');
+    expect(viewer.sidebar.currentMapRaster.url).toBe(`/proxy?url=${encodeURIComponent(raster.url)}`);
+    await viewer.goToCanvas(1);
+    expect(viewer.sidebar.currentMapRaster).toBeNull();
+  });
+  it('shows geographic annotations with navPlace and focuses current or other canvases', async () => {
+    const geo = { id: 'geo', target: 'canvas/0#xywh=920,3600,1510,3000', body: {
+      type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1]]] },
+      properties: { label: { en: ['Region'], fr: ['Region FR'] } },
+    } };
+    const input = { ...manifest, navPlace: { type: 'Feature', geometry: { type: 'Point', coordinates: [0, 0] } },
+      items: manifest.items.map((item, index) => ({ ...item, width: 5212, height: 7072, ...(index ? {} : { annotations: [{ id: 'page', items: [geo, {
+        ...geo, id: 'other', target: { source: 'canvas/1', selector: { type: 'FragmentSelector', value: 'xywh=1,2,3,4' } },
+      }, { ...geo, id: 'foreign', target: 'https://other.test/canvas#xywh=1,2,3,4' }] }] }) })) };
+    const selected = vi.fn();
+    viewer = new IIIFViewer(container, { onSelectLocation: selected });
+    await viewer.setManifest(input);
+    const getFeatures = () => viewer.collectNavFeatures(viewer.state.manifest, viewer.state.manifest.canvases[0]);
+    const features = getFeatures();
+    expect(features).toHaveLength(3);
+    expect(viewer.state.manifest.canvases[0].annotations).toEqual([]);
+    expect(features[1].properties).toMatchObject({ _scope: 'annotation', _annotationId: 'geo', _canvasIndex: 0, _focusRegion: [920, 3600, 1510, 3000] });
+    mocks.osd.awaitingImage = true;
+    viewer.selectLocation(features[1], true);
+    expect(mocks.osd.focusAnnotation).toHaveBeenCalledWith({ xywh: [920, 3600, 1510, 3000], canvasSize: { width: 5212, height: 7072 } });
+    expect(selected).toHaveBeenCalledWith(features[1], { canvasIndex: 0 });
+    viewer.setLanguage('fr');
+    expect(getFeatures()[1].properties._title).toBe('Region FR');
+    viewer.selectLocation(features[2], true);
+    expect(viewer.state.canvasIndex).toBe(1);
+    expect(mocks.osd.open).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), { xywh: [1, 2, 3, 4], canvasSize: { width: 5212, height: 7072 } });
+  });
+
+  it('shows a geographic location without incorrectly focusing an unsupported image mapping', async () => {
+    const input = { ...manifest, items: [{ ...manifest.items[0], annotations: [{ items: [{
+      target: 'canvas/0#xywh=1,2,3,4',
+      body: { type: 'Feature', geometry: { type: 'Point', coordinates: [0, 0] } },
+    }] }] }] };
+    viewer = new IIIFViewer(container, { showSidebar: true });
+    await viewer.setManifest(input);
+    const feature = viewer.collectNavFeatures(viewer.state.manifest, viewer.state.manifest.canvases[0])[0];
+    expect(feature.properties._focusUnavailable).toBe(true);
+    viewer.selectLocation(feature, true);
+    expect(mocks.osd.focusAnnotation).not.toHaveBeenCalled();
+    viewer.sidebar.setTab('map');
+    expect(container.shadowRoot.textContent).toContain('region unavailable');
+  });
+
+  it('loads referenced geographic annotations relative to the manifest and refreshes the map', async () => {
+    const input = { ...manifest, items: [{ ...manifest.items[0], annotations: [{ id: 'pages/geo.json' }] }] };
+    const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ items: [{
+      id: 'external', target: '../canvas/0#xywh=1,2,3,4',
+      body: { type: 'Feature', geometry: { type: 'Point', coordinates: [1, 2] }, properties: { label: 'External' } },
+    }] }) }));
+    vi.stubGlobal('fetch', fetch);
+    viewer = new IIIFViewer(container, { showSidebar: true });
+    await viewer.setManifest(input);
+    await vi.waitFor(() => expect(viewer.state.manifest.canvases[0].geographicAnnotations).toHaveLength(1));
+    expect(fetch).toHaveBeenCalledWith('https://example.test/pages/geo.json');
+    const features = viewer.collectNavFeatures(viewer.state.manifest, viewer.state.manifest.canvases[0]);
+    expect(features).toHaveLength(1);
+    expect(features[0].properties).toMatchObject({ _canvasIndex: 0, _focusRegion: [1, 2, 3, 4], _title: 'External' });
+  });
+
+  it('resolves geographic targets and referenced pages with a relative manifest source URL', async () => {
+    const input = { ...manifest, items: [{ ...manifest.items[0], annotations: [{ items: [{
+      target: 'https://example.test/canvas/0', body: { type: 'Feature', geometry: { type: 'Point', coordinates: [1, 2] } },
+    }] }] }] };
+    viewer = new IIIFViewer(container);
+    await viewer.setManifest(input, { sourceUrl: './examples/manifest.json' });
+    expect(viewer.collectNavFeatures(viewer.state.manifest, viewer.state.manifest.canvases[0])).toHaveLength(1);
+    expect(viewer.resolveAnnotationPageUrl('pages/geo.json', viewer.state.manifest, './examples/manifest.json'))
+      .toBe('https://example.test/pages/geo.json');
+  });
+
+  it('does not refresh the map with stale geographic data after navigating away', async () => {
+    let respond;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => { respond = resolve; })));
+    const input = { ...manifest, items: [{ ...manifest.items[0], annotations: [{ id: 'pages/geo.json' }] }, manifest.items[1]] };
+    viewer = new IIIFViewer(container, { showSidebar: true });
+    await viewer.setManifest(input);
+    const original = viewer.state.manifest.canvases[0];
+    await viewer.goToCanvas(1);
+    respond({ ok: true, json: async () => ({ items: [{
+      target: '../canvas/0', body: { type: 'Feature', geometry: { type: 'Point', coordinates: [1, 2] } },
+    }] }) });
+    await vi.waitFor(() => expect(original.geographicAnnotations).toHaveLength(1));
+    expect(viewer.collectNavFeatures(viewer.state.manifest, viewer.state.manifest.canvases[1])).toHaveLength(0);
+  });
+
+  it('reports an external annotation failure and permits a retry', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetch = vi.fn().mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ items: [{
+        target: '../canvas/0', body: { type: 'Feature', geometry: { type: 'Point', coordinates: [1, 2] } },
+      }] }) });
+    vi.stubGlobal('fetch', fetch);
+    viewer = new IIIFViewer(container);
+    await viewer.setManifest({ ...manifest, items: [{ ...manifest.items[0], annotations: [{ id: 'pages/geo.json' }] }] });
+    const canvas = viewer.state.manifest.canvases[0];
+    await vi.waitFor(() => expect(canvas.externalAnnotationsLoaded).toBe(false));
+    expect(error).toHaveBeenCalledWith('Could not load external annotations:', expect.any(Error));
+    await viewer.goToCanvas(0);
+    expect(canvas.geographicAnnotations).toHaveLength(1);
+    error.mockRestore();
+  });
   it('renders an optional, escaped logo alongside the viewer badge', () => {
     viewer = new IIIFViewer(container, { logo: { src: '/logo.png?name="example"', alt: 'Archive "logo"' } });
     const logo = container.shadowRoot.querySelector('[data-el="toolbar-logo"]');
@@ -546,7 +660,7 @@ describe('IIIF viewer', () => {
       viewer = new IIIFViewer(container, { manifest });
       const item = viewer.state.manifest.canvases[0];
       item.externalAnnotationUrls = ['https://example.test/annotations'];
-      const request = viewer.loadExternalAnnotations(item, true);
+      const request = viewer.loadExternalAnnotations(item, viewer.state.manifest);
 
       if (destination === 'different canvas') await viewer.goToCanvas(1);
       if (destination === 'different manifest') await viewer.setManifest(manifest);

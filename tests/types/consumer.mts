@@ -17,6 +17,7 @@ const options: IIIFViewerOptions = {
   manifestUrl: 'https://example.org/manifest', url: '', manifest: { type: 'Manifest', items: [] }, data: '{}',
   proxyRoutes: [rule], proxyUrl: '/manifest/', assetProxyUrl: '/assets/', dracoDecoderPath: '/draco/',
   mapStyle: {}, theme: 'dark', themeVars: { '--iiif-accent': '#123456', '--iiif-border': null },
+  mapRaster: { canvasId: 'canvas', url: '/overlay.png', coordinates: [[0, 1], [1, 1], [1, 0], [0, 0]], opacity: 0.7, attribution: 'Provider' },
   logo: { src: '/logo.png', alt: 'Example organisation' },
   language: 'en', summaryCollapseLength: 300, ...inspection, sideBySide: true,
   persistCanvasTransform: true, permalink, inspector: true, timeline: true, imageDownload: downloads,
@@ -62,6 +63,8 @@ new IIIFViewer('#viewer', { imaginaryOption: true });
 new IIIFViewer('#viewer', { theme: 'blue' });
 // @ts-expect-error invalid timeline mode
 new IIIFViewer('#viewer', { timeline: 'slider' });
+// @ts-expect-error map raster requires four corners
+new IIIFViewer('#viewer', { mapRaster: { canvasId: 'canvas', url: '/image.png', coordinates: [[0, 1]] } });
 // @ts-expect-error logo requires an image source
 new IIIFViewer('#viewer', { logo: { alt: 'Logo' } });
 // @ts-expect-error custom property must be an iiif token

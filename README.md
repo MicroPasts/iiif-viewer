@@ -18,6 +18,7 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
   - [Current limitations](#current-limitations)
   - [Sidebar](#sidebar)
   - [Maps](#maps)
+- [Architecture](#architecture)
 - [Installation](#installation)
   - [From npm](#from-npm)
   - [From GitHub Packages](#from-github-packages)
@@ -109,7 +110,28 @@ Remote collection requests use the same authorization prompts as manifests, incl
 
 ### Maps
 
-The Map tab displays embedded or referenced `navPlace` features from the manifest and current canvas, including supported points, lines, and polygons. Select a feature on the map or in the location list; canvas-linked locations can navigate to their canvas.
+The Map tab displays embedded or referenced `navPlace` features from the manifest and current canvas. It also displays inline GeoJSON Feature and FeatureCollection bodies in the current canvas's embedded or referenced annotation pages (Presentation 2 or 3). Points, lines, polygons and their multi-geometry variants are supported. Selecting a geographic annotation on the map or in the location list navigates to its target canvas and focuses its pixel `xywh` fragment, if present. Whole-canvas targets are also supported; unsupported selectors, percentage regions and targets outside the manifest are not displayed. Referenced pages load when their containing canvas is opened.
+
+GeoJSON coordinates are longitude and latitude; `xywh` coordinates are canvas pixels. The feature describes a location, not a georeferenced raster overlay. Try the [geographic annotation example](https://micropasts.github.io/iiif-viewer/examples.html?example=example-geographic-annotation), based on IIIF Cookbook recipe 0139.
+
+Region focus requires known canvas dimensions and an untransformed image painted over the whole canvas. For partial or transformed paintings, or missing canvas dimensions, the location remains selectable and navigates to the canvas, but its list entry says "region unavailable" rather than zooming to an incorrect area.
+
+The Map tab has a fullscreen button. An optional raster overlay can be configured for a particular canvas:
+
+```js
+new IIIFViewer('#viewer', {
+  manifestUrl: 'https://example.org/manifest.json',
+  mapRaster: {
+    canvasId: 'https://example.org/canvas/1',
+    url: 'https://example.org/georeferenced-region.jpg',
+    coordinates: [[-0.2, 51.55], [-0.05, 51.55], [-0.05, 51.48], [-0.2, 51.48]],
+    opacity: 0.7,
+    attribution: 'Imagery provider',
+  },
+});
+```
+
+Coordinates must be longitude/latitude pairs in image-corner order: top-left, top-right, bottom-right, bottom-left. The supplied URL must point to the exact full image or already-cropped region to overlay, with CORS enabled. Supply the imagery provider's plain-text `attribution` when required. The overlay is initially hidden; use **Show raster overlay** to enable it. In fullscreen, use **Overlay opacity** to adjust its transparency; the chosen opacity remains in effect when leaving fullscreen. It is shown only on the matching canvas, including in comparison mode. URL proxy rules for images apply; IIIF Auth credentials are not automatically attached to MapLibre image requests. MapLibre uses a four-corner image placement, not a general control-point warp; use a prewarped raster if needed. The viewer does not derive these corners from a geographic annotation polygon. Try the [real London aerial-imagery example](https://micropasts.github.io/iiif-viewer/examples.html?example=example-georeferenced-london) or the [illustrative example](https://micropasts.github.io/iiif-viewer/examples.html?example=example-map-raster).
 
 The map is loaded on demand. The static demo serves its MapLibre worker as a separate same-origin asset; library builds inline the worker so consumers do not need to deploy a separate file.
 
@@ -118,6 +140,41 @@ To check both built worker paths, run `npm run build && npm run build:docs`, the
 The default basemap is [OpenFreeMap Liberty](https://openfreemap.org/), a free OpenStreetMap-based style that requires no API key. MapLibre displays the required map attribution. Supply `mapStyle` to use another MapLibre-compatible style. The map worker is bundled with the viewer. Restrictive Content Security Policies may need to allow `blob:` workers and `data:` module imports, as well as requests to the map provider.
 
 ---
+
+## Architecture
+
+The viewer coordinates normalized IIIF resources, rendering components and optional tools inside a Shadow DOM. MapLibre and the 3D scene viewer are loaded on demand.
+
+```mermaid
+flowchart TD
+    Host["Host application<br/>configuration and public API"] --> Viewer["IIIFViewer<br/>state and orchestration"]
+    Resources["IIIF manifests, collections,<br/>annotations and media"] --> Loader["Resource loading<br/>URL routing and supported auth"]
+    Viewer --> Loader
+    Loader --> Parser["IIIF parser<br/>normalize resources"]
+    Parser --> Viewer
+
+    subgraph UI["Viewer UI - Shadow DOM"]
+        Navigation["Sidebar, filmstrip,<br/>collections and timeline"]
+        Tools["Optional inspection, search,<br/>comparison and JSON inspector"]
+        Image["2D images<br/>OpenSeadragon"]
+        Media["Audio and video<br/>media stage"]
+        Scene["3D scenes<br/>Three.js"]
+        Map["Geographic locations and<br/>raster overlays - MapLibre"]
+    end
+
+    Viewer --> Navigation
+    Viewer --> Tools
+    Viewer --> Image
+    Viewer --> Media
+    Viewer -. on demand .-> Scene
+    Navigation -. Map tab .-> Map
+    Tools --> Image
+    Loader --> Image
+    Loader --> Media
+    Loader --> Scene
+```
+
+Resources may be inline or fetched, and proxy routing and authorization support vary by resource type. See [Current limitations](#current-limitations) for details.
 
 ## Installation
 
@@ -457,6 +514,7 @@ onBeforeUnmount(() => viewer?.destroy());
 | `assetProxyUrl` | `string` | `''` | Prefix URL prepended to `encodeURIComponent(url)` for downstream resources when no `proxyRoutes` rule matches. |
 | `dracoDecoderPath` | `string` | Google CDN 1.5.7 | Path/URL to Draco WASM/JS decoders for Draco-compressed `.glb` models. |
 | `mapStyle` | `string \| object` | OpenFreeMap Liberty | MapLibre style URL or style object for the `navPlace` map. |
+| `mapRaster` | `object \| null` | `null` | Optional canvas-scoped raster URL, four image-corner coordinates, opacity and attribution; shown only when enabled in the Map tab. |
 | `theme` | `'dark' \| 'light'` | `'dark'` | Initial scoped theme for the viewer container. |
 | `themeVars` | `object` | `{}` | CSS custom properties (`--iiif-*`) applied inline to the host. See [Customising Colours & Styles](#customising-colours--styles). |
 | `logo` | `{ src: string, alt?: string } \| null` | `null` | Optional toolbar image before the IIIF Viewer badge. Its aspect ratio is preserved within 120 × 32 CSS pixels. `src` can be a relative or absolute image URL; `alt` defaults to an empty string for a decorative logo. |
@@ -484,7 +542,7 @@ onBeforeUnmount(() => viewer?.destroy());
 | `onSelectScene` | `function` | `null` | Optional callback `(container, sceneData, meta) => instance` for custom 3D scene rendering. |
 | `onManifestLoad` | `function` | `null` | Called as `(parsedManifest, rawManifest)` after parsing, before all resources necessarily finish loading. |
 | `onCanvasChange` | `function` | `null` | Called as `(canvas, index)` when a canvas or scene is selected. |
-| `onSelectLocation` | `function` | `null` | Called as `(feature, { canvasIndex })` when a location is selected from the map or list. The index can be absent or `null` for a manifest-level location. Map clicks provide a MapLibre feature; list selections provide a normalized GeoJSON feature. |
+| `onSelectLocation` | `function` | `null` | Called as `(feature, { canvasIndex })` when a location is selected from the map or list. The index can be absent or `null` for a manifest-level location. Geographic annotations expose `_scope: 'annotation'`, `_annotationId` and `_focusRegion` on the normalized feature's properties. Other map clicks provide a MapLibre feature; list selections provide a normalized GeoJSON feature. |
 | `onCompareChange` | `function` | `null` | Called when comparison opens, closes, or the secondary canvas or manifest changes. |
 
 `onSelectScene` receives the container element, normalized scene data (`modelUrl`, `format`, `transforms`, and `thumbnail`), and `{ theme, title }`. The `modelUrl` is already resolved through proxy routing. The returned instance may implement `destroy()`, `setTheme(theme)`, and `handleResize()`; the viewer calls these when available.

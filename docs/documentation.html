@@ -751,6 +751,9 @@ const viewer = new IIIFViewer('#viewer', options);</code></pre>
       <section id="maps" data-searchable>
         <h2>Maps (<code>navPlace</code>)</h2>
         <p>The <strong>Map</strong> tab loads MapLibre GL JS on demand to render embedded or referenced <code>navPlace</code> GeoJSON features (points, lines, polygons) from the manifest and current canvas.</p>
+        <p>It also displays inline GeoJSON Feature and FeatureCollection bodies in embedded or referenced annotation pages on the current canvas. Select a location to navigate to its target canvas and focus a pixel <code>xywh</code> region. Percentage regions, unsupported selectors and targets outside the manifest are not displayed. Longitude/latitude features do not georeference or overlay the image. Try the <a href="./examples.html?example=example-geographic-annotation">geographic annotation example</a>.</p>
+        <p>Region focus requires canvas dimensions and an untransformed image painted over the whole canvas. Otherwise, the location remains selectable, but the list marks its region as unavailable instead of zooming to an incorrect area.</p>
+        <p>Use <strong>Fullscreen map</strong> to expand the map. A configured <code>mapRaster</code> adds an initially hidden overlay for one canvas. When the overlay is enabled in fullscreen, the <strong>Overlay opacity</strong> slider adjusts its transparency and retains the chosen value after leaving fullscreen. Specify the exact image or cropped-region URL and four longitude/latitude corners in top-left, top-right, bottom-right, bottom-left order, plus the provider's plain-text <code>attribution</code> where required. The image must support CORS; image proxy rules apply, but IIIF Auth credentials are not attached automatically. This is a four-corner placement, not a general warp, and corners are never inferred from an annotation polygon. Try the <a href="./examples.html?example=example-georeferenced-london">London aerial imagery example</a> or the <a href="./examples.html?example=example-map-raster">illustrative raster example</a>.</p>
         <div class="callout">
           <div class="callout-title">Basemap &amp; Content Security Policy (CSP)</div>
           Default basemap is <strong>OpenFreeMap Liberty</strong> (no API key required); supply <code>mapStyle</code> to use another MapLibre style. Because the map worker is bundled inline, restrictive CSP headers may need to permit <code>blob:</code> workers, <code>data:</code> module imports, and requests to your map tile provider.
@@ -825,6 +828,7 @@ const viewer = new IIIFViewer('#viewer', options);</code></pre>
               <tr><td><code>assetProxyUrl</code></td><td><code>string</code></td><td><code>''</code></td><td>Prefix URL prepended to <code>encodeURIComponent(url)</code> for downstream resources when no <code>proxyRoutes</code> rule matches.</td></tr>
               <tr><td><code>dracoDecoderPath</code></td><td><code>string</code></td><td>Google CDN 1.5.7</td><td>Path/URL to Draco WASM/JS decoders for Draco-compressed <code>.glb</code> models.</td></tr>
               <tr><td><code>mapStyle</code></td><td><code>string | object</code></td><td>OpenFreeMap Liberty</td><td>MapLibre style URL or style object for the <code>navPlace</code> map.</td></tr>
+              <tr><td><code>mapRaster</code></td><td><code>object | null</code></td><td><code>null</code></td><td>Optional canvas-scoped raster URL, four image-corner coordinates, opacity and attribution; shown only when enabled in the Map tab.</td></tr>
               <tr><td><code>theme</code></td><td><code>'dark' | 'light'</code></td><td><code>'dark'</code></td><td>Initial scoped theme for the viewer container.</td></tr>
               <tr><td><code>themeVars</code></td><td><code>object</code></td><td><code>{}</code></td><td>CSS custom properties (<code>--iiif-*</code>) applied inline to the host. See <a href="#customising-colours--styles">Customising Colours &amp; Styles</a>.</td></tr>
               <tr><td><code>logo</code></td><td><code>{ src: string, alt?: string } | null</code></td><td><code>null</code></td><td>Optional toolbar image before the IIIF Viewer badge. Its aspect ratio is preserved within 120 × 32 CSS pixels. <code>src</code> can be a relative or absolute image URL; <code>alt</code> defaults to an empty string for a decorative logo.</td></tr>
@@ -1017,6 +1021,6 @@ npm run test:e2e     # Run Playwright browser tests</code></pre>
     }, { rootMargin: '-20% 0px -70% 0px' });
     sections.forEach((sec) => observer.observe(sec));
   </script>
-  <!-- Synced from README.md on 2026-11-29T10:34:48.488Z -->
+  <!-- Synced from README.md on 2026-11-30T09:21:42.029Z -->
 </body>
 </html>

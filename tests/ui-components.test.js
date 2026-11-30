@@ -51,6 +51,21 @@ describe('sidebar', () => {
       annotations: [{ items: [{ body: { value: '<b>Note</b>' }, target: 'canvas#xywh=1,2,3,4' }] }] }],
   });
 
+  it('retains the live map host across sidebar updates and supports a raster without features', () => {
+    const onMountMap = vi.fn();
+    const sidebar = new SidebarPanel(wrapper, { onMountMap });
+    sidebar.setTab('map');
+    const raster = { canvasId: 'canvas', url: '/image.png', coordinates: [[0, 1], [1, 1], [1, 0], [0, 0]] };
+    sidebar.render(manifest, manifest.canvases[0], { mapRaster: raster });
+    const host = wrapper.querySelector('[data-el="navplace-map-container"]');
+    expect(host).not.toBeNull();
+    host.append(document.createElement('canvas'));
+    sidebar.render(manifest, manifest.canvases[0], { mapRaster: raster });
+    expect(wrapper.querySelector('[data-el="navplace-map-container"]')).toBe(host);
+    expect(host.querySelector('canvas')).not.toBeNull();
+    expect(onMountMap).toHaveBeenLastCalledWith(host, { type: 'FeatureCollection', features: [] }, raster);
+  });
+
   it('uses the loaded URL for external links when the manifest has no ID', () => {
     const sidebar = new SidebarPanel(wrapper);
     sidebar.render(manifest, manifest.canvases[0]);
@@ -113,7 +128,7 @@ describe('sidebar', () => {
     const sidebar = new SidebarPanel(wrapper, { onMountMap: mount, onFocusMapFeature: focus, onPanMap: pan });
     sidebar.setTab('map');
     sidebar.render(manifest, manifest.canvases[0], { navFeatures: [feature] });
-    expect(mount).toHaveBeenCalledWith(expect.any(Element), { type: 'FeatureCollection', features: [feature] });
+    expect(mount).toHaveBeenCalledWith(expect.any(Element), { type: 'FeatureCollection', features: [feature] }, null);
     wrapper.querySelector('[data-nav-feature-index="0"]').click();
     expect(focus).toHaveBeenCalledWith(feature);
     wrapper.querySelector('[data-map-pan="up"]').click();
