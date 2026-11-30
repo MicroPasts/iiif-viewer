@@ -8,7 +8,8 @@
  *      "## Configuration Options" Markdown table in README.md.
  *   3. Syncs the Instance Methods table rows directly from the
  *      "## Instance Methods" Markdown table in README.md.
- *   4. Writes a timestamped sync comment and warns if README.md has new
+ *   4. Syncs the Architecture Mermaid diagram from README.md.
+ *   5. Writes a timestamped sync comment and reports README.md headings.
  *      top-level sections missing from documentation.html.
  *
  * Usage:
@@ -128,11 +129,21 @@ if (fs.existsSync(pkgPath)) {
   }
 }
 
-// 4. Warn about any new ## headings in README.md that may need manual prose updates
+// 4. Sync the Mermaid source in the Architecture section.
+const architectureSection = readme.match(/^## Architecture\s*$([\s\S]*?)(?=^##\s+|(?![\s\S]))/m);
+const mermaidSource = architectureSection?.[1].match(/^```mermaid\s*\r?\n([\s\S]*?)^```\s*$/m)?.[1];
+const diagramElement = /(<code id="architecture-mermaid">)[\s\S]*?(<\/code>)/;
+if (!mermaidSource || !diagramElement.test(html)) {
+  throw new Error('Architecture Mermaid diagram or documentation placeholder is missing.');
+}
+html = html.replace(diagramElement, (_, start, end) => `${start}${escapeHtml(mermaidSource.trimEnd())}${end}`);
+console.log('Synced Architecture Mermaid diagram.');
+
+// 5. Report README headings that may need manual prose updates.
 const readmeHeadings = [...readme.matchAll(/^##\s+(.+)$/gm)].map((m) => m[1].trim());
 console.log('README ## sections checked:', readmeHeadings.join(', '));
 
-// 5. Stamp sync metadata comment
+// 6. Stamp sync metadata comment
 const stamp = `<!-- Synced from README.md on ${new Date().toISOString()} -->`;
 if (/<!-- Synced from README\.md on .*? -->/.test(html)) {
   html = html.replace(/<!-- Synced from README\.md on .*? -->/, stamp);

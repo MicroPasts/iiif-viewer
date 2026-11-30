@@ -96,6 +96,16 @@
     }
     .copy-btn:hover { background: rgba(148, 163, 184, 0.28); }
 
+    .architecture-diagram {
+      overflow-x: auto;
+      padding: 1rem;
+      border: 1px solid var(--iiif-border);
+      border-radius: var(--iiif-radius);
+      background: #fff;
+    }
+    .architecture-diagram svg { display: block; min-width: 720px; max-width: 100%; height: auto; margin: auto; }
+    .architecture-status:empty { display: none; }
+
     /* Top Header */
     .topbar {
       position: sticky;
@@ -426,6 +436,7 @@
         <ul class="nav-list">
           <li><a href="#overview">Introduction</a></li>
           <li><a href="#features">Core Capabilities</a></li>
+          <li><a href="#architecture">Architecture</a></li>
           <li><a href="#limitations">Current Limitations</a></li>
         </ul>
       </div>
@@ -521,6 +532,45 @@
             <p>Flexible URL rewriting (<code>proxyRoutes</code>), IIIF Auth 1 &amp; 2 sign-in/probe flows, Fullscreen API with iframe fallback, and isolated Shadow DOM styling.</p>
           </div>
         </div>
+      </section>
+
+      <!-- ARCHITECTURE -->
+      <section id="architecture" data-searchable>
+        <h2>Architecture</h2>
+        <p>The viewer coordinates normalized IIIF resources, rendering components and optional tools inside a Shadow DOM. MapLibre and the 3D scene viewer are loaded on demand.</p>
+        <div id="architecture-diagram" class="architecture-diagram" role="img" aria-label="IIIF viewer architecture diagram" hidden></div>
+        <p id="architecture-status" class="architecture-status" role="status">Loading architecture diagram...</p>
+        <noscript><p>JavaScript is required to render the diagram; the Mermaid source is available below.</p></noscript>
+        <details id="architecture-source" open>
+          <summary>Mermaid diagram source</summary>
+          <pre><code id="architecture-mermaid">flowchart TD
+    Host["Host application&lt;br/&gt;configuration and public API"] --&gt; Viewer["IIIFViewer&lt;br/&gt;state and orchestration"]
+    Resources["IIIF manifests, collections,&lt;br/&gt;annotations and media"] --&gt; Loader["Resource loading&lt;br/&gt;URL routing and supported auth"]
+    Viewer --&gt; Loader
+    Loader --&gt; Parser["IIIF parser&lt;br/&gt;normalize resources"]
+    Parser --&gt; Viewer
+
+    subgraph UI["Viewer UI - Shadow DOM"]
+        Navigation["Sidebar, filmstrip,&lt;br/&gt;collections and timeline"]
+        Tools["Optional inspection, search,&lt;br/&gt;comparison and JSON inspector"]
+        Image["2D images&lt;br/&gt;OpenSeadragon"]
+        Media["Audio and video&lt;br/&gt;media stage"]
+        Scene["3D scenes&lt;br/&gt;Three.js"]
+        Map["Geographic locations and&lt;br/&gt;raster overlays - MapLibre"]
+    end
+
+    Viewer --&gt; Navigation
+    Viewer --&gt; Tools
+    Viewer --&gt; Image
+    Viewer --&gt; Media
+    Viewer -. on demand .-&gt; Scene
+    Navigation -. Map tab .-&gt; Map
+    Tools --&gt; Image
+    Loader --&gt; Image
+    Loader --&gt; Media
+    Loader --&gt; Scene</code></pre>
+        </details>
+        <p>The diagram uses Mermaid from jsDelivr; offline use or a restrictive content security policy may prevent rendering. The source remains available above.</p>
       </section>
 
       <!-- CURRENT LIMITATIONS -->
@@ -899,7 +949,7 @@ const viewer = new IIIFViewer('#viewer', options);</code></pre>
           <li><strong>Viewer Container Focused:</strong> <code>←</code> / <code>→</code> change canvas, <code>I</code> toggles sidebar, <code>F</code> toggles fullscreen, <code>+</code>/<code>=</code> and <code>-</code> zoom 2D images, <code>0</code> resets view, <code>Esc</code> exits fullscreen fallback or closes overlays.</li>
           <li><strong>2D &amp; 3D Canvas Focused:</strong> Arrow keys pan; in 3D, <code>Shift + Arrow</code> rotates and <code>+</code>/<code>-</code> zoom (non-drag <strong>Move view</strong> buttons are also provided).</li>
           <li><strong>Sidebar &amp; Resizer:</strong> Arrow keys, <code>Home</code>, and <code>End</code> navigate tabs and resize the desktop sidebar divider when <code>resizableSidebar: true</code>.</li>
-          <li><strong>Accessibility Note:</strong> Includes labeled controls, visible focus indicators, and live status announcements; integrators should still test host contrast, alt/summary quality, and assistive technologies (see <code>ACCESSIBILITY.md</code>).</li>
+          <li><strong>Accessibility Note:</strong> Includes labeled controls, visible focus indicators, and live status announcements; integrators should still test host contrast, alt/summary quality, and assistive technologies (see <a href="https://github.com/MicroPasts/iiif-viewer/blob/main/ACCESSIBILITY.md"><code>ACCESSIBILITY.md</code></a>).</li>
         </ul>
       </section>
 
@@ -913,7 +963,7 @@ npm run build        # Build npm library bundle into dist/
 npm run build:docs   # Build static demo site into docs/ for GitHub Pages
 npm test             # Run Vitest unit &amp; component tests
 npm run test:e2e     # Run Playwright browser tests</code></pre>
-        <p>Licensed under <strong>Mozilla Public License 2.0 (MPL-2.0)</strong>. See <code>CONTRIBUTING.md</code>, <code>CITATION.cff</code>, and <code>SECURITY.md</code> in the repository.</p>
+        <p>Licensed under <strong>Mozilla Public License 2.0 (MPL-2.0)</strong>; see <a href="https://github.com/MicroPasts/iiif-viewer/blob/main/LICENSE.md"><code>LICENSE.md</code></a>. For project guidance, see <a href="https://github.com/MicroPasts/iiif-viewer/blob/main/CONTRIBUTING.md"><code>CONTRIBUTING.md</code></a>, <a href="https://github.com/MicroPasts/iiif-viewer/blob/main/CITATION.cff"><code>CITATION.cff</code></a>, <a href="https://github.com/MicroPasts/iiif-viewer/blob/main/SECURITY.md"><code>SECURITY.md</code></a>, and <a href="https://github.com/MicroPasts/iiif-viewer/blob/main/CODE_OF_CONDUCT.md"><code>CODE_OF_CONDUCT.md</code></a>.</p>
       </section>
     </main>
   </div>
@@ -1021,6 +1071,7 @@ npm run test:e2e     # Run Playwright browser tests</code></pre>
     }, { rootMargin: '-20% 0px -70% 0px' });
     sections.forEach((sec) => observer.observe(sec));
   </script>
-  <!-- Synced from README.md on 2026-11-30T09:21:42.029Z -->
+  <script type="module" src="./documentation-mermaid.js"></script>
+  <!-- Synced from README.md on 2026-11-30T09:31:40.891Z -->
 </body>
 </html>
