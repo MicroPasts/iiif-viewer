@@ -6,6 +6,13 @@ import { MeasurementTools } from './measurement-tools.js';
 import { viewerToImagePoint } from './image-coordinates.js';
 import { activeElement } from './focus.js';
 
+const REFERENCE_OBJECTS = {
+  battery: { label: 'AA cell', width: 50.5, height: 14.5, shape: '<rect x="1" y="2" width="93" height="25" rx="3"/><rect x="94" y="9" width="6" height="11" rx="1"/><text x="58" y="20" text-anchor="middle" font-size="13">AA</text>', viewBox: '0 0 101 29' },
+  ball: { label: 'Tennis ball', width: 67, height: 67, shape: '<circle cx="50" cy="50" r="48"/><path d="M18 16 C42 40 42 60 18 84 M82 16 C58 40 58 60 82 84" fill="none"/>', viewBox: '0 0 100 100' },
+  can: { label: '330 ml can', width: 66, height: 115, shape: '<path d="M6 1 H60 L65 11 V104 L59 114 H7 L1 104 V11 Z"/><path d="M1 11 H65 M1 104 H65" fill="none"/>', viewBox: '0 0 66 115' },
+  a4: { label: 'A4 sheet', width: 210, height: 297, shape: '<path d="M1 1 H168 L209 42 V296 H1 Z"/><path d="M168 1 V42 H209" fill="none"/><text x="105" y="165" text-anchor="middle" font-size="44">A4</text>', viewBox: '0 0 210 297' },
+};
+
 function sourceFor(image, resolveUrl) {
   if (image?.infoJsonUrl) return resolveUrl(image.infoJsonUrl, 'image');
   if (image?.staticUrl) return { type: 'image', url: resolveUrl(image.staticUrl, 'image') };
@@ -25,6 +32,8 @@ export class InspectionTools {
     this.layersReady = false;
     this.calibrations = new Map();
     this.visible = false;
+    this.referenceExpanded = false;
+    this.selectedReference = 'battery';
     this.drawing = false;
     this.host = wrapper.querySelector('[data-el="inspection-tools"]');
     this.toolbar = wrapper.querySelector('[data-el="inspection-buttons"]');
@@ -37,6 +46,7 @@ export class InspectionTools {
       <section id="${panelId}-ruler" data-inspect-panel="ruler" class="iiif-inspection-panel" aria-label="Physical ruler" hidden>
         <div class="iiif-inspection-heading"><span class="iiif-inspection-icon" aria-hidden="true">&#x2301;</span><div><strong>Physical ruler</strong><p>Measure at the current zoom level</p></div></div>
         <p data-inspect="scale-status" class="iiif-inspection-status" role="status"></p>
+        <button type="button" data-inspect="hide-ruler-settings" class="iiif-inspection-wide">Hide settings</button>
         <div class="iiif-inspection-section">
           <label class="iiif-inspection-field">Millimetres per image pixel <input data-inspect="scale" type="number" min="0" step="any" placeholder="e.g. 0.0171"></label>
           <div class="iiif-inspection-actions"><button type="button" data-inspect="apply-scale" class="iiif-inspection-primary">Apply scale</button><button type="button" data-inspect="reset-scale">Use manifest scale</button></div>
@@ -64,7 +74,20 @@ export class InspectionTools {
         <p data-inspect="measurement-status" class="iiif-inspection-status" role="status"></p>
         <div data-inspect="measurement-list"></div>
       </section>
-      <div data-inspect="ruler-display" class="iiif-physical-ruler" hidden aria-label="Physical scale"></div>
+      <section data-inspect="scale-overlay" class="iiif-scale-overlay" role="region" aria-label="Physical scale and reference objects" hidden>
+        <div id="${panelId}-reference" data-inspect="reference-display" class="iiif-reference-object" hidden>
+          <div class="iiif-reference-choices" role="group" aria-label="Select physical reference object">
+            ${Object.entries(REFERENCE_OBJECTS).map(([id, object]) => `<button type="button" data-reference-object="${id}" aria-pressed="${id === 'battery'}">${object.label}</button>`).join('')}
+          </div>
+          <span data-inspect="reference-label"></span>
+          <svg data-inspect="reference-shape" aria-hidden="true"></svg>
+          <span data-inspect="reference-status"></span>
+        </div>
+        <div class="iiif-scale-row">
+          <div data-inspect="ruler-display" class="iiif-physical-ruler" aria-label="Physical scale"></div>
+          <button type="button" data-inspect="reference-toggle" aria-expanded="false" aria-controls="${panelId}-reference">Compare size</button>
+        </div>
+      </section>
       <svg data-inspect="measurement-drawing" class="iiif-measurement-drawing" aria-hidden="true"></svg>
       <svg data-inspect="drawing" class="iiif-calibration-drawing" hidden aria-label="Draw calibration line">
         <line stroke="#f59e0b" stroke-width="3"></line>
@@ -120,7 +143,7 @@ export class InspectionTools {
     if (this.host.hidden && restoreFocus) {
       this.wrapper.querySelector('[data-el="viewer-root"]')?.focus();
     }
-    this.host.querySelector('[data-inspect="ruler-display"]').hidden = true;
+    this.host.querySelector('[data-inspect="scale-overlay"]').hidden = true;
     if (this.host.hidden) return;
     this.syncScaleStatus();
     if (this.curtainEnabled) {
@@ -260,6 +283,21 @@ export class InspectionTools {
         if (!this.visible) this.cancelDrawing();
         this.updateRuler();
       }
+    } else if (action === 'hide-ruler-settings') {
+      this.host.querySelector('[data-inspect-panel="ruler"]').hidden = true;
+      this.toolbar.querySelector('[data-inspect="ruler"]').setAttribute('aria-expanded', 'false');
+      this.cancelDrawing();
+      this.toolbar.querySelector('[data-inspect="ruler"]').focus();
+    } else if (action === 'reference-toggle') {
+      this.referenceExpanded = !this.referenceExpanded;
+      button.setAttribute('aria-expanded', String(this.referenceExpanded));
+      this.updateRuler();
+    } else if (button.dataset.referenceObject && Object.hasOwn(REFERENCE_OBJECTS, button.dataset.referenceObject)) {
+      this.selectedReference = button.dataset.referenceObject;
+      for (const choice of this.host.querySelectorAll('[data-reference-object]')) {
+        choice.setAttribute('aria-pressed', String(choice === button));
+      }
+      this.updateRuler();
     } else if (action === 'measurement-start') {
       this.measurement?.start();
     } else if (action === 'measurement-finish') {
@@ -357,23 +395,51 @@ export class InspectionTools {
 
   updateRuler() {
     const display = this.host.querySelector('[data-inspect="ruler-display"]');
-    display.hidden = !this.visible || !this.base || !this.millimetersPerPixel || this.host.hidden;
-    if (display.hidden) return;
+    const overlay = this.host.querySelector('[data-inspect="scale-overlay"]');
+    const reference = this.host.querySelector('[data-inspect="reference-display"]');
+    overlay.hidden = !this.visible || !this.base || !this.millimetersPerPixel || this.host.hidden;
+    if (overlay.hidden) return;
     const a = this.base.imageToViewerElementCoordinates(new OpenSeadragon.Point(0, 0));
     const b = this.base.imageToViewerElementCoordinates(new OpenSeadragon.Point(1, 0));
     const screenPixelsPerImagePixel = Math.hypot(b.x - a.x, b.y - a.y);
-    if (!(screenPixelsPerImagePixel > 0)) { display.hidden = true; return; }
-    const targetPixels = Math.min(100, Math.max(1, this.host.clientWidth - 32));
+    if (!(screenPixelsPerImagePixel > 0)) { overlay.hidden = true; return; }
+    const targetPixels = Math.min(100, Math.max(1, this.host.clientWidth - 140));
     const target = targetPixels * this.millimetersPerPixel / screenPixelsPerImagePixel;
     const magnitude = 10 ** Math.floor(Math.log10(target));
     if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(magnitude) || magnitude <= 0) {
-      display.hidden = true;
+      overlay.hidden = true;
       this.setScaleStatus('The current scale is outside the displayable range.');
       return;
     }
     const physicalLength = [5, 2, 1].map((n) => n * magnitude).find((n) => n <= target);
     display.style.width = `${physicalLength / this.millimetersPerPixel * screenPixelsPerImagePixel}px`;
     display.textContent = `${Number(physicalLength.toPrecision(3))} mm`;
+
+    reference.hidden = !this.referenceExpanded;
+    if (reference.hidden) return;
+    const id = this.selectedReference;
+    const object = REFERENCE_OBJECTS[id];
+    const pixelsPerMm = screenPixelsPerImagePixel / this.millimetersPerPixel;
+    const width = object.width * pixelsPerMm;
+    const height = object.height * pixelsPerMm;
+    const shape = this.host.querySelector('[data-inspect="reference-shape"]');
+    const status = this.host.querySelector('[data-inspect="reference-status"]');
+    const maxWidth = Math.min(260, this.host.clientWidth - 64);
+    const maxHeight = Math.min(220, this.host.clientHeight - 200);
+    const tooLarge = !Number.isFinite(width) || !Number.isFinite(height) || width > maxWidth || height > maxHeight;
+    const tooSmall = width < 14 || height < 4;
+    this.host.querySelector('[data-inspect="reference-label"]').textContent = `${object.label} (${object.width} × ${object.height} mm)`;
+    shape.toggleAttribute('hidden', tooLarge || tooSmall);
+    status.textContent = tooLarge ? 'Zoom out or choose a smaller object.' : tooSmall ? 'Zoom in or choose a larger object.' : '';
+    if (!tooLarge && !tooSmall) {
+      if (shape.dataset.object !== id) {
+        shape.dataset.object = id;
+        shape.setAttribute('viewBox', object.viewBox);
+        shape.innerHTML = object.shape;
+      }
+      shape.setAttribute('width', width);
+      shape.setAttribute('height', height);
+    }
   }
 
   linePosition(event) {

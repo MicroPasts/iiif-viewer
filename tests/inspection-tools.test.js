@@ -153,6 +153,44 @@ describe('inspection tools', () => {
     tools.destroy();
   });
 
+  it('scales reference objects with the calibrated image and hides them without a scale', () => {
+    Object.defineProperties(tools.host, {
+      clientWidth: { value: 500 }, clientHeight: { value: 400 },
+    });
+    const first = canvas('first', { millimetersPerPixel: 1 });
+    const second = canvas('second');
+    const manifest = { canvases: [first, second] };
+    tools.setCanvas(manifest, 0);
+    handlers.get('open')();
+    wrapper.querySelector('[data-inspect="ruler"]').click();
+    const toggle = wrapper.querySelector('[data-inspect="reference-toggle"]');
+    const reference = wrapper.querySelector('[data-inspect="reference-display"]');
+    const shape = wrapper.querySelector('[data-inspect="reference-shape"]');
+    expect(reference.hidden).toBe(true);
+    toggle.click();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(reference.hidden).toBe(false);
+    expect(Number(shape.getAttribute('width'))).toBeCloseTo(101);
+    expect(Number(shape.getAttribute('height'))).toBeCloseTo(29);
+    tools.applyScale(2);
+    expect(Number(shape.getAttribute('width'))).toBeCloseTo(50.5);
+    wrapper.querySelector('[data-reference-object="a4"]').click();
+    expect(wrapper.querySelector('[data-reference-object="a4"]').getAttribute('aria-pressed')).toBe('true');
+    expect(wrapper.querySelector('[data-reference-object="battery"]').getAttribute('aria-pressed')).toBe('false');
+    expect(shape.hasAttribute('hidden')).toBe(true);
+    expect(reference.textContent).toContain('Zoom out');
+    toggle.click();
+    expect(reference.hidden).toBe(true);
+    toggle.click();
+    expect(reference.textContent).toContain('A4 sheet');
+    tools.applyScale(100);
+    expect(reference.textContent).toContain('Zoom in');
+    tools.setCanvas(manifest, 1);
+    handlers.get('open')();
+    expect(wrapper.querySelector('[data-inspect="scale-overlay"]').hidden).toBe(true);
+    tools.destroy();
+  });
+
   it('updates comparison and layer labels when the language changes', () => {
     const first = canvas('first', { layers: [{
       ...image('extra.jpg'), label: 'Visible', rawLabel: { en: ['Visible'], fr: ['Visible en français'] },

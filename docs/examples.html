@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>IIIF Viewer examples</title>
-    <script type="module" crossorigin src="./assets/examples-Dd-2-Y0p.js"></script>
+    <script type="module" crossorigin src="./assets/examples-B_xuK60h.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/openseadragon-1AIgNfqS.js">
-    <link rel="modulepreload" crossorigin href="./assets/index-Bsq1clRZ.js">
+    <link rel="modulepreload" crossorigin href="./assets/index-Bm2PN2B-.js">
     <link rel="stylesheet" crossorigin href="./assets/index-tn0RQdqM.css">
-    <link rel="stylesheet" crossorigin href="./assets/style-JSsGK93x.css">
+    <link rel="stylesheet" crossorigin href="./assets/style-D7s8NT7e.css">
   </head>
   <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 p-6 sm:p-8 font-sans">
     <main class="max-w-6xl mx-auto space-y-4">
@@ -44,7 +44,7 @@
               <label><input type="checkbox" data-option="inspector" /> JSON inspector</label>
               <label><input type="checkbox" data-option="sideBySide" /> Side-by-side comparison</label>
               <label><input type="checkbox" data-option="imageDownload" /> Image download</label>
-              <label><input type="checkbox" data-option="physicalRuler" data-live /> Physical ruler</label>
+              <label><input type="checkbox" data-option="physicalRuler" data-live /> Physical ruler and reference objects</label>
               <label><input type="checkbox" data-option="measurement" data-live /> Measurement</label>
             </fieldset>
             <div class="flex flex-wrap items-center gap-4 text-sm">
@@ -63,7 +63,7 @@
                 </select>
               </label>
             </div>
-            <p class="text-sm text-slate-600 dark:text-slate-300">Open Info to see tabs and external links. Ruler, measurement and download require a 2D image; comparison is most useful with multiple canvases. Changing ruler or measurement resets calibration and measurements.</p>
+            <p class="text-sm text-slate-600 dark:text-slate-300">The physical ruler option enables the floating zebra scale, reference objects and calibration controls together. Open Ruler, then Compare size; the scale needs physical metadata or manual calibration. Try the <a class="underline" href="./examples.html?example=example-scale">pre-calibrated scale example</a>. Ruler, measurement and download require a 2D image; comparison is most useful with multiple canvases. Changing ruler or measurement resets calibration and measurements.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code></code></pre>
             <div id="example-configuration"></div>
           </div>
@@ -343,9 +343,37 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
         </details>
 
         <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Zebra scale and reference objects</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Try the zebra scale and familiar objects on a pre-calibrated illustration. Select Ruler in the viewer, then Hide settings. In the floating scale panel, select Compare size and choose an object; zoom to compare. The illustration uses a fictional scale of 1 mm per pixel; real images require reliable physical metadata or manual calibration.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>const manifest = {
+  type: 'Manifest', id: 'https://example.org/scale-demo',
+  label: { en: ['Illustrative scaled image'] },
+  items: [{
+    type: 'Canvas', id: 'https://example.org/scale-demo/canvas',
+    width: 600, height: 400,
+    physicalDimensions: {
+      profile: 'http://iiif.io/api/annex/extensions/physdim',
+      physicalScale: 1, physicalUnits: 'mm',
+    },
+    items: [{ items: [{
+      motivation: 'painting', target: 'https://example.org/scale-demo/canvas',
+      body: { type: 'Image', id: './examples/images/scale-demo.svg' },
+    }] }],
+  }],
+};
+new IIIFViewer('#example-scale', {
+  manifest, showUrlInput: false, allowManifestDrop: false,
+  showSidebar: false, physicalRuler: true,
+});</code></pre>
+            <div id="example-scale"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
           <summary class="cursor-pointer font-semibold">Measure an image</summary>
           <div class="space-y-3 pt-3">
-            <p class="text-sm">Open Measure, choose point-to-point, polyline or area, then select Start and click points on the image. Select Finish for a polyline or area; Escape cancels a drawing. Results are in image pixels unless a physical scale is available. Open Ruler to calibrate a known distance, but note that a photograph of a three-dimensional object does not generally have a uniform physical scale.</p>
+            <p class="text-sm">Open Measure, choose point-to-point, polyline or area, then select Start and click points on the image. Select Finish for a polyline or area; Escape cancels a drawing. Results are in image pixels unless a physical scale is available. Open Ruler to calibrate a known distance and compare a zebra scale bar and familiar objects. A photograph of a three-dimensional object does not generally have a uniform physical scale.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-measurement', {
   manifestUrl: './examples/caryatid-manifest.json',
   showUrlInput: false,

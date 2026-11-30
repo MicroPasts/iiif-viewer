@@ -815,7 +815,7 @@ const viewer = new IIIFViewer('#viewer', options);</code></pre>
         <h2>Physical Ruler, Measurement &amp; Image Curtain</h2>
         <p>Enable opt-in 2D inspection tools via constructor options or at runtime with <code>viewer.setInspectionTools(...)</code>:</p>
         <ul>
-          <li><strong>Physical Ruler (<code>physicalRuler: true</code>):</strong> Reads the IIIF <code>physicalDimensions</code> extension (<code>mm</code>, <code>cm</code>, <code>in</code>) or lets users enter mm/pixel or draw a manual calibration line across a known distance.</li>
+          <li><strong>Physical Ruler (<code>physicalRuler: true</code>):</strong> Enables the floating zebra scale, reference objects and calibration controls together. Reads the IIIF <code>physicalDimensions</code> extension (<code>mm</code>, <code>cm</code>, <code>in</code>) or lets users enter mm/pixel or draw a manual calibration line across a known distance. Set <code>physicalRuler: false</code> to disable all three; they cannot be configured independently.</li>
           <li><strong>Measurement (<code>measurement: true</code>):</strong> Point-to-point distance, multi-segment polylines, and shoelace polygon area in source pixels or calibrated millimetres/mm².</li>
           <li><strong>Image Curtain (<code>layersCurtain: true</code>):</strong> Reveals alternative painting images, IIIF <code>Choice</code> layers, or matching-dimension canvases from left or top via a draggable divider.</li>
           <li><strong>Persistent Orientation (<code>persistCanvasTransform: true</code>):</strong> Preserves 90° rotations and horizontal/vertical flips when moving between canvases in the same manifest.</li>
@@ -884,7 +884,7 @@ const viewer = new IIIFViewer('#viewer', options);</code></pre>
               <tr><td><code>logo</code></td><td><code>{ src: string, alt?: string } | null</code></td><td><code>null</code></td><td>Optional toolbar image before the IIIF Viewer badge. Its aspect ratio is preserved within 120 × 32 CSS pixels. <code>src</code> can be a relative or absolute image URL; <code>alt</code> defaults to an empty string for a decorative logo.</td></tr>
               <tr><td><code>language</code></td><td><code>string</code></td><td><code>'en'</code></td><td>Preferred language code for manifest labels and metadata.</td></tr>
               <tr><td><code>summaryCollapseLength</code></td><td><code>number</code></td><td><code>300</code></td><td>Plain-text summary length above which a Show more control appears; set to <code>0</code> or a negative number to disable collapsing.</td></tr>
-              <tr><td><code>physicalRuler</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the physical scale and manual calibration controls for 2D images.</td></tr>
+              <tr><td><code>physicalRuler</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the floating zebra scale, reference-object comparison and manual calibration controls for 2D images.</td></tr>
               <tr><td><code>layersCurtain</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the image-layer curtain and comparison canvas controls for 2D images.</td></tr>
               <tr><td><code>sideBySide</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the Compare button and programmatic split-pane comparison.</td></tr>
               <tr><td><code>measurement</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable point-to-point, polyline and area measurement for 2D images.</td></tr>
@@ -1072,6 +1072,6 @@ npm run test:e2e     # Run Playwright browser tests</code></pre>
     sections.forEach((sec) => observer.observe(sec));
   </script>
   <script type="module" src="./documentation-mermaid.js"></script>
-  <!-- Synced from README.md on 2026-11-30T09:31:40.891Z -->
+  <!-- Synced from README.md on 2026-11-30T13:48:23.113Z -->
 </body>
 </html>

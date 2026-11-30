@@ -205,6 +205,7 @@ test('uses metadata, direct calibration and a drawn calibration line', async ({ 
         scale: window.viewer.inspectionTools.millimetersPerPixel,
       };
     });
+
     expect(result.width, JSON.stringify(result)).toBeGreaterThan(0);
     expect(result.screenPixelsPerImagePixel, JSON.stringify(result)).toBeGreaterThan(0);
     expect(result.width * result.scale / result.screenPixelsPerImagePixel).toBeCloseTo(result.millimeters, 3);
@@ -247,4 +248,44 @@ test('uses metadata, direct calibration and a drawn calibration line', async ({ 
   await assertRulerIsAccurate();
   await page.locator('[data-inspect="reset-scale"]').click();
   await expect(page.locator('[data-inspect="scale-status"]')).toContainText('0.1 mm per image pixel');
+});
+
+test('compares reference objects at the calibrated image scale', async ({ page }) => {
+  await page.locator('[data-inspect="ruler"]').click();
+  const scale = await page.evaluate(() => {
+    const item = window.viewer.osdController.osd.world.getItemAt(0);
+    const origin = item.getContentSize().times(0);
+    const one = item.getContentSize().times(0);
+    one.x = 1;
+    const a = item.imageToViewerElementCoordinates(origin);
+    const b = item.imageToViewerElementCoordinates(one);
+    return Math.hypot(b.x - a.x, b.y - a.y) / 2;
+  });
+  await page.locator('[data-inspect="scale"]').fill(String(scale));
+  await page.locator('[data-inspect="apply-scale"]').click();
+  await page.locator('[data-inspect="hide-ruler-settings"]').click();
+  await expect(page.locator('[data-inspect-panel="ruler"]')).toBeHidden();
+  const toggle = page.locator('[data-inspect="reference-toggle"]');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const reference = page.locator('[data-inspect="reference-display"]');
+  const shape = page.locator('[data-inspect="reference-shape"]');
+  await expect(reference).toBeVisible();
+  await expect(shape).toBeVisible();
+  expect(Number(await shape.getAttribute('width'))).toBeCloseTo(101);
+  expect(Number(await shape.getAttribute('height'))).toBeCloseTo(29);
+  await page.locator('[data-action="zoom-in"]').click();
+  await expect.poll(async () => Number(await shape.getAttribute('width'))).toBeGreaterThan(101);
+  await page.locator('[data-reference-object="a4"]').click();
+  await expect(page.locator('[data-reference-object="a4"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(shape).toBeHidden();
+  await expect(reference).toContainText('Zoom out');
+  await toggle.click();
+  await expect(reference).toBeHidden();
+  await expect(page.locator('[data-inspect="ruler-display"]')).toBeVisible();
+  await toggle.click();
+  await expect(reference).toContainText('A4 sheet');
+  await page.locator('[data-action="next-canvas"]').click();
+  await expect(reference).toBeHidden();
+  await expect(page.locator('[data-inspect="ruler-display"]')).toBeHidden();
 });

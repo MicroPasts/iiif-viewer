@@ -95,7 +95,9 @@ test('configuration playground applies live tools and colours and restarts for o
     requests++;
     return route.fulfill({ json: {
       id: 'https://example.test/manifest', type: 'Manifest', label: { en: ['Demo'] },
-      items: [{ type: 'Canvas', id: 'canvas', width: 1, height: 1, items: [{ items: [{
+      items: [{ type: 'Canvas', id: 'canvas', width: 1, height: 1,
+        physicalDimensions: { profile: 'http://iiif.io/api/annex/extensions/physdim', physicalScale: 1, physicalUnits: 'mm' },
+        items: [{ items: [{
         motivation: 'painting', body: { type: 'Image', id: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' },
       }] }] }],
     } });
@@ -106,8 +108,15 @@ test('configuration playground applies live tools and colours and restarts for o
   const load = viewer.getByRole('button', { name: 'Load', exact: true });
   const defaultColour = await load.evaluate((element) => getComputedStyle(element).backgroundColor);
   const initialRequests = requests;
-  await page.getByLabel('Physical ruler').check();
+  await expect(page.getByLabel('Physical ruler and reference objects')).not.toBeChecked();
+  await expect(viewer.locator('[data-inspect="ruler"]')).toHaveCount(0);
+  await page.getByLabel('Physical ruler and reference objects', { exact: true }).check();
   await expect(viewer.locator('[data-inspect="ruler"]')).toBeVisible();
+  await viewer.locator('[data-inspect="ruler"]').click();
+  await expect(viewer.locator('[data-inspect="ruler-display"]')).toBeVisible();
+  await viewer.locator('[data-inspect="hide-ruler-settings"]').click();
+  await viewer.locator('[data-inspect="reference-toggle"]').click();
+  await expect(viewer.locator('[data-inspect="reference-display"]')).toBeVisible();
   await page.getByLabel('Measurement', { exact: true }).check();
   await expect(viewer.locator('[data-inspect="measurement"]')).toBeVisible();
   await page.locator('[data-configuration-select="accent"]').selectOption('teal');
@@ -134,12 +143,17 @@ test('configuration playground applies live tools and colours and restarts for o
   await expect(code).toContainText('sidebarTabs: ["metadata","search"]');
   await expect(code).toContainText('"--iiif-accent":"#0f766e"');
   await expect(code).toContainText('inspector: true');
+  await expect(code).toContainText('physicalRuler: true');
   await page.locator('[data-configuration-select="accent"]').selectOption('default');
   await expect(load).toHaveCSS('background-color', defaultColour);
   await expect(code).not.toContainText('themeVars');
   await page.getByLabel('Measurement', { exact: true }).uncheck();
   await expect(viewer.locator('[data-inspect="measurement"]')).toHaveCount(0);
   await expect(code).toContainText('measurement: false');
+  await page.getByLabel('Physical ruler and reference objects', { exact: true }).uncheck();
+  await expect(viewer.locator('[data-inspect="ruler"]')).toHaveCount(0);
+  await expect(viewer.locator('[data-inspect="scale-overlay"]')).toHaveCount(0);
+  await expect(code).toContainText('physicalRuler: false');
   await expect(page.locator('[data-el="viewer-root"]')).toHaveCount(1);
 });
 
@@ -190,3 +204,27 @@ test('copies the focused example code', async ({ page, context }) => {
   await expect(page.getByRole('status').filter({ hasText: 'Copied.' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('measurement: true');
 });
+
+for (const width of [1280, 375]) {
+  test(`shows the pre-calibrated zebra scale example at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/examples.html');
+    await page.getByRole('link', { name: /Zebra scale and reference objects/ }).click();
+    await expect(page).toHaveURL(/example=example-scale/);
+    const viewer = page.locator('#example-scale');
+    await expect(viewer.locator('[data-el="manifest-title"]')).toHaveText('Illustrative scaled image');
+    await viewer.locator('[data-inspect="ruler"]').click();
+    await expect(viewer.locator('[data-inspect="scale-status"]')).toContainText('1 mm per image pixel');
+    await expect(viewer.locator('[data-inspect="ruler-display"]')).toBeVisible();
+    await viewer.locator('[data-inspect="hide-ruler-settings"]').click();
+    await viewer.getByRole('button', { name: 'Compare size' }).click();
+    await expect(viewer.getByRole('group', { name: 'Select physical reference object' }).getByRole('button')).toHaveCount(4);
+    await viewer.getByRole('button', { name: 'Tennis ball' }).click();
+    await expect(viewer.locator('[data-inspect="reference-display"]')).toContainText('Tennis ball');
+    await expect(viewer.locator('[data-inspect="reference-shape"]')).toBeVisible();
+    const dimensions = await viewer.locator('[data-inspect="reference-shape"]').evaluate((shape) => ({
+      width: shape.getBoundingClientRect().width, expected: Number(shape.getAttribute('width')),
+    }));
+    expect(dimensions.width).toBeCloseTo(dimensions.expected, 1);
+  });
+}

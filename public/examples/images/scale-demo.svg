@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <rect width="600" height="400" fill="#f3ead6"/>
+  <path d="M0 50H600 M0 100H600 M0 150H600 M0 200H600 M0 250H600 M0 300H600 M0 350H600 M50 0V400 M100 0V400 M150 0V400 M200 0V400 M250 0V400 M300 0V400 M350 0V400 M400 0V400 M450 0V400 M500 0V400 M550 0V400" stroke="#ded0b5" stroke-width="1"/>
+  <text x="300" y="46" text-anchor="middle" font-family="sans-serif" font-size="24" fill="#49382a">Illustrative scaled image</text>
+  <rect x="95" y="120" width="200" height="120" rx="8" fill="#aa714e" stroke="#593b2b" stroke-width="4"/>
+  <text x="195" y="188" text-anchor="middle" font-family="sans-serif" font-size="19" fill="#fff">200 × 120 mm</text>
+  <circle cx="430" cy="180" r="67" fill="#6e9185" stroke="#34564c" stroke-width="4"/>
+  <text x="430" y="187" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#fff">Ø 134 mm</text>
+  <text x="300" y="340" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#49382a">Illustrative scale: 1 mm per pixel</text>
+</svg>

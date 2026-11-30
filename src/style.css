@@ -666,20 +666,55 @@
 .dark .iiif-inspection-layer-header button[aria-pressed="true"] { color: #e9d5ff; }
 .iiif-inspection-reveal { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.55rem; color: var(--inspection-muted); }
 .iiif-inspection-reveal input { flex: 1; min-width: 0; accent-color: #9333ea; }
-.iiif-physical-ruler {
+.iiif-scale-overlay {
   position: absolute;
   bottom: 3.5rem;
-  left: 1rem;
-  border-bottom: 3px solid white;
-  border-left: 2px solid white;
-  border-right: 2px solid white;
+  right: 1rem;
+  max-width: calc(100% - 2rem);
+  padding: 0.5rem;
+  border: 1px solid #475569;
+  border-radius: 0.6rem;
   color: white;
-  background: rgba(15, 23, 42, 0.85);
-  text-align: center;
+  background: rgba(15, 23, 42, 0.92);
   font-size: 0.75rem;
-  font-weight: 600;
-  text-shadow: 0 1px 2px #000;
+  pointer-events: auto;
 }
+.iiif-scale-row { display: flex; align-items: center; gap: 0.5rem; }
+.iiif-scale-overlay button {
+  padding: 0.3rem 0.4rem;
+  border: 1px solid #64748b;
+  border-radius: 0.3rem;
+  background: #1e293b;
+  color: #fff;
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+.iiif-scale-overlay button:hover { background: #334155; }
+.iiif-scale-overlay button[aria-pressed="true"],
+.iiif-scale-overlay button[aria-expanded="true"] { background: #fbbf24; border-color: #fbbf24; color: #1e293b; }
+.iiif-physical-ruler {
+  text-align: center;
+  font-weight: 600;
+}
+.iiif-physical-ruler::after {
+  content: "";
+  display: block;
+  height: 10px;
+  border: 1px solid white;
+  background: linear-gradient(to right, #111 0 25%, #fff 25% 50%, #111 50% 75%, #fff 75% 100%);
+}
+.iiif-reference-object {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #475569;
+}
+.iiif-reference-choices { display: flex; flex-wrap: wrap; gap: 0.2rem; }
+.iiif-reference-object svg { overflow: visible; fill: rgba(245, 158, 11, 0.3); stroke: #fbbf24; stroke-width: 1.5; }
+.iiif-reference-object svg text { fill: #fff; stroke: none; font-weight: bold; }
 .iiif-calibration-drawing {
   position: absolute;
   inset: 0;
