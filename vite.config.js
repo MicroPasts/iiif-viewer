@@ -20,6 +20,13 @@ function stripAllmapsWorkerSourceMaps() {
   };
 }
 
+function ignoreUpstreamZodAnnotationWarnings(warning, warn) {
+  const id = warning.id || '';
+  if (warning.code === 'INVALID_ANNOTATION' &&
+      /node_modules[\\/]zod[\\/]v4[\\/]core[\\/](regexes|util)\.js$/.test(id)) return;
+  warn(warning);
+}
+
 export default defineConfig(({ mode }) => {
   if (mode === 'docs') {
     return {
@@ -33,6 +40,7 @@ export default defineConfig(({ mode }) => {
         emptyOutDir: true,
         chunkSizeWarningLimit: 800,
         rollupOptions: {
+          onwarn: ignoreUpstreamZodAnnotationWarnings,
           input: {
             index: resolve(__dirname, 'index.html'),
             examples: resolve(__dirname, 'examples.html'),
@@ -85,6 +93,7 @@ export default defineConfig(({ mode }) => {
       },
       cssCodeSplit: false,
       rollupOptions: {
+        onwarn: ignoreUpstreamZodAnnotationWarnings,
         external,
       },
     },

@@ -110,3 +110,15 @@ test('loads the warped map chunk from the production library build', async ({ pa
     .some((entry) => entry.name.includes('/dist/dist-') &&
       entry.name.endsWith('.js')))).toBe(true);
 });
+
+test('switches examples without repeating the selected description', async ({ page }) => {
+  await page.goto('/examples.html');
+  const intro = page.locator('#examples-intro');
+  const firstDescription = page.locator('#example-collection p').first();
+  await expect(intro).not.toHaveText(await firstDescription.textContent());
+  await page.locator('[data-example-id="example-georeference-annotation"]').click();
+  const preview = page.locator('#examples-gallery details[open]');
+  await expect(page.locator('#examples-heading')).toHaveText('IIIF Georeference Annotation and warped map');
+  await expect(preview.getByText('This standalone Georeference Annotation URL', { exact: false })).toHaveCount(1);
+  await expect(intro).toHaveText('Choose an example from the left to switch the live preview. The code is available below each example.');
+});
