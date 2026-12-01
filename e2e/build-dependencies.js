@@ -10,6 +10,7 @@ export async function installBuildDependencies(page) {
       three: '/node_modules/three/build/three.module.js',
       'three/examples/jsm/': '/node_modules/three/examples/jsm/',
       'maplibre-gl': '/node_modules/maplibre-gl/dist/maplibre-gl.mjs',
+      '@allmaps/maplibre': '/node_modules/.vite/deps/@allmaps_maplibre.js',
     },
   }) });
 }

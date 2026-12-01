@@ -6,6 +6,9 @@
   },
   "description": "Standalone IIIF Presentation 2.0, 3.0 & 4.0 manifest, deep-zoom, 3D scene, and annotation viewer",
   "license": "MPL-2.0",
+  "sideEffects": [
+    "*.css"
+  ],
   "author": {
     "name": "Daniel Pett",
     "email": "info@micropasts.org",

@@ -61,7 +61,8 @@ export default defineConfig(({ mode }) => {
   const umd = mode === 'library-umd';
   const external = (id) => {
     if (umd || id.includes('?')) return false;
-    return /^(openseadragon|three|maplibre-gl)(\/|$)/.test(id);
+    return /^(openseadragon|three|maplibre-gl)(\/|$)/.test(id) ||
+      id.startsWith('@allmaps/');
   };
 
   return {

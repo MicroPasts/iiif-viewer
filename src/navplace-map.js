@@ -24,6 +24,14 @@ function collectCoords(geometry, out) {
   coordinates.forEach((c) => collectCoords({ type: 'Point', coordinates: c }, out));
 }
 
+async function waitForWarpedRenderer(layer) {
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    if (layer.renderer) return true;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+  return false;
+}
+
 export class NavPlaceMap {
   constructor(container, {
     featureCollection,
@@ -388,6 +396,9 @@ export class NavPlaceMap {
       const layer = new WarpedMapLayer({ layerId: 'iiif-georeference', opacity: this.rasterOpacity });
       this.map.addLayer(layer, this.map.getLayer('navplace-polygons') ? 'navplace-polygons' : undefined);
       this.warpedMapLayer = layer;
+      if (!await waitForWarpedRenderer(layer) ||
+          generation !== this.georeferenceGeneration || this.destroyed ||
+          this.map.getLayer(layer.id) !== layer) return;
       for (const overlay of this.georeferences) {
         const results = layer.addGeoreferenceAnnotation(overlay.annotation, undefined, { failureMode: 'best-effort' });
         const failure = results.find((result) => result.ok === false);
