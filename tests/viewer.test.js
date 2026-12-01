@@ -55,6 +55,7 @@ afterEach(() => {
 
 describe('IIIF viewer', () => {
   it('validates raster corner configuration and scopes it to the active canvas', async () => {
+    expect(() => new IIIFViewer(container, { baseMaps: [{ label: 'Broken' }] })).toThrow(/baseMaps/);
     expect(() => new IIIFViewer(container, { mapRaster: { canvasId: 'canvas', url: 'image', coordinates: [[0, 1]] } })).toThrow(/mapRaster/);
     expect(() => new IIIFViewer(container, { mapRaster: { canvasId: 'canvas', url: 'image',
       coordinates: [[0, 1], [1, 1], [1, 0], [0, 0]], opacity: 2 } })).toThrow(/mapRaster/);
@@ -66,6 +67,98 @@ describe('IIIF viewer', () => {
     expect(viewer.sidebar.currentMapRaster.url).toBe(`/proxy?url=${encodeURIComponent(raster.url)}`);
     await viewer.goToCanvas(1);
     expect(viewer.sidebar.currentMapRaster).toBeNull();
+  });
+  it('falls back to the image with a warning for an incomplete georeference', async () => {
+    viewer = new IIIFViewer(container);
+    await viewer.setManifest({
+      type: 'Annotation', motivation: 'georeferencing',
+      target: { id: 'https://images.test/map', type: 'ImageService3', width: 100, height: 100 },
+      body: {
+        type: 'FeatureCollection',
+        features: [
+          { properties: { resourceCoords: [0, 0] }, geometry: { type: 'Point', coordinates: [0, 0] } },
+          { properties: { resourceCoords: [100, 0] }, geometry: { type: 'Point', coordinates: [1, 0] } },
+        ],
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const warning = viewer.wrapper.querySelector('[data-el="georeference-warning-box"]');
+    expect(warning.classList.contains('hidden')).toBe(false);
+    expect(warning.textContent).toMatch(/at least 3/);
+    expect(viewer.wrapper.querySelector('[data-action="georeference-image-view"]').getAttribute('aria-pressed')).toBe('true');
+    expect(viewer.wrapper.querySelector('[data-action="georeference-map-view"]').disabled).toBe(true);
+    expect(viewer.wrapper.querySelector('[data-el="osd-container"]').classList.contains('hidden')).toBe(false);
+  });
+  it('derives a map raster and locations from a canvas georeference annotation', async () => {
+    const georeference = {
+      id: 'georef', type: 'Annotation', motivation: 'georeferencing',
+      target: 'https://example.test/canvas/0',
+      body: {
+        type: 'FeatureCollection',
+        features: [
+          { properties: { resourceCoords: [0, 0] }, geometry: { type: 'Point', coordinates: [-1, 52] } },
+          { properties: { resourceCoords: [100, 0] }, geometry: { type: 'Point', coordinates: [0, 52] } },
+          { properties: { resourceCoords: [0, 100] }, geometry: { type: 'Point', coordinates: [-1, 51] } },
+        ],
+      },
+    };
+    const input = { ...manifest, items: manifest.items.map((item, index) => index
+      ? item
+      : { ...item, width: 100, height: 100, annotations: [{ items: [georeference] }] }) };
+    viewer = new IIIFViewer(container);
+    await viewer.setManifest(input);
+    await viewer.goToCanvas(0);
+    const canvas = viewer.state.manifest.canvases[0];
+    expect(canvas.georeferenceAnnotations).toHaveLength(1);
+    expect(viewer.collectNavFeatures(viewer.state.manifest, canvas)).toMatchObject([
+      { properties: { _scope: 'georeference', _resourceCoords: [0, 0] } },
+      { properties: { _scope: 'georeference', _resourceCoords: [100, 0] } },
+      { properties: { _scope: 'georeference', _resourceCoords: [0, 100] } },
+    ]);
+    const raster = viewer.georeferenceRaster(viewer.state.manifest, canvas);
+    expect(raster.coordinates).toEqual([[-1, 52], [0, 52], [0, 51], [-1, 51]]);
+    expect(raster.url).toBe('https://example.test/image/0.jpg');
+  });
+  it('loads referenced georeference bodies and prepares all transformations for the warped renderer', async () => {
+    const body = {
+      type: 'FeatureCollection', transformation: { type: 'thinPlateSpline' },
+      features: [
+        { properties: { resourceCoords: [0, 0] }, geometry: { type: 'Point', coordinates: [0, 0] } },
+        { properties: { resourceCoords: [50, 0] }, geometry: { type: 'Point', coordinates: [1, 0] } },
+        { properties: { resourceCoords: [0, 50] }, geometry: { type: 'Point', coordinates: [0, 1] } },
+      ],
+    };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(body) }));
+    const input = {
+      type: 'Manifest', id: 'https://example.test/manifest',
+      items: [{
+        id: 'https://example.test/canvas', type: 'Canvas', width: 100, height: 100,
+        items: [{ items: [{
+          motivation: 'painting', body: { id: 'https://images.test/map.jpg', service: {
+            id: 'https://images.test/map', type: 'ImageService3',
+          } },
+        }] }],
+        annotations: [{ id: 'https://example.test/annotations/page', items: [{
+          id: 'georef', motivation: 'georeferencing', target: 'https://example.test/canvas',
+          body: { id: 'https://example.test/gcps.json' },
+        }] }],
+      }],
+    };
+    viewer = new IIIFViewer(container);
+    await viewer.setManifest(input);
+    const canvas = viewer.state.manifest.canvases[0];
+    await viewer.loadReferencedGeoreferenceBodies(canvas, viewer.state.manifest);
+    const overlays = viewer.georeferenceOverlays(viewer.state.manifest, canvas);
+    expect(fetch).toHaveBeenCalledWith('https://example.test/gcps.json', expect.any(Object));
+    expect(canvas.georeferenceAnnotations[0].bodyLoaded).toBe(true);
+    expect(overlays).toHaveLength(1);
+    expect(overlays[0].annotation).toMatchObject({
+      body: { transformation: { type: 'thinPlateSpline' } },
+      target: {
+        source: { id: 'https://images.test/map', width: 100, height: 100 },
+        selector: { type: 'SvgSelector' },
+      },
+    });
   });
   it('shows geographic annotations with navPlace and focuses current or other canvases', async () => {
     const geo = { id: 'geo', target: 'canvas/0#xywh=920,3600,1510,3000', body: {
@@ -112,17 +205,28 @@ describe('IIIF viewer', () => {
 
   it('loads referenced geographic annotations relative to the manifest and refreshes the map', async () => {
     const input = { ...manifest, items: [{ ...manifest.items[0], annotations: [{ id: 'pages/geo.json' }] }] };
-    const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ items: [{
-      id: 'external', target: '../canvas/0#xywh=1,2,3,4',
-      body: { type: 'Feature', geometry: { type: 'Point', coordinates: [1, 2] }, properties: { label: 'External' } },
-    }] }) }));
+    const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ items: [
+      {
+        id: 'external', target: '../canvas/0#xywh=1,2,3,4',
+        body: { type: 'Feature', geometry: { type: 'Point', coordinates: [1, 2] }, properties: { label: 'External' } },
+      },
+      {
+        id: 'external-georef', motivation: 'georeferencing', target: '../canvas/0',
+        body: { type: 'FeatureCollection', features: [
+          { properties: { resourceCoords: [0, 0] }, geometry: { type: 'Point', coordinates: [0, 0] } },
+          { properties: { resourceCoords: [1, 0] }, geometry: { type: 'Point', coordinates: [1, 0] } },
+          { properties: { resourceCoords: [0, 1] }, geometry: { type: 'Point', coordinates: [0, 1] } },
+        ] },
+      },
+    ] }) }));
     vi.stubGlobal('fetch', fetch);
     viewer = new IIIFViewer(container, { showSidebar: true });
     await viewer.setManifest(input);
     await vi.waitFor(() => expect(viewer.state.manifest.canvases[0].geographicAnnotations).toHaveLength(1));
+    expect(viewer.state.manifest.canvases[0].georeferenceAnnotations).toHaveLength(1);
     expect(fetch).toHaveBeenCalledWith('https://example.test/pages/geo.json');
     const features = viewer.collectNavFeatures(viewer.state.manifest, viewer.state.manifest.canvases[0]);
-    expect(features).toHaveLength(1);
+    expect(features).toHaveLength(4);
     expect(features[0].properties).toMatchObject({ _canvasIndex: 0, _focusRegion: [1, 2, 3, 4], _title: 'External' });
   });
 

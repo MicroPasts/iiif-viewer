@@ -64,6 +64,95 @@ export function isIIIFCollection(resource) {
   return resource?.type === 'Collection' || resource?.['@type'] === 'sc:Collection';
 }
 
+export function isGeoreferenceAnnotation(resource) {
+  const motivations = Array.isArray(resource?.motivation)
+    ? resource.motivation : [resource?.motivation];
+  if (resource?.type === 'Annotation') return motivations.includes('georeferencing');
+  return resource?.type === 'AnnotationPage' &&
+    Array.isArray(resource.items) &&
+    resource.items.some((item) => isGeoreferenceAnnotation(item));
+}
+
+function standaloneGeoreferenceTarget(annotation) {
+  const target = annotation?.target;
+  const source = target?.type === 'SpecificResource' ? target.source : target;
+  return typeof source === 'string' ? source : source || null;
+}
+
+export function georeferenceAnnotationToManifest(annotation, { lang = 'en', targetResource = null } = {}) {
+  if (!isGeoreferenceAnnotation(annotation)) return null;
+  const annotations = annotation.type === 'AnnotationPage'
+    ? annotation.items.filter((item) => isGeoreferenceAnnotation(item))
+    : [annotation];
+  const canvases = [];
+  const canvasByTarget = new Map();
+
+  for (const item of annotations) {
+    const originalTarget = standaloneGeoreferenceTarget(item);
+    const target = targetResource || originalTarget;
+    if (!target || typeof target !== 'object') continue;
+    const targetId = target.id || target['@id'];
+    if (!targetId) continue;
+    let canvas = canvasByTarget.get(targetId);
+    if (!canvas) {
+      if (target.type === 'Canvas') {
+        canvas = structuredClone(target);
+      } else if (String(target.type || target['@type'] || '').includes('ImageService') ||
+          target.protocol?.includes('iiif.io/api/image')) {
+        canvas = {
+          id: `${targetId}#canvas`,
+          type: 'Canvas',
+          label: { [lang]: [extractLangValue(item.label, lang) || 'Georeferenced image'] },
+          width: target.width || null,
+          height: target.height || null,
+          items: [{
+            id: `${targetId}#painting-page`,
+            type: 'AnnotationPage',
+            items: [{
+              id: `${targetId}#painting`,
+              type: 'Annotation',
+              motivation: 'painting',
+              target: `${targetId}#canvas`,
+              body: {
+                id: `${targetId}/full/max/0/default.jpg`,
+                type: 'Image',
+                width: target.width || null,
+                height: target.height || null,
+                service: [target],
+              },
+            }],
+          }],
+        };
+      } else {
+        continue;
+      }
+      canvas.annotations = [...(canvas.annotations || [])];
+      canvasByTarget.set(targetId, canvas);
+      canvases.push(canvas);
+    }
+
+    const clonedAnnotation = structuredClone(item);
+    if (targetResource) {
+      if (clonedAnnotation.target?.type === 'SpecificResource') clonedAnnotation.target.source = structuredClone(targetResource);
+      else clonedAnnotation.target = structuredClone(targetResource);
+    }
+    canvas.annotations.push({
+      id: `${item.id || targetId}#georeference-page`,
+      type: 'AnnotationPage',
+      items: [clonedAnnotation],
+    });
+  }
+  if (!canvases.length) return null;
+  const firstTarget = standaloneGeoreferenceTarget(annotations[0]);
+  const parent = Array.isArray(firstTarget?.partOf) ? firstTarget.partOf[0] : firstTarget?.partOf;
+  return {
+    id: parent?.id || annotation.id || canvases[0].id,
+    type: 'Manifest',
+    label: annotation.label || parent?.label || { [lang]: ['Georeferenced IIIF resource'] },
+    items: canvases,
+  };
+}
+
 export function parseIIIFCollection(collection, preferredLang = 'en', baseUrl = '') {
   if (!isIIIFCollection(collection)) throw new Error('Invalid IIIF Collection JSON.');
   const absolute = (url) => {
@@ -418,6 +507,7 @@ function canvasesFromAnnotationPage(annoPage, preferredLang) {
       scene: null,
       annotations: [],
       geographicAnnotations: [],
+      georeferenceAnnotations: [],
       externalAnnotationUrls: [],
       externalAnnotationsLoaded: true,
       navPlace: null,
@@ -573,6 +663,8 @@ function normalizeGeoGeometry(geometry) {
 export function parseGeographicAnnotations(items = [], isV3 = true, pageId = '') {
   return items.flatMap((annotation) => {
     if (!annotation || typeof annotation !== 'object') return [];
+    if (annotation.motivation === 'georeferencing' ||
+        annotation.motivation?.includes?.('georeferencing')) return [];
     const rawTarget = isV3 ? annotation.target : annotation.on;
     const rawBody = isV3 ? annotation.body : annotation.resource;
     const targets = Array.isArray(rawTarget) ? rawTarget : [rawTarget];
@@ -603,9 +695,108 @@ export function parseGeographicAnnotations(items = [], isV3 = true, pageId = '')
   });
 }
 
+export function parseGeoreferenceAnnotations(items = [], isV3 = true, pageId = '') {
+  if (!isV3) return [];
+  return items.flatMap((annotation) => {
+    const motivations = Array.isArray(annotation?.motivation)
+      ? annotation.motivation : [annotation?.motivation];
+    if (!motivations.includes('georeferencing')) return [];
+    const warnings = [];
+
+    const rawTarget = annotation.target;
+    const specific = rawTarget?.type === 'SpecificResource' || rawTarget?.source;
+    const source = specific ? rawTarget.source : rawTarget;
+    const target = typeof source === 'string' ? source.split('#')[0] :
+      source?.id || source?.['@id'] || '';
+    if (!target) warnings.push('The georeference target is missing or invalid.');
+
+    const selector = specific ? rawTarget.selector || null : null;
+    if (selector) {
+      const value = selector.value || '';
+      if (selector.type === 'SvgSelector') {
+        const polygon = value.match(/<polygon\b[^>]*\bpoints\s*=\s*["']([^"']+)["']/i);
+        const rect = value.match(/<rect\b([^>]*)>/i);
+        const points = polygon?.[1]?.trim().split(/\s+/).map((pair) =>
+          pair.split(',').map(Number)) || [];
+        const rectWidth = Number(rect?.[1].match(/\bwidth\s*=\s*["']([\d.]+)["']/i)?.[1]);
+        const rectHeight = Number(rect?.[1].match(/\bheight\s*=\s*["']([\d.]+)["']/i)?.[1]);
+        const validPolygon = points.length >= 3 && points.every((point) =>
+          point.length === 2 && point.every(Number.isFinite));
+        const validRect = Boolean(rect) && rectWidth > 0 && rectHeight > 0;
+        if ((!validPolygon && !validRect) || /<svg\b[^>]*\bviewBox\b/i.test(value) ||
+            /\btransform\s*=/i.test(value) || /\br[xy]\s*=/i.test(rect?.[1] || '')) {
+          warnings.push('The SVG selector mask is invalid or uses unsupported SVG attributes.');
+        }
+      } else if (!['ImageApiSelector', 'iiif:ImageApiSelector'].includes(selector.type)) {
+        warnings.push(`The georeference selector type ${selector.type || '(missing)'} is unsupported.`);
+      }
+    }
+    const rawBody = Array.isArray(annotation.body)
+      ? annotation.body.find((item) => item?.type === 'FeatureCollection' || typeof item === 'string')
+      : annotation.body;
+    const body = typeof rawBody === 'string' ? { id: rawBody } : rawBody;
+    const bodyRefUrl = body?.id && (!Array.isArray(body.features) || body.type !== 'FeatureCollection')
+      ? body.id : '';
+    if (!body || (!bodyRefUrl && (body.type !== 'FeatureCollection' || !Array.isArray(body.features)))) {
+      warnings.push('The georeference body is missing or is not a GeoJSON Feature Collection.');
+    }
+
+    const gcps = (body?.features || []).flatMap((feature) => {
+      const resourceCoords = feature?.properties?.resourceCoords;
+      const geometry = feature?.geometry;
+      if (geometry?.type !== 'Point' || !Array.isArray(resourceCoords) || resourceCoords.length !== 2 ||
+          !resourceCoords.every(Number.isFinite) ||
+          !Array.isArray(geometry.coordinates) || geometry.coordinates.length < 2 ||
+          !geometry.coordinates.every(Number.isFinite) ||
+          Math.abs(geometry.coordinates[0]) > 180 || Math.abs(geometry.coordinates[1]) > 90) {
+        warnings.push(`A ground control point in ${annotation.id || 'the annotation'} is malformed.`);
+        return [];
+      }
+      return [{
+        resourceCoords: [...resourceCoords],
+        geoCoords: geometry.coordinates.slice(0, 2),
+        featureId: feature.id || '',
+      }];
+    });
+    if (!bodyRefUrl && gcps.length < 3) {
+      warnings.push(`Only ${gcps.length} valid ground control point${gcps.length === 1 ? '' : 's'} were found; at least 3 are required.`);
+    } else if (!bodyRefUrl) {
+      const points = gcps.map((gcp) => gcp.resourceCoords);
+      const first = points[0];
+      const hasNonCollinear = points.slice(1).some((point) =>
+        points.slice(2).some((third) =>
+          Math.abs((point[0] - first[0]) * (third[1] - first[1]) -
+            (point[1] - first[1]) * (third[0] - first[0])) > 1e-9));
+      if (!hasNonCollinear) warnings.push('The ground control points are collinear and cannot define a map placement.');
+    }
+
+    return [{
+      id: annotation.id || '',
+      target,
+      pageId,
+      selector,
+      transformation: body.transformation && typeof body.transformation === 'object'
+        ? { ...body.transformation, ...(body.transformation.options
+          ? { options: { ...body.transformation.options } } : {}) }
+        : null,
+      gcps,
+      resourceWidth: Number.isFinite(source?.width) ? source.width : null,
+      resourceHeight: Number.isFinite(source?.height) ? source.height : null,
+      bodyRefUrl,
+      bodyLoaded: !bodyRefUrl,
+      raw: structuredClone(typeof rawBody === 'string' ? { ...annotation, body } : annotation),
+      warnings: [...new Set(warnings)],
+      usable: Boolean(target && !warnings.some((warning) =>
+        warning.includes('at least 3') || warning.includes('collinear') ||
+        warning.includes('selector mask') || warning.includes('selector type'))),
+    }];
+  });
+}
+
 function extractAnnotations(canvas, isV3) {
   const annotations = [];
   const geographicAnnotations = [];
+  const georeferenceAnnotations = [];
   const externalAnnotationUrls = [];
 
   if (isV3) {
@@ -613,6 +804,7 @@ function extractAnnotations(canvas, isV3) {
       if (Array.isArray(page.items) && page.items.length) {
         annotations.push(...parseAnnotationItems(page.items, true));
         geographicAnnotations.push(...parseGeographicAnnotations(page.items, true, page.id || ''));
+        georeferenceAnnotations.push(...parseGeoreferenceAnnotations(page.items, true, page.id || ''));
       } else if (page.id) {
         externalAnnotationUrls.push(page.id);
       }
@@ -622,13 +814,14 @@ function extractAnnotations(canvas, isV3) {
       if (Array.isArray(list.resources) && list.resources.length) {
         annotations.push(...parseAnnotationItems(list.resources, false));
         geographicAnnotations.push(...parseGeographicAnnotations(list.resources, false, list['@id'] || ''));
+        georeferenceAnnotations.push(...parseGeoreferenceAnnotations(list.resources, false, list['@id'] || ''));
       } else if (list['@id']) {
         externalAnnotationUrls.push(list['@id']);
       }
     });
   }
 
-  return { annotations, geographicAnnotations, externalAnnotationUrls };
+  return { annotations, geographicAnnotations, georeferenceAnnotations, externalAnnotationUrls };
 }
 
 function buildStructureTree(rawStructures, isV3, canvasIndexById, preferredLang) {
@@ -733,6 +926,8 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
   if (!manifest || typeof manifest !== 'object') {
     throw new Error('Invalid IIIF Manifest JSON.');
   }
+  const standalone = georeferenceAnnotationToManifest(manifest, { lang: preferredLang });
+  if (standalone) manifest = standalone;
 
   const contextStr = JSON.stringify(manifest['@context'] || '');
   const isV4 = contextStr.includes('/presentation/4/');
@@ -814,7 +1009,7 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
             const canvasLabel =
               extractLangValue(c.label, preferredLang) ||
               (isScene ? `3D Scene ${index + 1}` : `Canvas ${index + 1}`);
-            const { annotations, geographicAnnotations, externalAnnotationUrls } = extractAnnotations(c, isV3);
+            const { annotations, geographicAnnotations, georeferenceAnnotations, externalAnnotationUrls } = extractAnnotations(c, isV3);
             const canvasNav = normalizeNavPlace(c.navPlace, {
               scope: 'canvas',
               canvasIndex: index,
@@ -850,6 +1045,7 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
                 scene,
                 annotations,
                 geographicAnnotations,
+                georeferenceAnnotations,
                 externalAnnotationUrls,
                 externalAnnotationsLoaded: false,
                 navPlace: canvasNav.featureCollection,
@@ -865,7 +1061,7 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
                 index, kind: 'media', id: itemId, rawLabel: c.label, label: canvasLabel,
                 navDate: typeof c.navDate === 'string' ? c.navDate : null, media,
                 image: { thumbnail: media.poster, width: c.width || null, height: c.height || null },
-                scene: null, annotations, geographicAnnotations, externalAnnotationUrls, externalAnnotationsLoaded: false,
+                scene: null, annotations, geographicAnnotations, georeferenceAnnotations, externalAnnotationUrls, externalAnnotationsLoaded: false,
                 navPlace: canvasNav.featureCollection, navPlaceRefUrl: canvasNav.refUrl,
                 navPlaceLoaded: !canvasNav.refUrl, metadata: canvasMeta,
               };
@@ -888,6 +1084,7 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
               scene: null,
               annotations,
               geographicAnnotations,
+              georeferenceAnnotations,
               externalAnnotationUrls,
               externalAnnotationsLoaded: false,
               navPlace: canvasNav.featureCollection,

@@ -1,7 +1,7 @@
 import OpenSeadragon from 'openseadragon';
 import { OsdController } from './osd-controller.js';
 import { ManifestSearchController } from './search-controller.js';
-import { parseIIIFManifest, extractLangValue, parseAnnotationItems, parseGeographicAnnotations, normalizeNavPlace } from './parser.js';
+import { parseIIIFManifest, extractLangValue, parseAnnotationItems, parseGeographicAnnotations, parseGeoreferenceAnnotations, normalizeNavPlace } from './parser.js';
 import { MediaStage } from './media-stage.js';
 import { AuthPrompt } from './auth-prompt.js';
 import { ImageAccess } from './image-access.js';
@@ -296,11 +296,13 @@ export class SideBySide {
             return {
               annotations: parseAnnotationItems(list, manifest.isV3),
               geographic: parseGeographicAnnotations(list, manifest.isV3, pageUrl),
+              georeferences: parseGeoreferenceAnnotations(list, manifest.isV3, pageUrl),
             };
           }));
           if (signal.aborted) { item.externalAnnotationsLoaded = false; return; }
           item.annotations.push(...results.flatMap((result) => result.annotations));
           item.geographicAnnotations.push(...results.flatMap((result) => result.geographic));
+          item.georeferenceAnnotations.push(...results.flatMap((result) => result.georeferences));
           if (this.manifest === manifest && this.manifest.canvases[this.index] === item && item.kind === 'canvas') {
             this.osd.renderAnnotationOverlays(item.annotations.filter((annotation) => Array.isArray(annotation.xywh)));
           }
@@ -312,6 +314,9 @@ export class SideBySide {
           throw error;
         }
       })());
+    }
+    if (item.georeferenceAnnotations?.some((annotation) => !annotation.bodyLoaded)) {
+      requests.push(this.viewer.loadReferencedGeoreferenceBodies(item, manifest));
     }
     try {
       await Promise.all(requests);

@@ -282,7 +282,8 @@ export class SidebarPanel {
   render(
     manifest,
     currentCanvas,
-    { manifestUrl = '', modelStats = null, hasRemoteSearch = false, navFeatures = [], mapRaster = null, temporal = null } = {}
+    { manifestUrl = '', modelStats = null, hasRemoteSearch = false, navFeatures = [], mapRaster = null,
+      georeferenceOverlays = [], temporal = null } = {}
   ) {
     const container = this.wrapper.querySelector('[data-el="sidebar-content"]');
     if (!container || !manifest) return;
@@ -295,6 +296,7 @@ export class SidebarPanel {
     this.hasRemoteSearch = Boolean(hasRemoteSearch);
     this.currentNavFeatures = Array.isArray(navFeatures) ? navFeatures : [];
     this.currentMapRaster = mapRaster;
+    this.currentGeoreferenceOverlays = Array.isArray(georeferenceOverlays) ? georeferenceOverlays : [];
 
     const notesTab = this.wrapper.querySelector('[data-tab="annotations"]');
     const annoCount = currentCanvas?.annotations?.length || 0;
@@ -334,7 +336,7 @@ export class SidebarPanel {
         this.onMountMap(mapHost, {
           type: 'FeatureCollection',
           features: this.currentNavFeatures,
-        }, mapRaster);
+        }, mapRaster, this.currentGeoreferenceOverlays);
       }
     }
     if (focused && !focused.isConnected) {
@@ -346,7 +348,7 @@ export class SidebarPanel {
   }
 
   renderMapTab() {
-    if (!this.currentNavFeatures.length && !this.currentMapRaster) {
+    if (!this.currentNavFeatures.length && !this.currentMapRaster && !this.currentGeoreferenceOverlays.length) {
       return `<p class="text-slate-500 dark:text-slate-400 italic">No geographic navPlace or annotation features found on this manifest or canvas.</p>`;
     }
 

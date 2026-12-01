@@ -1,0 +1,112 @@
+import { expect, test } from '@playwright/test';
+
+const pixel = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+  'base64'
+);
+
+const annotation = {
+  id: 'https://example.test/map', type: 'Annotation', motivation: 'georeferencing',
+  target: {
+    type: 'SpecificResource',
+    source: { id: 'https://images.test/map', type: 'ImageService3', profile: 'level1', width: 100, height: 100 },
+    selector: {
+      type: 'SvgSelector',
+      value: '<svg width="100" height="100"><polygon points="5,5 95,5 95,95 5,95" /></svg>',
+    },
+  },
+  body: {
+    type: 'FeatureCollection', transformation: { type: 'thinPlateSpline' },
+    features: [
+      { properties: { resourceCoords: [0, 0] }, geometry: { type: 'Point', coordinates: [-0.2, 51.55] } },
+      { properties: { resourceCoords: [100, 0] }, geometry: { type: 'Point', coordinates: [-0.1, 51.55] } },
+      { properties: { resourceCoords: [0, 100] }, geometry: { type: 'Point', coordinates: [-0.2, 51.45] } },
+    ],
+  },
+};
+const manifest = {
+  id: 'https://example.test/georeference',
+  type: 'AnnotationPage',
+  items: [annotation],
+};
+
+test.beforeEach(async ({ page }) => {
+  await page.route('https://tiles.openfreemap.org/styles/liberty', (route) =>
+    route.fulfill({ json: { version: 8, sources: {}, layers: [] } }));
+  await page.route('https://tiles.openfreemap.org/styles/positron', (route) =>
+    route.fulfill({ json: { version: 8, sources: {}, layers: [] } }));
+  await page.route('https://example.test/georeference.json', (route) =>
+    route.fulfill({ json: manifest }));
+  await page.route('https://images.test/map/info.json', (route) => route.fulfill({
+    json: {
+      '@context': 'http://iiif.io/api/image/3/context.json',
+      id: 'https://images.test/map', type: 'ImageService3', protocol: 'http://iiif.io/api/image',
+      profile: 'level1', width: 100, height: 100,
+      tiles: [{ width: 100, height: 100, scaleFactors: [1] }],
+    },
+  }));
+  await page.route('https://images.test/map/**/*', (route) =>
+    route.fulfill({ body: pixel, contentType: 'image/png' }));
+});
+
+test('warps a georeference annotation with the Allmaps layer', async ({ page }) => {
+  const workerSourceMapRequests = [];
+  const workerSourceMapErrors = [];
+  page.on('console', (message) => {
+    const text = message.text();
+    if (/fetch-and-get-image-data.*\.js\.map|apply-sprites-image-data.*\.js\.map/.test(text)) {
+      workerSourceMapErrors.push(text);
+    }
+  });
+  page.on('request', (request) => {
+    if (/fetch-and-get-image-data|apply-sprites-image-data/.test(request.url()) &&
+        request.url().endsWith('.js.map')) workerSourceMapRequests.push(request.url());
+  });
+  await page.goto('/e2e/fixture.html');
+  await page.evaluate(() => window.viewer.loadManifest('https://example.test/georeference.json'));
+  const viewer = page.locator('#viewer');
+  await viewer.getByRole('button', { name: 'Map', exact: true }).click();
+  await expect(viewer.locator('[data-el="georeference-map-stage"]')).toBeVisible();
+  await expect(viewer.locator('[data-el="osd-container"]')).toBeHidden();
+  const overlay = viewer.getByRole('checkbox', { name: 'Show georeferenced overlay' });
+  await expect(overlay).toBeVisible();
+  await expect(overlay).toBeChecked();
+  await expect(viewer.getByLabel('Overlay opacity')).toBeVisible();
+  await overlay.check();
+  await expect(viewer.locator('[data-map-error]')).toBeEmpty();
+  await expect.poll(async () => page.evaluate(() => performance.getEntriesByType('resource')
+    .some((entry) => entry.name.includes('https://images.test/map')))).toBe(true);
+  expect(workerSourceMapRequests).toEqual([]);
+  await viewer.getByRole('button', { name: 'Image', exact: true }).click();
+  await viewer.locator('[data-el="manifest-title"]').click();
+  await page.waitForTimeout(250);
+  expect(workerSourceMapErrors).toEqual([]);
+  await expect(viewer.locator('[data-el="georeference-map-stage"]')).toBeHidden();
+  await expect(viewer.locator('[data-el="osd-container"]')).toBeVisible();
+});
+
+test('loads the warped map chunk from the production library build', async ({ page }) => {
+  test.skip(!process.env.RUN_BUILD_E2E, 'Run npm run build first and set RUN_BUILD_E2E=1.');
+  await page.goto('/e2e/fixture.html');
+  await page.evaluate(async (data) => {
+    window.viewer.destroy();
+    document.querySelector('#viewer').replaceChildren();
+    const { IIIFViewer } = await import('/dist/iiif-viewer.js');
+    window.viewer = new IIIFViewer('#viewer', {
+      manifest: data,
+      showSidebar: true,
+      baseMaps: [
+        { label: 'Liberty', style: 'https://tiles.openfreemap.org/styles/liberty' },
+        { label: 'Positron', style: 'https://tiles.openfreemap.org/styles/positron' },
+      ],
+    });
+  }, manifest);
+  const viewer = page.locator('#viewer');
+  await viewer.getByRole('button', { name: 'Map', exact: true }).click();
+  await viewer.getByLabel('Choose basemap').selectOption({ label: 'Positron' });
+  await viewer.getByRole('checkbox', { name: 'Show georeferenced overlay' }).check();
+  await expect(viewer.locator('[data-map-error]')).toBeEmpty();
+  await expect.poll(async () => page.evaluate(() => performance.getEntriesByType('resource')
+    .some((entry) => entry.name.includes('/dist/dist-') &&
+      entry.name.endsWith('.js')))).toBe(true);
+});

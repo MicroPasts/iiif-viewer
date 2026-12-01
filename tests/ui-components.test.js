@@ -63,7 +63,7 @@ describe('sidebar', () => {
     sidebar.render(manifest, manifest.canvases[0], { mapRaster: raster });
     expect(wrapper.querySelector('[data-el="navplace-map-container"]')).toBe(host);
     expect(host.querySelector('canvas')).not.toBeNull();
-    expect(onMountMap).toHaveBeenLastCalledWith(host, { type: 'FeatureCollection', features: [] }, raster);
+    expect(onMountMap).toHaveBeenLastCalledWith(host, { type: 'FeatureCollection', features: [] }, raster, []);
   });
 
   it('uses the loaded URL for external links when the manifest has no ID', () => {
@@ -128,7 +128,7 @@ describe('sidebar', () => {
     const sidebar = new SidebarPanel(wrapper, { onMountMap: mount, onFocusMapFeature: focus, onPanMap: pan });
     sidebar.setTab('map');
     sidebar.render(manifest, manifest.canvases[0], { navFeatures: [feature] });
-    expect(mount).toHaveBeenCalledWith(expect.any(Element), { type: 'FeatureCollection', features: [feature] }, null);
+    expect(mount).toHaveBeenCalledWith(expect.any(Element), { type: 'FeatureCollection', features: [feature] }, null, []);
     wrapper.querySelector('[data-nav-feature-index="0"]').click();
     expect(focus).toHaveBeenCalledWith(feature);
     wrapper.querySelector('[data-map-pan="up"]').click();

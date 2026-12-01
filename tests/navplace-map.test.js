@@ -94,7 +94,7 @@ describe('navPlace map', () => {
     map.destroy();
   });
 
-  it('adds a hidden raster with explicit corners and toggles and removes it', () => {
+  it('adds a compact raster at full opacity and removes it', () => {
     const raster = { url: '/overlay.png', coordinates: [[0, 1], [1, 1], [1, 0], [0, 0]], opacity: 0.6, attribution: 'Provider <test>' };
     const map = new NavPlaceMap(document.createElement('div'), {
       featureCollection: { type: 'FeatureCollection', features: [] }, raster,
@@ -103,7 +103,7 @@ describe('navPlace map', () => {
     mocks.map.events.load();
     expect(mocks.map.getSource('iiif-raster')).toMatchObject({ type: 'image', url: raster.url, coordinates: raster.coordinates });
     expect(mocks.map.fitBounds).toHaveBeenCalledOnce();
-    expect(mocks.map.getLayer('iiif-raster')).toMatchObject({ layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.6 } });
+    expect(mocks.map.getLayer('iiif-raster')).toMatchObject({ layout: { visibility: 'visible' }, paint: { 'raster-opacity': 1 } });
     const input = map.container.querySelector('[data-map-raster]');
     input.checked = true;
     input.dispatchEvent(new Event('change'));
@@ -134,8 +134,8 @@ describe('navPlace map', () => {
     expect(control.hidden).toBe(true);
     map.enterPseudoFullscreen();
     expect(control.hidden).toBe(false);
-    expect(slider.value).toBe('0.705');
-    expect(slider.getAttribute('aria-valuetext')).toBe('70.5%');
+    expect(slider.value).toBe('1');
+    expect(slider.getAttribute('aria-valuetext')).toBe('100%');
     slider.value = '0.25';
     slider.dispatchEvent(new Event('input'));
     expect(mocks.map.setPaintProperty).not.toHaveBeenCalled();
@@ -147,8 +147,10 @@ describe('navPlace map', () => {
     expect(slider.getAttribute('aria-valuetext')).toBe('0%');
     map.exitPseudoFullscreen();
     expect(control.hidden).toBe(true);
+    expect(map.rasterOpacity).toBe(1);
+    expect(map.rasterVisible).toBe(true);
     map.enterPseudoFullscreen();
-    expect(slider.value).toBe('0');
+    expect(slider.value).toBe('1');
     checkbox.checked = false;
     checkbox.dispatchEvent(new Event('change'));
     expect(control.hidden).toBe(true);
@@ -157,6 +159,38 @@ describe('navPlace map', () => {
     checkbox.dispatchEvent(new Event('change'));
     expect(slider.value).toBe('1');
     expect(mocks.map.getLayer('iiif-raster').paint['raster-opacity']).toBe(1);
+    map.destroy();
+  });
+
+  it('always shows compact overlays at full opacity and hides their controls', () => {
+    const raster = { url: '/overlay.png', coordinates: [[0, 1], [1, 1], [1, 0], [0, 0]], opacity: 0.2 };
+    const map = new NavPlaceMap(document.createElement('div'), {
+      featureCollection: { type: 'FeatureCollection', features: [] },
+      raster,
+      baseMaps: [{ label: 'One', style: {} }, { label: 'Two', style: {} }],
+    });
+    expect(map.rasterVisible).toBe(true);
+    expect(map.rasterOpacity).toBe(1);
+    expect(map.container.querySelector('[data-map-raster-control]').hidden).toBe(true);
+    expect(map.container.querySelector('[data-map-opacity-control]').hidden).toBe(true);
+    expect(map.container.querySelector('[data-map-base-control]').hidden).toBe(true);
+    map.enterPseudoFullscreen();
+    expect(map.container.querySelector('[data-map-raster-control]').hidden).toBe(false);
+    expect(map.container.querySelector('[data-map-opacity-control]').hidden).toBe(false);
+    expect(map.container.querySelector('[data-map-base-control]').hidden).toBe(false);
+    map.destroy();
+  });
+
+  it('shows overlay controls on a full-size map without requiring fullscreen', () => {
+    const map = new NavPlaceMap(document.createElement('div'), {
+      featureCollection: { type: 'FeatureCollection', features: [] },
+      georeferences: [{}],
+      fullSize: true,
+      baseMaps: [{ label: 'One', style: {} }, { label: 'Two', style: {} }],
+    });
+    expect(map.container.querySelector('[data-map-raster-control]').hidden).toBe(false);
+    expect(map.container.querySelector('[data-map-opacity-control]').hidden).toBe(true);
+    expect(map.container.querySelector('[data-map-base-control]').hidden).toBe(false);
     map.destroy();
   });
 

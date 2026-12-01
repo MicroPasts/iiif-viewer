@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { extractLangValue, normalizeNavPlace, parseAnnotationItems, parseGeographicAnnotations, parseIIIFManifest, parseIIIFCollection, isIIIFCollection } from '../src/parser.js';
+import { extractLangValue, normalizeNavPlace, parseAnnotationItems, parseGeographicAnnotations, parseGeoreferenceAnnotations, parseIIIFManifest, parseIIIFCollection, isIIIFCollection, georeferenceAnnotationToManifest } from '../src/parser.js';
+import {
+  affineMapCorners,
+  normalizeImageApiGeoreference,
+  normalizeSvgGeoreference,
+} from '../src/georeference.js';
 
 describe('IIIF parser', () => {
   it('extracts geographic annotations and closes polygon rings without modifying the source', () => {
@@ -26,6 +31,146 @@ describe('IIIF parser', () => {
       expect(parseGeographicAnnotations([{ target, body }])).toEqual([]);
     }
     expect(parseGeographicAnnotations([{ target: 'canvas', body: { ...body, geometry: { type: 'Point', coordinates: [181, 2] } } }])).toEqual([]);
+  });
+
+  it('parses IIIF Georeference Annotation control points without treating them as geographic annotations', () => {
+    const georeference = {
+      id: 'georef', motivation: 'georeferencing', target: 'canvas',
+      body: {
+        type: 'FeatureCollection', transformation: { type: 'polynomial', options: { order: 1 } },
+        features: [
+          { id: 'a', properties: { resourceCoords: [0, 0] }, geometry: { type: 'Point', coordinates: [4, 51] } },
+          { id: 'b', properties: { resourceCoords: [100, 0] }, geometry: { type: 'Point', coordinates: [5, 51] } },
+          { id: 'c', properties: { resourceCoords: [100, 100] }, geometry: { type: 'Point', coordinates: [5, 52] } },
+        ],
+      },
+    };
+    expect(parseGeographicAnnotations([georeference])).toEqual([]);
+    expect(parseGeoreferenceAnnotations([georeference], true, 'page')).toMatchObject([{
+      id: 'georef', target: 'canvas', pageId: 'page',
+      transformation: { type: 'polynomial', options: { order: 1 } },
+      gcps: [
+        { resourceCoords: [0, 0], geoCoords: [4, 51], featureId: 'a' },
+        { resourceCoords: [100, 0], geoCoords: [5, 51], featureId: 'b' },
+        { resourceCoords: [100, 100], geoCoords: [5, 52], featureId: 'c' },
+      ],
+    }]);
+    expect(affineMapCorners(parseGeoreferenceAnnotations([georeference])[0].gcps, 100, 100))
+      .toEqual([[4, 51], [5, 51], [5, 52], [4, 52]]);
+  });
+
+  it('converts standalone Georeference Annotations and reports incomplete GCPs without dropping the image', () => {
+    const annotation = {
+      id: 'standalone', type: 'Annotation', motivation: 'georeferencing',
+      target: {
+        type: 'ImageService3', id: 'https://example.test/iiif/map',
+        width: 200, height: 100,
+      },
+      body: {
+        type: 'FeatureCollection',
+        features: [
+          { properties: { resourceCoords: [0, 0] }, geometry: { type: 'Point', coordinates: [0, 0] } },
+          { properties: { resourceCoords: [200, 100] }, geometry: { type: 'Point', coordinates: [1, 1] } },
+        ],
+      },
+    };
+    const manifest = georeferenceAnnotationToManifest(annotation);
+    expect(manifest.items[0]).toMatchObject({
+      id: 'https://example.test/iiif/map#canvas',
+      items: [{ items: [{ motivation: 'painting' }] }],
+    });
+    const parsed = parseIIIFManifest(annotation);
+    expect(parsed.canvases[0].image.serviceUrl).toBe('https://example.test/iiif/map');
+    expect(parsed.canvases[0].georeferenceAnnotations[0]).toMatchObject({ bodyLoaded: true });
+    expect(parsed.canvases[0].georeferenceAnnotations[0].warnings.join(' ')).toMatch(/Only 2 valid.*at least 3/);
+  });
+
+  it('converts the Allmaps standalone AnnotationPage response shape', () => {
+    const annotation = {
+      type: 'AnnotationPage', id: 'https://annotations.example/image',
+      items: [{
+        id: 'map', type: 'Annotation', motivation: 'georeferencing',
+        target: { type: 'SpecificResource', source: {
+          id: 'https://images.example/iiif/map', type: 'ImageService2', width: 7991, height: 6634,
+          partOf: [{ id: 'https://catalog.example/canvas', type: 'Canvas' }],
+        }, selector: { type: 'SvgSelector', value: '<svg><polygon points="0,0 10,0 10,10 0,10" /></svg>' } },
+        body: { type: 'FeatureCollection', features: [
+          { properties: { resourceCoords: [0, 0] }, geometry: { type: 'Point', coordinates: [0, 0] } },
+          { properties: { resourceCoords: [10, 0] }, geometry: { type: 'Point', coordinates: [1, 0] } },
+          { properties: { resourceCoords: [0, 10] }, geometry: { type: 'Point', coordinates: [0, 1] } },
+        ] },
+      }],
+    };
+    const parsed = parseIIIFManifest(annotation);
+    expect(parsed.canvases).toHaveLength(1);
+    expect(parsed.canvases[0]).toMatchObject({
+      kind: 'canvas',
+      image: { serviceUrl: 'https://images.example/iiif/map', width: 7991, height: 6634 },
+    });
+    expect(parsed.canvases[0].georeferenceAnnotations[0]).toMatchObject({
+      id: 'map', usable: true,
+      selector: { type: 'SvgSelector' },
+    });
+  });
+
+  it('rejects malformed georeference GCPs and collinear overlays', () => {
+    const annotation = (features) => ({
+      motivation: 'georeferencing', target: 'canvas',
+      body: { type: 'FeatureCollection', features },
+    });
+    expect(parseGeoreferenceAnnotations([annotation([
+      { properties: { resourceCoords: [1, 2, 3] }, geometry: { type: 'Point', coordinates: [4, 5] } },
+      { properties: { resourceCoords: [1, 2] }, geometry: { type: 'LineString', coordinates: [[4, 5], [5, 6]] } },
+    ])])[0].warnings.join(' ')).toMatch(/malformed.*at least 3/);
+    expect(affineMapCorners([
+      { resourceCoords: [0, 0], geoCoords: [0, 0] },
+      { resourceCoords: [1, 0], geoCoords: [1, 0] },
+      { resourceCoords: [2, 0], geoCoords: [2, 0] },
+    ], 2, 2)).toBeNull();
+  });
+
+  it('defers referenced georeference bodies and converts image API selectors to source coordinates', () => {
+    const referenced = parseGeoreferenceAnnotations([{
+      motivation: 'georeferencing', target: 'canvas', body: { id: 'gcps.json' },
+    }], true, 'annotations/page.json');
+    expect(referenced[0]).toMatchObject({
+      bodyRefUrl: 'gcps.json', bodyLoaded: false, gcps: [],
+    });
+
+    const annotation = normalizeImageApiGeoreference({
+      target: { type: 'SpecificResource', selector: {
+        type: 'ImageApiSelector', region: '100,200,400,200', size: '200,', rotation: '90',
+      } },
+      body: { type: 'FeatureCollection', features: [{
+        properties: { resourceCoords: [0, 0] }, geometry: { type: 'Point', coordinates: [1, 2] },
+      }] },
+    }, 1000, 800);
+    expect(annotation.body.features[0].properties.resourceCoords).toEqual([100, 400]);
+    expect(annotation.target.selector).toMatchObject({ type: 'SvgSelector' });
+    expect(annotation.target.selector.value).toContain('100,200 500,200 500,400 100,400');
+    expect(normalizeSvgGeoreference({ target: { selector: {
+      type: 'SvgSelector', value: '<svg><rect x="10" y="20" width="30" height="40" /></svg>',
+    } } }, 100, 100).target.selector.value).toContain('10,20 40,20 40,60 10,60');
+    expect(normalizeSvgGeoreference({ target: {} }, 100, 50).target.selector.value)
+      .toContain('0,0 100,0 100,50 0,50');
+  });
+
+  it('marks malformed georeference masks unusable without rejecting the annotation', () => {
+    const parsed = parseGeoreferenceAnnotations([{
+      id: 'bad-mask', motivation: 'georeferencing',
+      target: {
+        type: 'SpecificResource', source: 'canvas',
+        selector: { type: 'SvgSelector', value: '<svg viewBox="0 0 100 100"><polygon points="0,0 5,5" /></svg>' },
+      },
+      body: { type: 'FeatureCollection', features: [
+        { properties: { resourceCoords: [0, 0] }, geometry: { type: 'Point', coordinates: [0, 0] } },
+        { properties: { resourceCoords: [10, 0] }, geometry: { type: 'Point', coordinates: [1, 0] } },
+        { properties: { resourceCoords: [0, 10] }, geometry: { type: 'Point', coordinates: [0, 1] } },
+      ] },
+    }])[0];
+    expect(parsed.usable).toBe(false);
+    expect(parsed.gcps).toHaveLength(3);
+    expect(parsed.warnings.join(' ')).toMatch(/SVG selector mask/);
   });
 
   it('does not treat a painting targeting a different canvas or an image fragment as a full-canvas image', () => {

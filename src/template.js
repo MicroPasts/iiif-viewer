@@ -50,6 +50,10 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
             <button type="button" data-action="rotate" title="Rotate 90°" aria-label="Rotate image 90 degrees" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">&#8635;</button>
             <button type="button" data-action="toggle-filters" title="Image Inspection Filters" aria-expanded="false" aria-controls="${id}-filters" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 aria-expanded:bg-purple-600 aria-expanded:text-white transition">Filters</button>
           </div>
+          <div data-el="georeference-view-controls" class="hidden inline-flex rounded-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-700" role="group" aria-label="Georeferenced resource view">
+            <button type="button" data-action="georeference-image-view" aria-pressed="true" class="px-2 py-1 text-xs aria-pressed:bg-purple-600 aria-pressed:text-white transition">Image</button>
+            <button type="button" data-action="georeference-map-view" aria-pressed="false" class="px-2 py-1 text-xs aria-pressed:bg-purple-600 aria-pressed:text-white transition">Map</button>
+          </div>
 
           <div data-el="inspection-buttons" class="iiif-inspection-buttons" role="group" aria-label="Image inspection tools" hidden></div>
           <div data-el="download-button" class="iiif-inspection-buttons" hidden></div>
@@ -93,6 +97,7 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
         <div data-el="comparison-stage" class="iiif-comparison-stage flex-1 min-w-0 min-h-0">
         <div data-el="primary-pane" class="relative min-w-0 min-h-0 bg-slate-100 dark:bg-slate-950 flex flex-col">
           <div data-el="osd-container" class="w-full h-full"></div>
+          <div data-el="georeference-map-stage" class="hidden w-full h-full" aria-label="Georeferenced map"></div>
           <div data-el="scene-container" class="hidden w-full h-full overflow-hidden"></div>
           <div data-el="media-container" class="iiif-media-stage hidden"></div>
           <div id="${id}-inspection" data-el="inspection-tools" class="iiif-inspection-tools" hidden></div>
@@ -146,6 +151,7 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
 
           <!-- Error Box -->
           <div data-el="error-box" class="hidden absolute top-4 left-4 right-4 z-20 p-3 rounded-lg bg-red-50 dark:bg-red-950/80 border border-red-300 dark:border-red-800 text-xs text-red-700 dark:text-red-200"></div>
+          <div data-el="georeference-warning-box" class="hidden absolute top-4 left-4 right-4 z-20 p-3 rounded-lg bg-amber-50/95 dark:bg-amber-950/90 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-100" role="status"></div>
 
           <!-- Empty State -->
           <div data-el="empty-state" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-sm text-slate-500 dark:text-slate-400">

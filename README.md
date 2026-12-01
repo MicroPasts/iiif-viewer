@@ -116,6 +116,10 @@ GeoJSON coordinates are longitude and latitude; `xywh` coordinates are canvas pi
 
 Region focus requires known canvas dimensions and an untransformed image painted over the whole canvas. For partial or transformed paintings, or missing canvas dimensions, the location remains selectable and navigates to the canvas, but its list entry says "region unavailable" rather than zooming to an incorrect area.
 
+Embedded and referenced IIIF Georeference Annotations are also detected on the current canvas. Their ground-control points appear as map locations. Georeferenced IIIF ImageService resources are rendered with the Allmaps WebGL warper, including polynomial and thin-plate-spline transformations, SVG polygon/rectangle masks, and IIIF Image API selectors. Multiple georeference annotations on a canvas render together and share the **Show georeferenced overlays** visibility and opacity controls.
+
+Referenced GeoJSON Feature Collection bodies are fetched when the containing canvas is opened. Static-image annotations without an ImageService retain the earlier affine four-corner fallback. Automatic rendering requires valid WGS84 control points and known resource dimensions. An explicit `mapRaster` for that canvas takes precedence over automatically discovered georeference annotations.
+
 The Map tab has a fullscreen button. An optional raster overlay can be configured for a particular canvas:
 
 ```js
@@ -131,7 +135,9 @@ new IIIFViewer('#viewer', {
 });
 ```
 
-Coordinates must be longitude/latitude pairs in image-corner order: top-left, top-right, bottom-right, bottom-left. The supplied URL must point to the exact full image or already-cropped region to overlay, with CORS enabled. Supply the imagery provider's plain-text `attribution` when required. The overlay is initially hidden; use **Show raster overlay** to enable it. In fullscreen, use **Overlay opacity** to adjust its transparency; the chosen opacity remains in effect when leaving fullscreen. It is shown only on the matching canvas, including in comparison mode. URL proxy rules for images apply; IIIF Auth credentials are not automatically attached to MapLibre image requests. MapLibre uses a four-corner image placement, not a general control-point warp; use a prewarped raster if needed. The viewer does not derive these corners from a geographic annotation polygon. Try the [real London aerial-imagery example](https://micropasts.github.io/iiif-viewer/examples.html?example=example-georeferenced-london) or the [illustrative example](https://micropasts.github.io/iiif-viewer/examples.html?example=example-map-raster).
+When a canvas has a usable Georeference Annotation, the main toolbar exposes **Image** and **Map** buttons. **Image** retains the standard deep-zoom IIIF view; **Map** mounts the warped overlay in the primary viewing area. Both views preserve the underlying canvas and remain available if a georeference is incomplete or invalid. Configure `baseMaps` as an array of `{ label, style }` entries to add a basemap selector to the map; `style` accepts any MapLibre style URL or style object.
+
+Coordinates must be longitude/latitude pairs in image-corner order: top-left, top-right, bottom-right, bottom-left. The supplied URL must point to the exact full image or already-cropped region to overlay, with CORS enabled. Supply the imagery provider's plain-text `attribution` when required. The overlay is initially hidden; use **Show raster overlay** to enable it, then use **Overlay opacity** to adjust its transparency. It is shown only on the matching canvas, including in comparison mode. URL proxy rules for images apply; IIIF Auth credentials are not automatically attached to MapLibre image requests. MapLibre uses a four-corner image placement, not a general control-point warp; use a prewarped raster if needed. The viewer does not derive these corners from a geographic annotation polygon. Try the [real London aerial-imagery example](https://micropasts.github.io/iiif-viewer/examples.html?example=example-georeferenced-london) or the [illustrative example](https://micropasts.github.io/iiif-viewer/examples.html?example=example-map-raster).
 
 The map is loaded on demand. The static demo serves its MapLibre worker as a separate same-origin asset; library builds inline the worker so consumers do not need to deploy a separate file.
 
@@ -516,6 +522,7 @@ onBeforeUnmount(() => viewer?.destroy());
 | `assetProxyUrl` | `string` | `''` | Prefix URL prepended to `encodeURIComponent(url)` for downstream resources when no `proxyRoutes` rule matches. |
 | `dracoDecoderPath` | `string` | Google CDN 1.5.7 | Path/URL to Draco WASM/JS decoders for Draco-compressed `.glb` models. |
 | `mapStyle` | `string \| object` | OpenFreeMap Liberty | MapLibre style URL or style object for the `navPlace` map. |
+| `baseMaps` | `Array<{label, style}>` | `[]` | Optional named basemap styles shown in a Map control; each style is a MapLibre URL or style object. |
 | `mapRaster` | `object \| null` | `null` | Optional canvas-scoped raster URL, four image-corner coordinates, opacity and attribution; shown only when enabled in the Map tab. |
 | `theme` | `'dark' \| 'light'` | `'dark'` | Initial scoped theme for the viewer container. |
 | `themeVars` | `object` | `{}` | CSS custom properties (`--iiif-*`) applied inline to the host. See [Customising Colours & Styles](#customising-colours--styles). |

@@ -4,11 +4,19 @@ import {
   parseIIIFManifest,
   parseAnnotationItems,
   parseGeographicAnnotations,
+  parseGeoreferenceAnnotations,
+  georeferenceAnnotationToManifest,
+  isGeoreferenceAnnotation,
   normalizeNavPlace,
   extractLangValue,
   isIIIFCollection,
   parseIIIFCollection,
 } from './parser.js';
+import {
+  affineMapCorners,
+  normalizeImageApiGeoreference,
+  normalizeSvgGeoreference,
+} from './georeference.js';
 import { UrlResolver } from './url-resolver.js';
 import { FullscreenController } from './fullscreen-controller.js';
 import { OsdController } from './osd-controller.js';
@@ -88,8 +96,19 @@ function configureMapRaster(raster) {
       (raster.opacity !== undefined && (!Number.isFinite(raster.opacity) || raster.opacity < 0 || raster.opacity > 1))) {
     throw new TypeError('mapRaster requires a canvasId, image url, four [longitude, latitude] corners, optional text attribution and an opacity between 0 and 1.');
   }
+
   return { canvasId: raster.canvasId, url: raster.url, coordinates: coordinates.map((point) => [...point]),
     opacity: raster.opacity ?? 0.7, attribution: raster.attribution };
+}
+
+function configureBaseMaps(baseMaps) {
+  if (baseMaps == null) return [];
+  if (!Array.isArray(baseMaps) || !baseMaps.length ||
+      !baseMaps.every((baseMap) => baseMap && typeof baseMap.label === 'string' &&
+        baseMap.label.trim() && (typeof baseMap.style === 'string' || typeof baseMap.style === 'object'))) {
+    throw new TypeError('baseMaps must be a non-empty array of { label, style } entries.');
+  }
+  return baseMaps.map(({ label, style }) => ({ label, style }));
 }
 
 /** IIIF viewer. Public API types are maintained in declarations/iiif-viewer.js. */
@@ -115,6 +134,7 @@ export class IIIFViewer {
       proxyRoutes: options.proxyRoutes || null,
       dracoDecoderPath: options.dracoDecoderPath || undefined,
       mapStyle: options.mapStyle || undefined,
+      baseMaps: configureBaseMaps(options.baseMaps),
       mapRaster: configureMapRaster(options.mapRaster),
       theme: options.theme || 'dark',
       themeVars: options.themeVars ?? {},
@@ -249,6 +269,8 @@ export class IIIFViewer {
     this.shadowRoot.append(this.styleElement, this.wrapper);
     this.setTheme(this.state.theme);
     this.authTokens = new Map();
+    this.georeferenceView = 'image';
+    this.georeferenceMapState = null;
     this.authPrompt = new AuthPrompt(this);
     this.mediaAuthPrompt = new AuthPrompt(this, { resourceType: 'media' });
     this.imageAccess = new ImageAccess(this);
@@ -311,7 +333,8 @@ export class IIIFViewer {
         return search.search(q, manifest);
       },
       onSelectSearchHit: (hit) => this.goToActiveCanvas(hit.canvasIndex, { focusRegion: hit.xywh, temporal: hit.temporal }),
-      onMountMap: (hostEl, featureCollection, raster) => this.mountNavMap(hostEl, featureCollection, raster),
+      onMountMap: (hostEl, featureCollection, raster, georeferences) =>
+        this.mountNavMap(hostEl, featureCollection, raster, georeferences),
       onPanMap: (x, y) => this.activeNavMap?.panBy(x, y),
       onFocusMapFeature: (feat) => {
         this.activeNavMap?.focusFeature?.(feat);
@@ -471,6 +494,8 @@ export class IIIFViewer {
       if (action === 'toggle-theme') this.toggleTheme();
       if (action === 'toggle-sidebar') this.toggleSidebar();
       if (action === 'toggle-fullscreen') this.toggleFullscreen();
+      if (action === 'georeference-image-view') this.setGeoreferenceView('image');
+      if (action === 'georeference-map-view') this.setGeoreferenceView('map');
       if (action === 'zoom-in') controller.zoomBy(1.4);
       if (action === 'zoom-out') controller.zoomBy(0.7);
       if (action === 'zoom-home') controller.goHome();
@@ -605,11 +630,26 @@ export class IIIFViewer {
       inspectionToolbar.hidden = Boolean(isScene) || this.inspectionTools.host.hidden;
     }
     const controls = this.wrapper.querySelector('[data-el="zoom-controls"]');
-    controls?.classList.toggle('hidden', Boolean(isScene));
-    controls?.classList.toggle('inline-flex', !isScene);
+    const hideZoom = Boolean(isScene) || this.georeferenceView === 'map';
+    controls?.classList.toggle('hidden', hideZoom);
+    controls?.classList.toggle('inline-flex', !hideZoom);
     if (isScene) {
       this.wrapper.querySelector('[data-el="filter-bar"]')?.classList.add('hidden');
       this.wrapper.querySelector('[data-action="toggle-filters"]')?.setAttribute('aria-expanded', 'false');
+    }
+    const georeferenceControls = this.wrapper.querySelector('[data-el="georeference-view-controls"]');
+    const canvas = manifest?.canvases[index];
+    const georeferences = canvas?.georeferenceAnnotations || [];
+    if (georeferenceControls) {
+      georeferenceControls.classList.toggle('hidden', !georeferences.length);
+      const canMap = georeferences.some((annotation) => annotation.usable) &&
+        canvas?.kind === 'canvas' &&
+        (this.georeferenceOverlays(manifest, canvas).length > 0 || this.georeferenceRaster(manifest, canvas));
+      this.wrapper.querySelector('[data-action="georeference-map-view"]').disabled = !canMap;
+      this.wrapper.querySelector('[data-action="georeference-image-view"]')
+        ?.setAttribute('aria-pressed', String(this.georeferenceView === 'image'));
+      this.wrapper.querySelector('[data-action="georeference-map-view"]')
+        ?.setAttribute('aria-pressed', String(this.georeferenceView === 'map'));
     }
   }
 
@@ -617,6 +657,7 @@ export class IIIFViewer {
     this.osdController.resize();
     this.activeModelViewer?.handleResize?.();
     this.activeNavMap?.resize?.();
+    this.activePrimaryNavMap?.resize?.();
     this.comparison?.osd.resize();
     this.comparison?.model?.handleResize?.();
   }
@@ -813,8 +854,20 @@ export class IIIFViewer {
         this.fetchAbortController?.abort();
         this.authPrompt.clear();
       }
-      const raw = typeof jsonOrString === 'string' ? JSON.parse(jsonOrString) : jsonOrString;
+      let raw = typeof jsonOrString === 'string' ? JSON.parse(jsonOrString) : jsonOrString;
       const language = permalinkState?.language || this.state.language;
+      if (isGeoreferenceAnnotation(raw) && !georeferenceAnnotationToManifest(raw, { lang: language })) {
+        const annotation = raw.type === 'AnnotationPage' ? raw.items?.find(isGeoreferenceAnnotation) : raw;
+        const target = annotation?.target?.type === 'SpecificResource' ? annotation.target.source : annotation?.target;
+        const targetUrl = typeof target === 'string' ? target : target?.id || target?.['@id'];
+        if (!targetUrl) throw new Error('This standalone Georeference Annotation has no resolvable target.');
+        const resolvedTarget = new URL(targetUrl, sourceUrl || document.baseURI).href;
+        const response = await fetch(this.resolveUrl(resolvedTarget, 'manifest'), { ...this.options.fetchOptions });
+        if (!response.ok) throw new Error(`Could not load georeference target: HTTP ${response.status}`);
+        const targetResource = await response.json();
+        raw = georeferenceAnnotationToManifest(raw, { lang: language, targetResource }) ||
+          (() => { throw new Error('The referenced target is not a Canvas or IIIF ImageService.'); })();
+      }
       const isCollection = isIIIFCollection(raw);
       if (expectedKind && (expectedKind === 'collection') !== isCollection) {
         throw new Error(`The selected resource is not a ${expectedKind}.`);
@@ -987,6 +1040,9 @@ export class IIIFViewer {
   }
 
   clearManifest() {
+    this.georeferenceView = 'image';
+    this.destroyPrimaryNavMap();
+    this.setGeoreferenceWarning(null);
     this.mediaAuthGeneration = (this.mediaAuthGeneration || 0) + 1;
     this.mediaAuthPrompt.clear();
     this.imageAccess.clear();
@@ -1015,6 +1071,7 @@ export class IIIFViewer {
     this.wrapper.querySelector('[data-el="scene-container"]').classList.add('hidden');
     this.wrapper.querySelector('[data-el="media-container"]').classList.add('hidden');
     this.wrapper.querySelector('[data-el="osd-container"]').classList.remove('hidden');
+    this.wrapper.querySelector('[data-el="georeference-map-stage"]')?.classList.add('hidden');
     this.wrapper.querySelector('[data-el="empty-state"]').classList.remove('hidden');
   }
 
@@ -1104,7 +1161,133 @@ export class IIIFViewer {
         },
       });
     }
+    for (const [annotationIndex, annotation] of (currentCanvas?.georeferenceAnnotations || []).entries()) {
+      for (const [gcpIndex, gcp] of annotation.gcps.entries()) {
+        combined.push({
+          type: 'Feature',
+          id: `${annotation.id || `georeference-${annotationIndex}`}-gcp-${gcpIndex}`,
+          geometry: { type: 'Point', coordinates: gcp.geoCoords },
+          properties: {
+            _title: `Ground control point ${gcpIndex + 1}`,
+            _scope: 'georeference',
+            _canvasIndex: currentCanvas.index,
+            _annotationId: annotation.id,
+            _geoKey: `georeference-${annotationIndex}-${gcpIndex}`,
+            _resourceCoords: gcp.resourceCoords,
+          },
+        });
+      }
+    }
     return combined;
+  }
+
+  async loadReferencedGeoreferenceBodies(item, manifest) {
+    const baseUrl = this.state.currentUrl || manifest?.id || document.baseURI;
+    const updates = await Promise.all((item.georeferenceAnnotations || []).map(async (annotation) => {
+      if (annotation.bodyLoaded || !annotation.bodyRefUrl) return null;
+      const bodyUrl = new URL(annotation.bodyRefUrl, annotation.pageId
+        ? new URL(annotation.pageId, baseUrl).href : new URL(baseUrl, document.baseURI).href).href;
+      const response = await fetch(this.resolveUrl(bodyUrl, 'annotation'), { ...this.options.fetchOptions });
+      if (!response.ok) throw new Error(`Georeference body HTTP ${response.status}`);
+      const body = await response.json();
+      const raw = structuredClone(annotation.raw);
+      raw.body = body;
+      return parseGeoreferenceAnnotations([raw], true, annotation.pageId)[0] || null;
+    }));
+    updates.forEach((update, index) => {
+      if (update) item.georeferenceAnnotations[index] = update;
+    });
+    if (updates.some(Boolean)) this.renderSidebar();
+  }
+
+  georeferenceRaster(manifest, currentCanvas, sourceUrl = this.state.currentUrl) {
+    if (currentCanvas?.kind !== 'canvas' || !currentCanvas.imageCoversCanvas ||
+        (!currentCanvas.image.staticUrl && !currentCanvas.image.serviceUrl)) return null;
+    let base;
+    try {
+      base = manifest?.id
+        ? new URL(manifest.id, sourceUrl || (typeof document !== 'undefined' ? document.baseURI : undefined)).href
+        : sourceUrl || (typeof document !== 'undefined' ? document.baseURI : undefined);
+    } catch (error) {
+      console.warn('Invalid manifest URL for georeference target:', error);
+      return null;
+    }
+
+    for (const annotation of currentCanvas.georeferenceAnnotations || []) {
+      const type = annotation.transformation?.type || 'polynomial';
+      const order = annotation.transformation?.options?.order ?? 1;
+      if (annotation.selector || type !== 'polynomial' || Number(order) !== 1) continue;
+      try {
+        const target = new URL(annotation.target, base).href;
+        const canvasId = new URL(currentCanvas.id, base).href;
+        const serviceId = currentCanvas.image.serviceUrl
+          ? new URL(currentCanvas.image.serviceUrl, base).href : null;
+        if (target !== canvasId && target !== serviceId) continue;
+      } catch {
+        continue;
+      }
+      const width = annotation.resourceWidth || currentCanvas.canvasWidth || currentCanvas.image.width;
+      const height = annotation.resourceHeight || currentCanvas.canvasHeight || currentCanvas.image.height;
+      const coordinates = affineMapCorners(annotation.gcps, width, height);
+      if (!coordinates) continue;
+      const source = currentCanvas.image.staticUrl ||
+        `${currentCanvas.image.serviceUrl}/full/!2048,2048/0/default.jpg`;
+      return {
+        canvasId: currentCanvas.id,
+        url: this.resolveUrl(source, 'image'),
+        coordinates,
+        opacity: 0.7,
+        attribution: 'Georeferenced from the current IIIF canvas',
+        approximation: false,
+      };
+    }
+    return null;
+  }
+
+  georeferenceOverlays(manifest, currentCanvas, sourceUrl = this.state.currentUrl) {
+    if (currentCanvas?.kind !== 'canvas' || !currentCanvas.image?.serviceUrl) return [];
+    const width = currentCanvas.canvasWidth || currentCanvas.image.width;
+    const height = currentCanvas.canvasHeight || currentCanvas.image.height;
+    if (!(width > 0) || !(height > 0)) return [];
+    let base;
+    try {
+      base = manifest?.id
+        ? new URL(manifest.id, sourceUrl || document.baseURI).href
+        : sourceUrl || document.baseURI;
+    } catch {
+      return [];
+    }
+    const targetIds = new Set([currentCanvas.id, currentCanvas.image.serviceUrl].map((id) => {
+      try { return new URL(id, base).href; } catch { return null; }
+    }).filter(Boolean));
+    const service = currentCanvas.image.serviceDetails;
+    const serviceType = service?.type || service?.['@type'] || 'ImageService2';
+    return (currentCanvas.georeferenceAnnotations || []).flatMap((annotation) => {
+      if (!annotation.bodyLoaded || !annotation.usable || !annotation.raw || !annotation.raw.body) return [];
+      let target;
+      try { target = new URL(annotation.target, new URL(annotation.pageId || '', base).href).href; }
+      catch { return []; }
+      if (!targetIds.has(target)) return [];
+      let raw = structuredClone(annotation.raw);
+      raw.target = {
+        type: 'SpecificResource',
+        source: {
+          id: this.resolveUrl(currentCanvas.image.serviceUrl, 'image'),
+          type: String(serviceType).startsWith('ImageService') ? serviceType : 'ImageService2',
+          width,
+          height,
+        },
+        ...(raw.target?.selector ? { selector: structuredClone(raw.target.selector) } : {}),
+      };
+      raw = normalizeImageApiGeoreference(raw, width, height);
+      raw = raw && normalizeSvgGeoreference(raw, width, height);
+      if (!raw) return [];
+      return [{
+        id: annotation.id || `georeference-${currentCanvas.index}`,
+        annotation: raw,
+        title: currentCanvas.label,
+      }];
+    });
   }
 
   resolveAnnotationPageUrl(url, manifest, sourceUrl) {
@@ -1132,12 +1315,14 @@ export class IIIFViewer {
     this.options.onSelectLocation?.(feature, { canvasIndex: cIdx });
   }
 
-  async mountNavMap(hostEl, featureCollection, raster) {
+  async mountNavMap(hostEl, featureCollection, raster, georeferences = []) {
     if (this.activeNavMap?.container === hostEl) {
       this.activeNavMap.setData(featureCollection);
       this.activeNavMap.setRaster(raster);
+      this.activeNavMap.setGeoreferenceOverlays(georeferences);
       return;
     }
+
     this.destroyNavMap();
     const generation = this.navMapGeneration;
     const { NavPlaceMap } = await import('./navplace-map.js');
@@ -1146,13 +1331,86 @@ export class IIIFViewer {
     this.activeNavMap = new NavPlaceMap(hostEl, {
       featureCollection,
       raster,
+      georeferences,
       mapStyle: this.options.mapStyle,
+      baseMaps: this.options.baseMaps,
+      fullSize: false,
       onSelectCanvas: (idx, feat) => {
         if (feat?.properties?._scope === 'annotation') this.selectLocation(feat, true);
         else this.goToActiveCanvas(idx);
       },
       onSelectFeature: (feat) => this.selectLocation(feat),
     });
+  }
+
+  async setGeoreferenceView(mode) {
+    const nextMode = mode === 'map' ? 'map' : 'image';
+    const stage = this.wrapper.querySelector('[data-el="georeference-map-stage"]');
+    const osd = this.wrapper.querySelector('[data-el="osd-container"]');
+    if (nextMode === 'map') {
+      await this.mountPrimaryGeoreferenceMap(stage);
+      if (!this.activePrimaryNavMap) return;
+    } else {
+      this.destroyPrimaryNavMap();
+    }
+    this.georeferenceView = nextMode;
+    stage?.classList.toggle('hidden', nextMode !== 'map');
+    osd?.classList.toggle('hidden', nextMode === 'map');
+    this.wrapper.querySelector('[data-el="filter-bar"]')?.classList.add('hidden');
+    this.wrapper.querySelector('[data-el="inspection-tools"]')?.classList.toggle('hidden', nextMode === 'map');
+    this.wrapper.querySelector('[data-action="toggle-filters"]')?.setAttribute('aria-expanded', 'false');
+    this.syncActiveControls();
+    requestAnimationFrame(() => this.handleViewportResize());
+  }
+
+  async mountPrimaryGeoreferenceMap(host) {
+    const { manifest, index, sourceUrl } = this.getActivePane();
+    const canvas = manifest?.canvases[index];
+    if (!host || !canvas) return;
+    const georeferences = this.georeferenceOverlays(manifest, canvas, sourceUrl);
+    const raster = this.options.mapRaster && canvas.id === this.options.mapRaster.canvasId
+      ? { ...this.options.mapRaster, url: this.resolveUrl(this.options.mapRaster.url, 'image') }
+      : georeferences.length ? null : this.georeferenceRaster(manifest, canvas, sourceUrl);
+    if (!georeferences.length && !raster) return;
+    this.destroyPrimaryNavMap();
+    const generation = (this.primaryNavMapGeneration || 0) + 1;
+    this.primaryNavMapGeneration = generation;
+    const { NavPlaceMap } = await import('./navplace-map.js');
+    if (generation !== this.primaryNavMapGeneration || !host.isConnected) return;
+    const saved = this.georeferenceMapState || {};
+    const selectedBaseMap = this.options.baseMaps[saved.baseMapIndex];
+    this.activePrimaryNavMap = new NavPlaceMap(host, {
+      featureCollection: {
+        type: 'FeatureCollection',
+        features: this.collectNavFeatures(manifest, canvas),
+      },
+      raster,
+      georeferences,
+      mapStyle: selectedBaseMap?.style || this.options.mapStyle,
+      baseMaps: this.options.baseMaps,
+      fullSize: true,
+      onSelectCanvas: (idx, feat) => this.selectLocation(feat || null, true),
+      onSelectFeature: (feat) => this.selectLocation(feat),
+    });
+    this.activePrimaryNavMap.rasterVisible = saved.visible ?? true;
+    this.activePrimaryNavMap.rasterOpacity = saved.opacity ?? 0.7;
+    if (this.activePrimaryNavMap.baseSelect && Number.isInteger(saved.baseMapIndex)) {
+      this.activePrimaryNavMap.baseSelect.value = String(saved.baseMapIndex);
+    }
+    this.activePrimaryNavMap.updateRasterControl();
+  }
+
+  destroyPrimaryNavMap() {
+    if (this.activePrimaryNavMap) {
+      this.georeferenceMapState = {
+        visible: this.activePrimaryNavMap.rasterVisible,
+        opacity: this.activePrimaryNavMap.rasterOpacity,
+        baseMapIndex: Number(this.activePrimaryNavMap.baseSelect?.value || 0),
+      };
+    }
+    this.primaryNavMapGeneration = (this.primaryNavMapGeneration || 0) + 1;
+    this.activePrimaryNavMap?.destroy?.();
+    this.activePrimaryNavMap = null;
   }
 
   destroyNavMap() {
@@ -1169,6 +1427,12 @@ export class IIIFViewer {
     this.canvasTimeline?.setActive(index);
     this.state.modelStats = null;
     const item = manifest.canvases[index];
+    if (this.georeferenceView !== 'image') {
+      this.georeferenceView = 'image';
+      this.destroyPrimaryNavMap();
+      this.wrapper.querySelector('[data-el="georeference-map-stage"]')?.classList.add('hidden');
+      this.wrapper.querySelector('[data-el="osd-container"]')?.classList.remove('hidden');
+    }
     if (this.transformCanvas && this.transformCanvas !== item && !this.options.persistCanvasTransform) {
       this.osdController.resetTransform();
       this.syncTransformUI();
@@ -1310,6 +1574,13 @@ export class IIIFViewer {
     if (item.externalAnnotationUrls?.length && !item.externalAnnotationsLoaded) {
       await this.loadExternalAnnotations(item, manifest);
     }
+    if (item.georeferenceAnnotations?.some((annotation) => !annotation.bodyLoaded)) {
+      try {
+        await this.loadReferencedGeoreferenceBodies(item, manifest);
+      } catch (error) {
+        console.error('Could not load georeference body:', error);
+      }
+    }
   }
 
   async loadExternalAnnotations(item, manifest) {
@@ -1325,15 +1596,18 @@ export class IIIFViewer {
           return {
             annotations: parseAnnotationItems(list, manifest.isV3),
             geographic: parseGeographicAnnotations(list, manifest.isV3, pageUrl),
+            georeferences: parseGeoreferenceAnnotations(list, manifest.isV3, pageUrl),
           };
         })
       );
 
       const newAnnos = fetched.flatMap((result) => result.annotations);
       const newGeographic = fetched.flatMap((result) => result.geographic);
-      if (newAnnos.length || newGeographic.length) {
+      const newGeoreferences = fetched.flatMap((result) => result.georeferences);
+      if (newAnnos.length || newGeographic.length || newGeoreferences.length) {
         item.annotations.push(...newAnnos);
         item.geographicAnnotations.push(...newGeographic);
+        item.georeferenceAnnotations.push(...newGeoreferences);
         if (this.state.manifest?.canvases[this.state.canvasIndex] === item) {
           const boxed = item.annotations.filter((a) => Array.isArray(a.xywh) && a.xywh.length === 4);
           if (boxed.length && item.kind === 'canvas' && (item.image.infoJsonUrl || item.image.staticUrl)) {
@@ -1349,6 +1623,11 @@ export class IIIFViewer {
     } catch (error) {
       item.externalAnnotationsLoaded = false;
       console.error('Could not load external annotations:', error);
+    }
+    try {
+      await this.loadReferencedGeoreferenceBodies(item, manifest);
+    } catch (error) {
+      console.error('Could not load georeference body:', error);
     }
   }
 
@@ -1407,17 +1686,24 @@ export class IIIFViewer {
     if (this.comparison) context.textContent = `Info: ${this.comparison.activePane === 'primary' ? 'Primary' : 'Secondary'} pane`;
     if (!manifest) return;
     const currentCanvas = manifest.canvases[index];
+    const georeferenceWarnings = (currentCanvas?.georeferenceAnnotations || [])
+      .flatMap((annotation) => annotation.warnings || []);
+    this.setGeoreferenceWarning([...new Set(georeferenceWarnings)].join(' '));
     const configuredRaster = this.options.mapRaster;
-    const mapRaster = configuredRaster && currentCanvas?.id === configuredRaster.canvasId
+    const configuredMapRaster = configuredRaster && currentCanvas?.id === configuredRaster.canvasId
       ? { ...configuredRaster, url: this.resolveUrl(configuredRaster.url, 'image') } : null;
+    const georeferenceOverlays = configuredMapRaster ? [] : this.georeferenceOverlays(manifest, currentCanvas, sourceUrl);
+    const mapRaster = configuredMapRaster || (georeferenceOverlays.length
+      ? null : this.georeferenceRaster(manifest, currentCanvas, sourceUrl));
     const navFeatures = this.collectNavFeatures(manifest, currentCanvas);
-    if (this.sidebar.activeTab === 'map' && !navFeatures.length && !mapRaster) this.destroyNavMap();
+    if (this.sidebar.activeTab === 'map' && !navFeatures.length && !mapRaster && !georeferenceOverlays.length) this.destroyNavMap();
     this.sidebar.render(manifest, currentCanvas, {
       manifestUrl: sourceUrl || '',
       modelStats: this.comparison?.activePane === 'secondary' ? this.comparison.modelStats : this.state.modelStats,
       hasRemoteSearch: search.hasRemoteSearch(),
       navFeatures,
       mapRaster,
+      georeferenceOverlays,
       temporal: (this.comparison?.activePane === 'secondary' ? this.comparison.media : this.activeMedia)?.fragment || null,
     });
   }
@@ -1442,6 +1728,13 @@ export class IIIFViewer {
     else if (status?.textContent === 'Loading IIIF manifest.') status.textContent = '';
   }
 
+  setGeoreferenceWarning(message) {
+    const box = this.wrapper.querySelector('[data-el="georeference-warning-box"]');
+    if (!box) return;
+    box.textContent = message || '';
+    box.classList.toggle('hidden', !message);
+  }
+
   setError(message) {
     this.collectionBrowser?.setError(message);
     const box = this.wrapper.querySelector('[data-el="error-box"]');
@@ -1464,6 +1757,7 @@ export class IIIFViewer {
     this.searchController?.destroy();
     this.fullscreen?.destroy();
     this.destroyNavMap();
+    this.destroyPrimaryNavMap();
     this.destroyMedia();
     this.destroySceneViewer();
     this.inspectionTools?.destroy();

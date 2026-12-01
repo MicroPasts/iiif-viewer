@@ -887,6 +887,7 @@ const viewer = new IIIFViewer('#viewer', options);</code></pre>
               <tr><td><code>assetProxyUrl</code></td><td><code>string</code></td><td><code>''</code></td><td>Prefix URL prepended to <code>encodeURIComponent(url)</code> for downstream resources when no <code>proxyRoutes</code> rule matches.</td></tr>
               <tr><td><code>dracoDecoderPath</code></td><td><code>string</code></td><td>Google CDN 1.5.7</td><td>Path/URL to Draco WASM/JS decoders for Draco-compressed <code>.glb</code> models.</td></tr>
               <tr><td><code>mapStyle</code></td><td><code>string | object</code></td><td>OpenFreeMap Liberty</td><td>MapLibre style URL or style object for the <code>navPlace</code> map.</td></tr>
+              <tr><td><code>baseMaps</code></td><td><code>Array&lt;{label, style}&gt;</code></td><td><code>[]</code></td><td>Optional named basemap styles shown in a Map control; each style is a MapLibre URL or style object.</td></tr>
               <tr><td><code>mapRaster</code></td><td><code>object | null</code></td><td><code>null</code></td><td>Optional canvas-scoped raster URL, four image-corner coordinates, opacity and attribution; shown only when enabled in the Map tab.</td></tr>
               <tr><td><code>theme</code></td><td><code>'dark' | 'light'</code></td><td><code>'dark'</code></td><td>Initial scoped theme for the viewer container.</td></tr>
               <tr><td><code>themeVars</code></td><td><code>object</code></td><td><code>{}</code></td><td>CSS custom properties (<code>--iiif-*</code>) applied inline to the host. See <a href="#customising-colours--styles">Customising Colours &amp; Styles</a>.</td></tr>
@@ -1090,6 +1091,6 @@ npm run test:e2e     # Run Playwright browser tests</code></pre>
     sections.forEach((sec) => observer.observe(sec));
   </script>
   <script type="module" src="./documentation-mermaid.js"></script>
-  <!-- Synced from README.md on 2026-11-30T14:44:25.470Z -->
+  <!-- Synced from README.md on 2026-11-30T23:55:51.314Z -->
 </body>
 </html>

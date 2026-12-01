@@ -74,6 +74,23 @@
  */
 /** @typedef {{id: string, motivation: string, text: string, target: string, xywh: number[] | null, temporal?: TemporalFragment | null}} NormalizedAnnotation */
 /** @typedef {{id: string, target: string, pageId: string, xywh: number[] | null, feature: IIIFResource}} GeographicAnnotation */
+/** @typedef {{resourceCoords: number[], geoCoords: number[], featureId: string}} GroundControlPoint */
+/**
+ * @typedef {object} GeoreferenceAnnotation
+ * @property {string} id
+ * @property {string} target
+ * @property {string} pageId
+ * @property {IIIFResource | null} selector
+ * @property {IIIFResource | null} transformation
+ * @property {GroundControlPoint[]} gcps
+ * @property {number | null} resourceWidth
+ * @property {number | null} resourceHeight
+ * @property {string} bodyRefUrl
+ * @property {boolean} bodyLoaded
+ * @property {IIIFResource} raw
+ * @property {string[]} warnings
+ * @property {boolean} usable
+ */
 /**
  * @typedef {object} NormalizedScene
  * @property {string | null} modelUrl
@@ -101,6 +118,7 @@
  * @property {NormalizedImage} image
  * @property {NormalizedAnnotation[]} annotations
  * @property {GeographicAnnotation[]} geographicAnnotations
+ * @property {GeoreferenceAnnotation[]} georeferenceAnnotations
  * @property {string[]} externalAnnotationUrls
  * @property {boolean} externalAnnotationsLoaded
  * @property {IIIFResource | null} navPlace
@@ -169,6 +187,7 @@
  * @property {string} [assetProxyUrl]
  * @property {string} [dracoDecoderPath]
  * @property {string | object} [mapStyle]
+ * @property {Array<{label: string, style: string | object}>} [baseMaps]
  * @property {MapRasterOptions | null} [mapRaster]
  * @property {ViewerTheme} [theme]
  * @property {ThemeVars} [themeVars]

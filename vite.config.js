@@ -1,12 +1,30 @@
 import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
-import { resolve } from 'path';
+import { resolve } from 'node:path';
+
+const ALLMAPS_WORKER_SOURCE_MAP = /\/\/# sourceMappingURL=[A-Za-z0-9_.-]+\.js\.map/g;
+
+function stripAllmapsWorkerSourceMaps() {
+  return {
+    name: 'strip-allmaps-worker-source-maps',
+    enforce: 'pre',
+    transform(code, id) {
+      const normalizedId = id.replaceAll('\\', '/');
+      const isAllmapsWorker = normalizedId.includes('/@allmaps/render/dist/workers/') &&
+        normalizedId.endsWith('.js');
+      const isOptimizedAllmaps = normalizedId.includes('/node_modules/.vite/deps/@allmaps_maplibre.js');
+      if (!isAllmapsWorker && !isOptimizedAllmaps) return null;
+      const cleaned = code.replace(ALLMAPS_WORKER_SOURCE_MAP, '');
+      return cleaned === code ? null : { code: cleaned, map: null };
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   if (mode === 'docs') {
     return {
       base: './',
-      plugins: [tailwindcss()],
+      plugins: [tailwindcss(), stripAllmapsWorkerSourceMaps()],
       resolve: {
         alias: { '#map-worker-url': resolve(__dirname, 'src/map-worker-url-docs.js') },
       },
@@ -39,7 +57,7 @@ export default defineConfig(({ mode }) => {
   };
 
   return {
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), stripAllmapsWorkerSourceMaps()],
     resolve: {
       alias: { '#map-worker-url': resolve(__dirname, 'src/map-worker-url.js') },
     },

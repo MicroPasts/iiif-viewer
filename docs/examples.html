@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>IIIF Viewer examples</title>
-    <script type="module" crossorigin src="./assets/examples-BGDzN54M.js"></script>
+    <script type="module" crossorigin src="./assets/examples-Bde2SlgG.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/openseadragon-1AIgNfqS.js">
-    <link rel="modulepreload" crossorigin href="./assets/index-CKJD0DCO.js">
+    <link rel="modulepreload" crossorigin href="./assets/index-DjO-UXBc.js">
     <link rel="stylesheet" crossorigin href="./assets/index-tn0RQdqM.css">
-    <link rel="stylesheet" crossorigin href="./assets/style-B5biuXvQ.css">
+    <link rel="stylesheet" crossorigin href="./assets/style-CLYt7PGk.css">
   </head>
   <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 p-6 sm:p-8 font-sans">
     <main class="max-w-6xl mx-auto space-y-4">
@@ -132,6 +132,24 @@ new IIIFViewer('#example-georeferenced-london', {
   },
 });</code></pre>
             <div id="example-map-raster"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">IIIF Georeference Annotation and warped map</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">This standalone Georeference Annotation URL is converted into a normal IIIF image canvas, then its GCPs, SVG mask and transformation are used to warp the IIIF ImageService onto a map. Use <strong>Image</strong> and <strong>Map</strong> in the viewer toolbar, then change the basemap or overlay opacity from the map controls. The source annotation, IIIF tiles and basemaps require network access.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-georeference-annotation', {
+  manifestUrl: 'https://annotations.allmaps.org/images/4af0fa9c8207b36c',
+  showUrlInput: false,
+  showSidebar: true,
+  baseMaps: [
+    { label: 'Liberty', style: 'https://tiles.openfreemap.org/styles/liberty' },
+    { label: 'Positron', style: 'https://tiles.openfreemap.org/styles/positron' },
+  ],
+});</code></pre>
+            <p class="text-xs text-slate-600 dark:text-slate-400">The annotation itself is the input resource; it contains the target ImageService, control points and resource mask. Invalid annotations remain usable in the standard Image view and display a non-blocking warning.</p>
+            <div id="example-georeference-annotation"></div>
           </div>
         </details>
 
