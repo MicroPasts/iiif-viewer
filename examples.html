@@ -132,6 +132,24 @@ new IIIFViewer('#example-georeferenced-london', {
         </details>
 
         <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">IIIF Georeference Annotation and warped map</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">This standalone Georeference Annotation URL is converted into a normal IIIF image canvas, then its GCPs, SVG mask and transformation are used to warp the IIIF ImageService onto a map. Use <strong>Image</strong> and <strong>Map</strong> in the viewer toolbar, then change the basemap or overlay opacity from the map controls. The source annotation, IIIF tiles and basemaps require network access.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-georeference-annotation', {
+  manifestUrl: 'https://annotations.allmaps.org/images/4af0fa9c8207b36c',
+  showUrlInput: false,
+  showSidebar: true,
+  baseMaps: [
+    { label: 'Liberty', style: 'https://tiles.openfreemap.org/styles/liberty' },
+    { label: 'Positron', style: 'https://tiles.openfreemap.org/styles/positron' },
+  ],
+});</code></pre>
+            <p class="text-xs text-slate-600 dark:text-slate-400">The annotation itself is the input resource; it contains the target ImageService, control points and resource mask. Invalid annotations remain usable in the standard Image view and display a non-blocking warning.</p>
+            <div id="example-georeference-annotation"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
           <summary class="cursor-pointer font-semibold">Geographic annotation on a map</summary>
           <div class="space-y-3 pt-3">
             <p class="text-sm">Open the Map tab and select the location to focus the annotated image fragment. The map shows the geographic feature, not a georeferenced image overlay. The IIIF Cookbook manifest, image and basemap require network access.</p>
@@ -502,6 +520,14 @@ new IIIFViewer('#example-scale', {
           mapRaster: { canvasId: 'https://example.org/canvas/raster', url: rasterImage,
             coordinates: [[-0.2, 51.55], [-0.05, 51.55], [-0.05, 51.48], [-0.2, 51.48]], opacity: 0.7 },
         },
+        'example-georeference-annotation': {
+          manifestUrl: 'https://annotations.allmaps.org/images/4af0fa9c8207b36c',
+          showUrlInput: false, showSidebar: true,
+          baseMaps: [
+            { label: 'Liberty', style: 'https://tiles.openfreemap.org/styles/liberty' },
+            { label: 'Positron', style: 'https://tiles.openfreemap.org/styles/positron' },
+          ],
+        },
         'example-geographic-annotation': {
           manifestUrl: 'https://iiif.io/api/cookbook/recipe/0139-geolocate-canvas-fragment/manifest.json',
           showSidebar: true,
@@ -543,7 +569,7 @@ new IIIFViewer('#example-scale', {
       };
 
       const groups = [
-        { title: 'Explore content', ids: ['example-collection', 'example-geographic-annotation', 'example-georeferenced-london', 'example-map-raster', 'example-timeline', 'example-wellcome-timeline', 'example-timeline-scrubber', 'example-media'] },
+        { title: 'Explore content', ids: ['example-collection', 'example-geographic-annotation', 'example-georeference-annotation', 'example-georeferenced-london', 'example-map-raster', 'example-timeline', 'example-wellcome-timeline', 'example-timeline-scrubber', 'example-media'] },
         { title: 'Inspect and compare', ids: ['example-side-by-side', 'example-orientation', 'example-inspector', 'example-scale', 'example-rosetta-scale', 'example-measurement', 'example-download'] },
         { title: 'Configure the viewer', ids: ['example-configuration', 'example-kiosk', 'example-colours', 'example-no-url', 'example-no-drop', 'example-minimal', 'example-resizable-sidebar', 'example-sidebar-tabs', 'example-no-external-viewers'] },
       ];
@@ -621,21 +647,56 @@ new IIIFViewer('#example-scale', {
         });
       }
 
-      if (requested && Object.hasOwn(exampleOptions, requested)) {
-        const details = document.getElementById(requested).closest('details');
+      const layout = document.createElement('div');
+      layout.className = 'grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]';
+      const navigation = document.createElement('nav');
+      navigation.className = 'space-y-5 lg:sticky lg:top-6';
+      navigation.setAttribute('aria-label', 'Example selection');
+      const preview = document.createElement('section');
+      preview.className = 'min-w-0 space-y-4';
+      preview.setAttribute('aria-live', 'polite');
+      gallery.className = 'min-w-0';
+      gallery.append(layout);
+      layout.append(navigation, preview);
+
+      let activeId = '';
+      const activate = (id, pushHistory = false) => {
+        if (!Object.hasOwn(exampleOptions, id)) return;
+        if (activeId && activeId !== id) {
+          const previous = document.getElementById(activeId).closest('details');
+          previous.open = false;
+          previous.hidden = true;
+          document.getElementById('configuration-examples').append(previous);
+        }
+        const details = document.getElementById(id).closest('details');
+        activeId = id;
+        navigation.querySelectorAll('[data-example-id]').forEach((link) =>
+          link.setAttribute('aria-current', String(link.dataset.exampleId === id)));
+        preview.replaceChildren(details);
+        details.hidden = false;
+        details.className = 'min-w-0 rounded-xl border border-slate-300 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900';
+        details.querySelector('summary').className = 'border-b border-slate-200 px-5 py-4 text-lg font-bold dark:border-slate-800';
+        details.querySelector(':scope > div').className = 'space-y-4 p-4 sm:p-5';
+        details.open = true;
         const title = details.querySelector('summary').textContent;
         heading.textContent = title;
         document.title = `${title} - IIIF Viewer examples`;
-        intro.textContent = 'Close the example to release its viewer; open it again to restart. Some resources require network access and CORS.';
-        details.hidden = false;
-        details.open = true;
+        intro.textContent = details.querySelector('p').textContent;
+        if (pushHistory) history.pushState({ example: id }, '', `?example=${encodeURIComponent(id)}`);
+        wrapCode(details);
+      };
 
+      const wrapCode = (details) => {
         const pre = details.querySelector('pre');
+        if (!pre || pre.parentElement?.matches('[data-example-code]')) return;
         const codeDetails = document.createElement('details');
+        codeDetails.className = 'rounded-lg border border-slate-300 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-950';
+        codeDetails.dataset.exampleCode = '';
         const summary = document.createElement('summary');
-        summary.className = 'cursor-pointer font-semibold';
+        summary.className = 'cursor-pointer text-sm font-semibold';
         summary.textContent = 'Show example code';
         pre.before(codeDetails);
+        pre.className = 'mt-3 max-h-80 overflow-auto rounded bg-slate-900 p-3 text-xs text-white';
         codeDetails.append(summary, pre);
         const copy = document.createElement('button');
         copy.type = 'button';
@@ -653,40 +714,40 @@ new IIIFViewer('#example-scale', {
           }
         });
         codeDetails.append(copy, status);
-      } else {
-        if (requested) {
-          const error = document.getElementById('example-error');
-          error.hidden = false;
-          error.textContent = 'That example was not found. Choose an example from the gallery.';
+      };
+
+      for (const group of groups) {
+        const section = document.createElement('section');
+        section.className = 'rounded-xl border border-slate-300 bg-white p-3 dark:border-slate-700 dark:bg-slate-900';
+        const title = document.createElement('h2');
+        title.className = 'px-2 pb-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400';
+        title.textContent = group.title;
+        section.append(title);
+        for (const id of group.ids) {
+          const details = document.getElementById(id).closest('details');
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.dataset.exampleId = id;
+          button.className = 'block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 aria-current:bg-purple-600 aria-current:text-white dark:hover:bg-slate-800';
+          button.textContent = details.querySelector('summary').textContent;
+          button.addEventListener('click', () => activate(id, true));
+          section.append(button);
         }
-        for (const group of groups) {
-          const section = document.createElement('section');
-          const title = document.createElement('h2');
-          title.className = 'text-lg font-bold mb-3';
-          title.textContent = group.title;
-          const cards = document.createElement('div');
-          cards.className = 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3';
-          for (const id of group.ids) {
-            const details = document.getElementById(id).closest('details');
-            const card = document.createElement('a');
-            card.href = `./examples.html?example=${encodeURIComponent(id)}`;
-            card.className = 'block rounded-lg border border-slate-300 bg-white p-4 hover:border-purple-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-500 dark:border-slate-700 dark:bg-slate-900';
-            const label = document.createElement('h3');
-            label.className = 'font-semibold underline';
-            label.textContent = details.querySelector('summary').textContent;
-            const description = document.createElement('p');
-            description.className = 'mt-2 text-sm text-slate-600 dark:text-slate-300';
-            description.textContent = details.querySelector('p').textContent.split(/(?<=[.!?])\s/)[0];
-            card.append(label, description);
-            cards.append(card);
-          }
-          section.append(title, cards);
-          gallery.append(section);
-        }
-        const integrations = document.createElement('section');
-        integrations.innerHTML = '<h2 class="text-lg font-bold mb-3">Integrate</h2><ul class="flex flex-wrap gap-4"><li><a class="underline" href="./shadow-demo.html">Shadow DOM isolation</a></li><li><a class="underline" href="./auth-demo.html">Authorization</a></li><li><a class="underline" href="./examples/bootstrap.html">Bootstrap</a></li></ul>';
-        gallery.append(integrations);
+        navigation.append(section);
       }
+      const integrations = document.createElement('section');
+      integrations.className = 'rounded-xl border border-slate-300 bg-white p-4 text-sm dark:border-slate-700 dark:bg-slate-900';
+      integrations.innerHTML = '<h2 class="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Integrate</h2><ul class="space-y-2"><li><a class="underline" href="./shadow-demo.html">Shadow DOM isolation</a></li><li><a class="underline" href="./auth-demo.html">Authorization</a></li><li><a class="underline" href="./examples/bootstrap.html">Bootstrap</a></li></ul>';
+      navigation.append(integrations);
+
+      const initial = requested && Object.hasOwn(exampleOptions, requested) ? requested : groups[0].ids[0];
+      if (requested && !Object.hasOwn(exampleOptions, requested)) {
+        const error = document.getElementById('example-error');
+        error.hidden = false;
+        error.textContent = 'That example was not found. Showing the first example instead.';
+      }
+      activate(initial);
+      window.addEventListener('popstate', (event) => activate(event.state?.example || initial));
     </script>
   </body>
 </html>
