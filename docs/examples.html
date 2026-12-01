@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>IIIF Viewer examples</title>
-    <script type="module" crossorigin src="./assets/examples-Cu90JQ38.js"></script>
+    <script type="module" crossorigin src="./assets/examples-BE5ItPe5.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/openseadragon-1AIgNfqS.js">
     <link rel="modulepreload" crossorigin href="./assets/index-DCe_sMiR.js">
     <link rel="stylesheet" crossorigin href="./assets/index-tn0RQdqM.css">
@@ -74,7 +74,7 @@
           <div class="space-y-3 pt-3">
             <p class="text-sm">The viewer opens in a page-filling kiosk view. With the viewer focused, press Ctrl+Alt+K to switch to maintenance mode and back; after two minutes of inactivity it resets to the starting image. Browser or operating system kiosk controls are required to prevent leaving the page or exiting fullscreen.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-kiosk', {
-  manifestUrl: './examples/rosetta-stone-manifest.json',
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/rosetta-stone-manifest.json',
   showSidebar: false,
   kiosk: { shortcut: 'Ctrl+Alt+K', inactivityMs: 120000 },
 });</code></pre>
@@ -85,11 +85,11 @@
         <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
           <summary class="cursor-pointer font-semibold">Georeferenced London aerial imagery</summary>
           <div class="space-y-3 pt-3">
-            <p class="text-sm">Open Map and enable Show raster overlay to compare real aerial imagery of central London with the basemap. Expand the map and adjust Overlay opacity to compare the layers. The <a class="underline" href="./examples/georeferenced-london-manifest.json">example IIIF manifest</a> includes the image and its geographic footprint; the four image corners are supplied separately below. Imagery and basemap require network access.</p>
+            <p class="text-sm">Open Map and enable Show raster overlay to compare real aerial imagery of central London with the basemap. Expand the map and adjust Overlay opacity to compare the layers. The <a class="underline" href="https://micropasts.github.io/iiif-viewer/examples/georeferenced-london-manifest.json">example IIIF manifest</a> includes the image and its geographic footprint; the four image corners are supplied separately below. Imagery and basemap require network access.</p>
             <p class="text-sm">Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community. The 2048 × 1536 image is an Esri World Imagery export in EPSG:3857 with extent <code>[-20000, 6707000, -6000, 6717500]</code> metres. The corners below are that extent transformed to longitude and latitude; imagery may change as the service is updated.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>const imageUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-20000,6707000,-6000,6717500&amp;bboxSR=3857&amp;imageSR=3857&amp;size=2048,1536&amp;format=jpg&amp;f=image';
 new IIIFViewer('#example-georeferenced-london', {
-  manifestUrl: './examples/georeferenced-london-manifest.json',
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/georeferenced-london-manifest.json',
   showSidebar: true,
   mapRaster: {
     canvasId: 'https://micropasts.github.io/iiif-viewer/examples/georeferenced-london/canvas',
@@ -119,14 +119,14 @@ new IIIFViewer('#example-georeferenced-london', {
     items: [{
       type: 'Canvas', id: 'https://example.org/canvas/raster', width: 600, height: 400,
       items: [{ items: [{ motivation: 'painting', body: {
-        type: 'Image', id: './examples/images/overlay-example.png'
-      } }] }],
+        type: 'Image', id: 'https://micropasts.github.io/iiif-viewer//examples/images/overlay-example.png'
+      } }] }],  
     }],
   },
   showSidebar: true,
   mapRaster: {
     canvasId: 'https://example.org/canvas/raster',
-    url: './examples/images/overlay-example.png',
+    url: 'https://micropasts.github.io/iiif-viewer/examples/images/overlay-example.png',
     coordinates: [[-0.2, 51.55], [-0.05, 51.55], [-0.05, 51.48], [-0.2, 51.48]],
     opacity: 0.7,
   },
@@ -170,9 +170,9 @@ new IIIFViewer('#example-georeferenced-london', {
           <div class="space-y-3 pt-3">
             <p class="text-sm">Select Sample volumes, then choose a manifest. Use the breadcrumbs to go back and the Collections button to reopen the browser. The Caryatid image is served by the British Museum; audio and video samples require an internet connection.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-collection', {
-  manifestUrl: './examples/collection.json',
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/collection.json',
   proxyRoutes: {
-    'https://micropasts.github.io/iiif-viewer/examples/': new URL('./examples/', window.location.href).href,
+    'https://micropasts.github.io/iiif-viewer/examples/': 'https://micropasts.github.io/iiif-viewer/examples/',
   },
   showUrlInput: false,
   showSidebar: false,
@@ -227,7 +227,7 @@ new IIIFViewer('#example-georeferenced-london', {
             <p class="text-sm">Use the filmstrip to switch between a short video and an audio clip. Open Info, then select an Index entry or a time in Notes to seek without starting playback. Use the player controls to play, seek or make the video fullscreen, and Playback options for volume, speed and video captions.</p>
             <p class="text-sm">Media samples are from <a class="underline" href="https://developer.mozilla.org/en-US/docs/Web/HTML/Element/video">MDN's public-domain examples</a> and require an internet connection. Playback and caption rendering depend on your browser.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-media', {
-  manifestUrl: './examples/media-manifest.json',
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/media-manifest.json',
   showUrlInput: false,
   showSidebar: true,
 });</code></pre>
@@ -240,7 +240,7 @@ new IIIFViewer('#example-georeferenced-london', {
           <div class="space-y-3 pt-3">
             <p class="text-sm">Choose an accent to update this viewer without changing the rest of the page. Default restores the viewer's theme colours. Try the page theme toggle too; custom colours stay in place in both themes. Check that your chosen colours have sufficient contrast.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>const viewer = new IIIFViewer('#example-colours', {
-  manifestUrl: './examples/caryatid-manifest.json',
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/caryatid-manifest.json',
   themeVars: { '--iiif-accent': '#b45309', '--iiif-accent-hover': '#92400e' },
 });
 
@@ -261,7 +261,7 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
           <div class="space-y-3 pt-3">
             <p class="text-sm">The URL input and Load button are hidden, but dropping a manifest link still works.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-no-url', {
-  manifestUrl: './examples/caryatid-manifest.json',
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/caryatid-manifest.json',
   showUrlInput: false,
 });</code></pre>
             <div id="example-no-url"></div>
@@ -273,7 +273,7 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
           <div class="space-y-3 pt-3">
             <p class="text-sm">The URL bar remains available, but dropping a manifest link does not load it.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-no-drop', {
-  manifestUrl: './examples/caryatid-manifest.json',
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/caryatid-manifest.json',
   allowManifestDrop: false,
 });</code></pre>
             <div id="example-no-drop"></div>
@@ -285,7 +285,7 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
           <div class="space-y-3 pt-3">
             <p class="text-sm">The URL bar and manifest drops are disabled, and the sidebar starts closed. The Info button can still open it.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-minimal', {
-  manifestUrl: './examples/caryatid-manifest.json',
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/caryatid-manifest.json',
   showUrlInput: false,
   allowManifestDrop: false,
   showSidebar: false,
@@ -299,7 +299,7 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
           <div class="space-y-3 pt-3">
             <p class="text-sm">On desktop, drag the divider at the left of the Info panel to change its width. You can also use its keyboard controls or open Panel width at the bottom for narrower, wider and reset buttons. On narrow screens the panel remains an overlay.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-resizable-sidebar', {
-  manifestUrl: './examples/caryatid-manifest.json',
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/caryatid-manifest.json',
   showSidebar: true,
   resizableSidebar: true,
 });</code></pre>
@@ -312,7 +312,7 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
           <div class="space-y-3 pt-3">
             <p class="text-sm">Show only the information sections your audience needs. This example keeps Metadata and Search; the other tabs are omitted.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-sidebar-tabs', {
-  manifestUrl: './examples/caryatid-manifest.json',
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/caryatid-manifest.json',
   showSidebar: true,
   sidebarTabs: ['metadata', 'search'],
 });</code></pre>
@@ -325,7 +325,7 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
           <div class="space-y-3 pt-3">
             <p class="text-sm">The Metadata tab remains available without links to external IIIF tools.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-no-external-viewers', {
-  manifestUrl: './examples/caryatid-manifest.json',
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/caryatid-manifest.json',
   externalViewers: false,
 });</code></pre>
             <div id="example-no-external-viewers"></div>
@@ -364,7 +364,7 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
           <div class="space-y-3 pt-3">
             <p class="text-sm">Open Inspector to explore the loaded manifest or current canvas as a collapsible tree or syntax-highlighted JSON. Copy or download the selected resource; navigate between canvases to update the canvas view.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-inspector', {
-  manifestUrl: './examples/caryatid-manifest.json',
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/caryatid-manifest.json',
   showUrlInput: false,
   showSidebar: false,
   inspector: true,
@@ -389,7 +389,7 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
     },
     items: [{ items: [{
       motivation: 'painting', target: 'https://example.org/scale-demo/canvas',
-      body: { type: 'Image', id: './examples/images/scale-demo.svg' },
+      body: { type: 'Image', id: 'https://micropasts.github.io/iiif-viewer/examples/images/scale-demo.svg' },
     }] }],
   }],
 };
@@ -407,7 +407,7 @@ new IIIFViewer('#example-scale', {
             <p class="text-sm">Compare the Rosetta Stone with familiar objects using the zebra scale. Open Ruler, enter <code>0.36</code> millimetres per image pixel and select Apply scale. Then select Hide settings and Compare size to choose an object.</p>
             <p class="text-sm">This approximate scale uses the museum's stated maximum height of 1123 mm and the stone's height in this image. Perspective, depth and the irregular outline limit its accuracy; it is not suitable for precise measurement. Alternatively, draw a vertical calibration line spanning the stone's full height and enter 1123 mm. The image requires network access.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-rosetta-scale', {
-  manifestUrl: './examples/rosetta-stone-manifest.json',
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/rosetta-stone-manifest.json',
   showUrlInput: false, allowManifestDrop: false,
   showSidebar: false, physicalRuler: true,
 });</code></pre>
@@ -420,7 +420,7 @@ new IIIFViewer('#example-scale', {
           <div class="space-y-3 pt-3">
             <p class="text-sm">Open Measure, choose point-to-point, polyline or area, then select Start and click points on the image. Select Finish for a polyline or area; Escape cancels a drawing. Results are in image pixels unless a physical scale is available. Open Ruler to calibrate a known distance and compare a zebra scale bar and familiar objects. A photograph of a three-dimensional object does not generally have a uniform physical scale.</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-measurement', {
-  manifestUrl: './examples/caryatid-manifest.json',
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/caryatid-manifest.json',
   showUrlInput: false,
   allowManifestDrop: false,
   showSidebar: false,
@@ -436,7 +436,7 @@ new IIIFViewer('#example-scale', {
           <div class="space-y-3 pt-3">
             <p class="text-sm">Enable a size-selectable full-image download. The image provider's rights and size restrictions still apply. The British Museum's policies are restrictive...</p>
             <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-download', {
-  manifestUrl: './examples/caryatid-manifest.json',
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/caryatid-manifest.json',
   showUrlInput: false,
   allowManifestDrop: false,
   physicalRuler: true,
