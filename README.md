@@ -407,9 +407,12 @@ the public types against TypeScript consumer examples.
 
 ### UMD Script Tag
 
-The UMD bundle includes its runtime dependencies and does not require separate
-OpenSeadragon or Three.js scripts. Copy `dist/iiif-viewer.umd.cjs` from the
-installed package to your server and serve it with a JavaScript MIME type.
+The UMD bundle expects the browser globals `OpenSeadragon` and `maplibregl`, so it
+is smaller than a fully bundled script and can share these dependencies with
+other code on the page. Three.js and Allmaps remain bundled because their
+current module structures do not provide compatible drop-in globals. Copy
+`dist/iiif-viewer.umd.cjs` from the installed package to your server and serve
+it with a JavaScript MIME type.
 
 ```html
 <!doctype html>
@@ -420,8 +423,18 @@ installed package to your server and serve it with a JavaScript MIME type.
 </head>
 <body>
   <div id="viewer"></div>
-  <script src="/assets/iiif-viewer.umd.cjs"></script>
-  <script>
+  <link rel="stylesheet" href="/node_modules/maplibre-gl/dist/maplibre-gl.css">
+  <script src="/node_modules/openseadragon/build/openseadragon/openseadragon.min.js"></script>
+  <script type="module">
+    import * as maplibregl from '/node_modules/maplibre-gl/dist/maplibre-gl.mjs';
+    window.maplibregl = maplibregl;
+    await new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = '/assets/iiif-viewer.umd.cjs';
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.append(script);
+    });
     const viewer = new window.IIIFViewer.IIIFViewer('#viewer', {
       manifestUrl: 'https://iiif.io/api/cookbook/recipe/0001-mvm-image/manifest.json',
       height: '680px',
@@ -431,6 +444,12 @@ installed package to your server and serve it with a JavaScript MIME type.
 </body>
 </html>
 ```
+
+The npm/ES-module route requires no script-tag globals: `openseadragon`,
+`maplibre-gl`, `three`, and `@allmaps/maplibre` are declared dependencies and
+resolved by the application's package manager and bundler. Pin or otherwise
+coordinate the OpenSeadragon and MapLibre versions with this package when using
+the UMD build.
 
 The page and assets must be served over HTTP(S); the manifest and image servers
 must permit cross-origin requests. No separate viewer stylesheet is required.

@@ -60,9 +60,9 @@ export default defineConfig(({ mode }) => {
 
   const umd = mode === 'library-umd';
   const external = (id) => {
-    if (umd || id.includes('?')) return false;
-    return /^(openseadragon|three|maplibre-gl)(\/|$)/.test(id) ||
-      id.startsWith('@allmaps/');
+    if (id.includes('?')) return false;
+    if (umd) return /^(openseadragon|maplibre-gl)(\/|$)/.test(id);
+    return /^(openseadragon|three|maplibre-gl)(\/|$)/.test(id) || id.startsWith('@allmaps/');
   };
 
   return {
@@ -96,6 +96,12 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         onwarn: ignoreUpstreamZodAnnotationWarnings,
         external,
+        output: {
+          globals: umd ? {
+            'maplibre-gl': 'maplibregl',
+            openseadragon: 'OpenSeadragon',
+          } : undefined,
+        },
       },
     },
   };

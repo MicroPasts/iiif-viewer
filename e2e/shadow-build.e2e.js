@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { installBuildDependencies } from './build-dependencies.js';
+import { installBuildDependencies, installUmdBuildDependencies } from './build-dependencies.js';
 
 test.skip(!process.env.RUN_BUILD_E2E, 'Run npm run build and set RUN_BUILD_E2E=1.');
 
@@ -13,13 +13,13 @@ for (const format of ['ES module', 'UMD']) {
     }));
     const before = await hostStyles();
     if (format === 'UMD') {
-      expect(await page.evaluate(() => [window.OpenSeadragon, window.THREE])).toEqual([undefined, undefined]);
+      await installUmdBuildDependencies(page);
       await page.route('**/dist/iiif-viewer.umd.cjs', async (route) => {
         const response = await route.fetch();
         await route.fulfill({ response, headers: { ...response.headers(), 'content-type': 'text/javascript' } });
       });
       await page.addScriptTag({ url: '/dist/iiif-viewer.umd.cjs' });
-      expect(await page.evaluate(() => [window.OpenSeadragon, window.THREE])).toEqual([undefined, undefined]);
+      expect(await page.evaluate(() => [Boolean(window.OpenSeadragon), Boolean(window.maplibregl)])).toEqual([true, true]);
     }
     await page.evaluate(async (bundleFormat) => {
       const Viewer = bundleFormat === 'UMD'

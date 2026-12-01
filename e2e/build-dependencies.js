@@ -14,3 +14,12 @@ export async function installBuildDependencies(page) {
     },
   }) });
 }
+
+export async function installUmdBuildDependencies(page) {
+  await page.addScriptTag({ url: '/node_modules/openseadragon/build/openseadragon/openseadragon.min.js' });
+  await page.addScriptTag({
+    type: 'module',
+    content: "import * as maplibregl from '/node_modules/maplibre-gl/dist/maplibre-gl.mjs'; window.maplibregl = maplibregl;",
+  });
+  await page.waitForFunction(() => Boolean(window.OpenSeadragon && window.maplibregl));
+}

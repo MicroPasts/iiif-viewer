@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { installBuildDependencies } from './build-dependencies.js';
+import { installBuildDependencies, installUmdBuildDependencies } from './build-dependencies.js';
 
 test.skip(!process.env.RUN_BUILD_E2E, 'Run npm run build and npm run build:docs, then set RUN_BUILD_E2E=1.');
 test.use({ baseURL: process.env.BUILD_E2E_URL || 'http://127.0.0.1:46781' });
@@ -34,6 +34,7 @@ for (const build of ['docs', 'library', 'UMD']) {
     } else {
       if (build === 'library') await installBuildDependencies(page);
       if (build === 'UMD') {
+        await installUmdBuildDependencies(page);
         await page.route('**/dist/iiif-viewer.umd.cjs', async (route) => {
           const response = await route.fetch();
           await route.fulfill({ response, headers: { ...response.headers(), 'content-type': 'text/javascript' } });
