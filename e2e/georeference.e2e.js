@@ -18,9 +18,9 @@ const annotation = {
   body: {
     type: 'FeatureCollection', transformation: { type: 'thinPlateSpline' },
     features: [
-      { properties: { resourceCoords: [0, 0] }, geometry: { type: 'Point', coordinates: [-0.2, 51.55] } },
-      { properties: { resourceCoords: [100, 0] }, geometry: { type: 'Point', coordinates: [-0.1, 51.55] } },
-      { properties: { resourceCoords: [0, 100] }, geometry: { type: 'Point', coordinates: [-0.2, 51.45] } },
+      { type: 'Feature', properties: { resourceCoords: [0, 0] }, geometry: { type: 'Point', coordinates: [-0.2, 51.55] } },
+      { type: 'Feature', properties: { resourceCoords: [100, 0] }, geometry: { type: 'Point', coordinates: [-0.1, 51.55] } },
+      { type: 'Feature', properties: { resourceCoords: [0, 100] }, geometry: { type: 'Point', coordinates: [-0.2, 51.45] } },
     ],
   },
 };
@@ -106,9 +106,13 @@ test('loads the warped map chunk from the production library build', async ({ pa
   await viewer.getByLabel('Choose basemap').selectOption({ label: 'Positron' });
   await viewer.getByRole('checkbox', { name: 'Show georeferenced overlay' }).check();
   await expect(viewer.locator('[data-map-error]')).toBeEmpty();
+  await viewer.getByLabel('Choose basemap').selectOption({ label: 'Liberty' });
+  await expect(viewer.locator('[data-map-error]')).toBeEmpty();
+  await expect.poll(async () => viewer.locator('[data-map-error]').textContent()).toBe('');
   await expect.poll(async () => page.evaluate(() => performance.getEntriesByType('resource')
-    .some((entry) => entry.name.includes('/dist/dist-') &&
-      entry.name.endsWith('.js')))).toBe(true);
+    .some((entry) => entry.name.includes('/@allmaps_maplibre.js')))).toBe(true);
+  expect(await page.evaluate(() => performance.getEntriesByType('resource')
+    .some((entry) => entry.name.includes('/dist/dist-')))).toBe(false);
 });
 
 test('switches examples without repeating the selected description', async ({ page }) => {
