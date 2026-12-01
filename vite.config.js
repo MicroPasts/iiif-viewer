@@ -97,6 +97,10 @@ export default defineConfig(({ mode }) => {
         onwarn: ignoreUpstreamZodAnnotationWarnings,
         external,
         output: {
+          assetFileNames: (assetInfo) =>
+            assetInfo.names.some((name) => name.endsWith('.css'))
+              ? '[name][extname]'
+              : 'assets/[name]-[hash][extname]',
           globals: umd ? {
             'maplibre-gl': 'maplibregl',
             openseadragon: 'OpenSeadragon',
