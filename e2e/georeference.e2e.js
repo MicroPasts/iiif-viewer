@@ -126,3 +126,18 @@ test('switches examples without repeating the selected description', async ({ pa
   await expect(preview.getByText('This standalone Georeference Annotation URL', { exact: false })).toHaveCount(1);
   await expect(intro).toHaveText('Choose an example from the left to switch the live preview. The code is available below each example.');
 });
+
+test('uses a closed example drawer above the fold on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/examples.html?example=example-georeference-annotation');
+  const preview = page.locator('#examples-gallery > div > section');
+  const navigation = page.locator('#examples-mobile-navigation');
+  const previewBox = await preview.boundingBox();
+  expect(previewBox.y).toBeLessThan(200);
+  await expect(navigation).toHaveCSS('transform', /matrix\(1, 0, 0, 1, -/);
+  await page.getByRole('button', { name: 'Browse examples' }).click();
+  await expect(navigation).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
+  await navigation.locator('[data-example-id="example-map-raster"]').click();
+  await expect(page.locator('#examples-heading')).toHaveText('Raster overlay and fullscreen map');
+  await expect(page.getByRole('button', { name: 'Browse examples' })).toHaveAttribute('aria-expanded', 'false');
+});
