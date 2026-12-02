@@ -265,6 +265,33 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
         </details>
 
         <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Configure image filters</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Choose which image filters appear in the toolbar, or turn filtering off completely. Changes remount the viewer so the generated configuration matches the controls shown.</p>
+            <fieldset class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+              <legend class="mb-2 font-semibold">Filter toolbar</legend>
+              <label><input type="checkbox" data-filter-enabled checked /> Enable image filters</label>
+            </fieldset>
+            <fieldset class="grid grid-cols-2 gap-x-5 gap-y-2 text-sm sm:grid-cols-3" data-filter-options>
+              <legend class="mb-2 font-semibold">Available controls</legend>
+              <label><input type="checkbox" data-filter-control="brightness" checked /> Brightness</label>
+              <label><input type="checkbox" data-filter-control="contrast" checked /> Contrast</label>
+              <label><input type="checkbox" data-filter-control="saturation" checked /> Saturation</label>
+              <label><input type="checkbox" data-filter-control="hue" checked /> Hue</label>
+              <label><input type="checkbox" data-filter-control="sepia" checked /> Sepia</label>
+              <label><input type="checkbox" data-filter-control="blur" checked /> Blur</label>
+              <label><input type="checkbox" data-filter-control="opacity" checked /> Opacity</label>
+              <label><input type="checkbox" data-filter-control="gamma" checked /> Gamma</label>
+              <label><input type="checkbox" data-filter-control="sharpen" checked /> Sharpen</label>
+              <label><input type="checkbox" data-filter-control="grayscale" checked /> Grayscale</label>
+              <label><input type="checkbox" data-filter-control="invert" checked /> Invert</label>
+            </fieldset>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code></code></pre>
+            <div id="example-image-filters"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
           <summary class="cursor-pointer font-semibold">Disable manifest drops</summary>
           <div class="space-y-3 pt-3">
             <p class="text-sm">The URL bar remains available, but dropping a manifest link does not load it.</p>
@@ -550,6 +577,7 @@ new IIIFViewer('#example-scale', {
         'example-media': { manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/media-manifest.json', showUrlInput: false, showSidebar: true },
         'example-colours': { showSidebar: true, themeVars: colourPresets.amber },
         'example-no-url': { showUrlInput: false },
+        'example-image-filters': { showSidebar: false },
         'example-no-drop': { allowManifestDrop: false },
         'example-minimal': {
           showUrlInput: false,
@@ -571,7 +599,7 @@ new IIIFViewer('#example-scale', {
       const groups = [
         { title: 'Explore content', ids: ['example-collection', 'example-geographic-annotation', 'example-georeference-annotation', 'example-georeferenced-london', 'example-map-raster', 'example-timeline', 'example-wellcome-timeline', 'example-timeline-scrubber', 'example-media'] },
         { title: 'Inspect and compare', ids: ['example-side-by-side', 'example-orientation', 'example-inspector', 'example-scale', 'example-rosetta-scale', 'example-measurement', 'example-download'] },
-        { title: 'Configure the viewer', ids: ['example-configuration', 'example-kiosk', 'example-colours', 'example-no-url', 'example-no-drop', 'example-minimal', 'example-resizable-sidebar', 'example-sidebar-tabs', 'example-no-external-viewers'] },
+        { title: 'Configure the viewer', ids: ['example-configuration', 'example-image-filters', 'example-kiosk', 'example-colours', 'example-no-url', 'example-no-drop', 'example-minimal', 'example-resizable-sidebar', 'example-sidebar-tabs', 'example-no-external-viewers'] },
       ];
       const requested = new URLSearchParams(location.search).get('example');
       const gallery = document.getElementById('examples-gallery');
@@ -583,24 +611,33 @@ new IIIFViewer('#example-scale', {
         const details = container.closest('details');
         let exampleViewer;
         details.hidden = true;
+        const filterEnabled = details.querySelector('[data-filter-enabled]');
+        const filterControls = [...details.querySelectorAll('[data-filter-control]')];
         const controls = details.querySelectorAll('[data-option], [data-configuration-select], [data-configuration-logo]');
         const configuration = () => {
           const settings = Object.fromEntries([...details.querySelectorAll('[data-option]')].map((control) => [control.dataset.option, control.checked]));
-          if (!controls.length) return settings;
-          if (settings.externalViewers) delete settings.externalViewers;
-          const tabs = details.querySelector('[data-configuration-select="sidebarTabs"]').value;
-          if (tabs !== 'all') settings.sidebarTabs = tabs === 'metadata' ? ['metadata'] : ['metadata', 'search'];
-          const accent = details.querySelector('[data-configuration-select="accent"]').value;
-          if (accent !== 'default') settings.themeVars = colourPresets[accent];
-          if (details.querySelector('[data-configuration-logo]').checked) {
-            settings.logo = { src: 'https://micropasts.github.io/iiif-viewer/examples/images/MP_SOCIALMEDIA.webp', alt: 'MicroPasts' };
+          if (!controls.length && !filterEnabled) return settings;
+          if (controls.length) {
+            if (settings.externalViewers) delete settings.externalViewers;
+            const tabsControl = details.querySelector('[data-configuration-select="sidebarTabs"]');
+            const tabs = tabsControl?.value || 'all';
+            if (tabs !== 'all') settings.sidebarTabs = tabs === 'metadata' ? ['metadata'] : ['metadata', 'search'];
+            const accent = details.querySelector('[data-configuration-select="accent"]')?.value || 'default';
+            if (accent !== 'default') settings.themeVars = colourPresets[accent];
+            if (details.querySelector('[data-configuration-logo]')?.checked) {
+              settings.logo = { src: 'https://micropasts.github.io/iiif-viewer/examples/images/MP_SOCIALMEDIA.webp', alt: 'MicroPasts' };
+            }
+          }
+          if (filterEnabled) {
+            const selected = filterControls.filter((control) => control.checked).map((control) => control.dataset.filterControl);
+            settings.imageFilters = filterEnabled.checked ? { controls: selected } : false;
           }
           return settings;
         };
         const updateCode = () => {
-          if (!controls.length) return;
+          if (!controls.length && !filterEnabled) return;
           const settings = Object.entries(configuration()).map(([key, value]) => `  ${key}: ${JSON.stringify(value)},`).join('\n');
-          details.querySelector('code').textContent = `new IIIFViewer('#example-configuration', {\n  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/caryatid-manifest.json',\n${settings}\n});`;
+          details.querySelector('code').textContent = `new IIIFViewer('#${id}', {\n  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/caryatid-manifest.json',\n${settings}\n});`;
         };
         const mount = () => {
           exampleViewer = new IIIFViewer(container, { manifestUrl: exampleManifest, ...options, ...configuration(), theme });
@@ -626,6 +663,16 @@ new IIIFViewer('#example-scale', {
             }
           }
         }));
+        [...filterControls, filterEnabled].filter(Boolean).forEach((control) => control.addEventListener('change', () => {
+          const fieldset = details.querySelector('[data-filter-options]');
+          if (fieldset) fieldset.disabled = !filterEnabled.checked;
+          updateCode();
+          if (exampleViewer) {
+            unmount();
+            mount();
+          }
+        }));
+        if (filterEnabled) details.querySelector('[data-filter-options]').disabled = !filterEnabled.checked;
         updateCode();
         if (id === 'example-colours') {
           const buttons = details.querySelectorAll('[data-colour]');

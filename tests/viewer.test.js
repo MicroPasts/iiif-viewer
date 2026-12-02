@@ -56,6 +56,7 @@ afterEach(() => {
 describe('IIIF viewer', () => {
   it('validates raster corner configuration and scopes it to the active canvas', async () => {
     expect(() => new IIIFViewer(container, { baseMaps: [{ label: 'Broken' }] })).toThrow(/baseMaps/);
+    expect(() => new IIIFViewer(container, { imageFilters: { controls: ['brightness', 'unknown'] } })).toThrow(/imageFilters/);
     expect(() => new IIIFViewer(container, { mapRaster: { canvasId: 'canvas', url: 'image', coordinates: [[0, 1]] } })).toThrow(/mapRaster/);
     expect(() => new IIIFViewer(container, { mapRaster: { canvasId: 'canvas', url: 'image',
       coordinates: [[0, 1], [1, 1], [1, 0], [0, 0]], opacity: 2 } })).toThrow(/mapRaster/);
@@ -67,6 +68,16 @@ describe('IIIF viewer', () => {
     expect(viewer.sidebar.currentMapRaster.url).toBe(`/proxy?url=${encodeURIComponent(raster.url)}`);
     await viewer.goToCanvas(1);
     expect(viewer.sidebar.currentMapRaster).toBeNull();
+  });
+  it('configures or disables the image filter toolbar', async () => {
+    viewer = new IIIFViewer(container, { imageFilters: { controls: ['saturation', 'hue', 'gamma', 'sharpen'] } });
+    expect(viewer.wrapper.querySelector('[data-action="toggle-filters"]')).not.toBeNull();
+    expect(viewer.wrapper.querySelectorAll('[data-filter]')).toHaveLength(4);
+    expect(viewer.wrapper.querySelector('[data-filter="brightness"]')).toBeNull();
+    viewer.destroy();
+    viewer = new IIIFViewer(container, { imageFilters: false });
+    expect(viewer.wrapper.querySelector('[data-action="toggle-filters"]')).toBeNull();
+    expect(viewer.wrapper.querySelector('[data-el="filter-bar"]')).toBeNull();
   });
   it('falls back to the image with a warning for an incomplete georeference', async () => {
     viewer = new IIIFViewer(container);

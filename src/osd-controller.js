@@ -1,6 +1,21 @@
 import OpenSeadragon from 'openseadragon';
 import { preserveSecureTileUrls } from './iiif-tile-source.js';
 
+const DEFAULT_FILTERS = {
+  brightness: 100,
+  contrast: 100,
+  saturation: 100,
+  hue: 0,
+  sepia: 0,
+  blur: 0,
+  opacity: 100,
+  gamma: 1,
+  sharpen: 0,
+  invert: false,
+  grayscale: false,
+};
+let nextSvgFilterId = 0;
+
 export class OsdController {
   constructor(element, { onAnnotationClick = null, onTransformChange = null } = {}) {
     this.element = element;
@@ -14,12 +29,7 @@ export class OsdController {
     this.awaitingImage = false;
     this.showAnnotations = true;
     this.transform = { rotation: 0, flipHorizontal: false, flipVertical: false };
-    this.filters = {
-      brightness: 100,
-      contrast: 100,
-      invert: false,
-      grayscale: false,
-    };
+    this.filters = { ...DEFAULT_FILTERS };
 
     this.osd = OpenSeadragon({
       element: this.element,
@@ -33,6 +43,21 @@ export class OsdController {
     });
     this.osd.canvas.setAttribute('role', 'group');
     this.osd.canvas.setAttribute('aria-label', 'Image viewer. Use arrow keys to pan and plus or minus to zoom.');
+    this.svgFilterId = `iiif-image-filter-${++nextSvgFilterId}`;
+    this.svgFilter = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this.svgFilter.setAttribute('width', '0');
+    this.svgFilter.setAttribute('height', '0');
+    this.svgFilter.setAttribute('aria-hidden', 'true');
+    this.svgFilter.style.position = 'absolute';
+    this.svgFilter.innerHTML = `<filter id="${this.svgFilterId}" color-interpolation-filters="sRGB">
+      <feComponentTransfer in="SourceGraphic" result="gamma">
+        <feFuncR type="gamma" amplitude="1" exponent="1" offset="0"/>
+        <feFuncG type="gamma" amplitude="1" exponent="1" offset="0"/>
+        <feFuncB type="gamma" amplitude="1" exponent="1" offset="0"/>
+      </feComponentTransfer>
+      <feConvolveMatrix in="gamma" order="3" kernelMatrix="0 0 0 0 1 0 0 0 0" preserveAlpha="true"/>
+    </filter>`;
+    this.element.prepend(this.svgFilter);
     this.onRotate = ({ degrees }) => {
       if (this.applyingTransform) return;
       const { flipHorizontal, flipVertical } = this.transform;
@@ -259,19 +284,38 @@ export class OsdController {
   }
 
   resetFilters() {
-    this.filters = { brightness: 100, contrast: 100, invert: false, grayscale: false };
+    this.filters = { ...DEFAULT_FILTERS };
     this.applyFilters();
   }
 
   applyFilters() {
     const canvas = this.osd.canvas;
     if (!canvas) return;
-    const { brightness, contrast, invert, grayscale } = this.filters;
+    const {
+      brightness, contrast, saturation, hue, sepia, blur, opacity, gamma, sharpen,
+      invert, grayscale,
+    } = this.filters;
+    for (const fn of this.svgFilter.querySelectorAll('feFuncR, feFuncG, feFuncB')) {
+      fn.setAttribute('exponent', String(gamma));
+    }
+    const amount = Math.max(0, Math.min(100, sharpen)) / 100;
+    const edge = -amount;
+    const center = 1 + 4 * amount;
+    this.svgFilter.querySelector('feConvolveMatrix')?.setAttribute(
+      'kernelMatrix',
+      `0 ${edge} 0 ${edge} ${center} ${edge} 0 ${edge} 0`
+    );
     canvas.style.filter = [
       `brightness(${brightness}%)`,
       `contrast(${contrast}%)`,
+      `saturate(${saturation}%)`,
+      `hue-rotate(${hue}deg)`,
+      `sepia(${sepia}%)`,
       invert ? 'invert(1)' : '',
       grayscale ? 'grayscale(1)' : '',
+      `opacity(${opacity}%)`,
+      `blur(${blur}px)`,
+      gamma === 1 && sharpen === 0 ? '' : `url(#${this.svgFilterId})`,
     ]
       .filter(Boolean)
       .join(' ');
@@ -287,5 +331,6 @@ export class OsdController {
     this.osd.removeHandler('rotate', this.onRotate);
     this.osd.removeHandler('flip', this.onFlip);
     this.osd?.destroy();
+    this.svgFilter?.remove();
   }
 }

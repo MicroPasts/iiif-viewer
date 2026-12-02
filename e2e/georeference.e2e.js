@@ -154,3 +154,16 @@ test('uses a closed example drawer above the fold on mobile', async ({ page }) =
   await expect(page.locator('#examples-heading')).toHaveText('Raster overlay and fullscreen map');
   await expect(page.getByRole('button', { name: 'Browse examples' })).toHaveAttribute('aria-expanded', 'false');
 });
+
+test('configures image filter controls in the examples gallery', async ({ page }) => {
+  await page.goto('/examples.html?example=example-image-filters');
+  const viewer = page.locator('#example-image-filters');
+  await viewer.getByRole('button', { name: 'Filters' }).click();
+  await expect(viewer.locator('[data-filter]')).toHaveCount(9);
+  await page.locator('[data-filter-control="gamma"]').uncheck();
+  await expect(viewer.locator('[data-filter="gamma"]')).toHaveCount(0);
+  await page.locator('[data-filter-enabled]').uncheck();
+  await expect(viewer.getByRole('button', { name: 'Filters' })).toHaveCount(0);
+  await expect(page.locator('#example-image-filters').locator('xpath=ancestor::details').locator('pre code'))
+    .toContainText('imageFilters: false');
+});
