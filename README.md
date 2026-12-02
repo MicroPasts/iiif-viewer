@@ -135,6 +135,23 @@ new IIIFViewer('#viewer', {
 });
 ```
 
+Image inspection filters are enabled in the toolbar by default. Select which
+controls are available when constructing the viewer:
+
+```js
+new IIIFViewer('#viewer', {
+  manifestUrl: 'https://example.org/manifest.json',
+  imageFilters: {
+    controls: ['brightness', 'contrast', 'saturation', 'gamma', 'sharpen'],
+  },
+});
+```
+
+Use `imageFilters: false` to hide the filter button and panel entirely. Supported
+controls are `brightness`, `contrast`, `saturation`, `hue`, `sepia`, `blur`,
+`opacity`, `gamma`, `sharpen`, `grayscale`, and `invert`. Filters are applied
+only to the current IIIF image view and do not alter downloaded source images.
+
 When a canvas has a usable Georeference Annotation, the main toolbar exposes **Image** and **Map** buttons. **Image** retains the standard deep-zoom IIIF view; **Map** mounts the warped overlay in the primary viewing area. Both views preserve the underlying canvas and remain available if a georeference is incomplete or invalid. Configure `baseMaps` as an array of `{ label, style }` entries to add a basemap selector to the map; `style` accepts any MapLibre style URL or style object.
 
 Coordinates must be longitude/latitude pairs in image-corner order: top-left, top-right, bottom-right, bottom-left. The supplied URL must point to the exact full image or already-cropped region to overlay, with CORS enabled. Supply the imagery provider's plain-text `attribution` when required. The overlay is initially hidden; use **Show raster overlay** to enable it, then use **Overlay opacity** to adjust its transparency. It is shown only on the matching canvas, including in comparison mode. URL proxy rules for images apply; IIIF Auth credentials are not automatically attached to MapLibre image requests. MapLibre uses a four-corner image placement, not a general control-point warp; use a prewarped raster if needed. The viewer does not derive these corners from a geographic annotation polygon. Try the [real London aerial-imagery example](https://micropasts.github.io/iiif-viewer/examples.html?example=example-georeferenced-london) or the [illustrative example](https://micropasts.github.io/iiif-viewer/examples.html?example=example-map-raster).
@@ -554,6 +571,7 @@ onBeforeUnmount(() => viewer?.destroy());
 | `layersCurtain` | `boolean` | `false` | Enable the image-layer curtain and comparison canvas controls for 2D images. |
 | `sideBySide` | `boolean` | `false` | Enable the Compare button and programmatic split-pane comparison. |
 | `measurement` | `boolean` | `false` | Enable point-to-point, polyline and area measurement for 2D images. |
+| `imageFilters` | `boolean \| {controls: string[]}` | `true` | Enable the image filter toolbar; set `false` to hide it, or choose controls from `brightness`, `contrast`, `saturation`, `hue`, `sepia`, `blur`, `opacity`, `gamma`, `sharpen`, `grayscale`, and `invert`. |
 | `persistCanvasTransform` | `boolean` | `false` | Keep 2D rotation and horizontal/vertical flips when navigating within a manifest. |
 | `permalink` | `boolean \| object` | `false` | Enable copyable view links and URL restoration; use `{ prefix: 'name' }` to isolate multiple viewers. |
 | `inspector` | `boolean` | `false` | Enable the IIIF JSON inspector drawer for manifests and the current canvas or scene. |

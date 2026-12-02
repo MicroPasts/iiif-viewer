@@ -111,6 +111,23 @@ function configureBaseMaps(baseMaps) {
   return baseMaps.map(({ label, style }) => ({ label, style }));
 }
 
+const IMAGE_FILTER_CONTROLS = [
+  'brightness', 'contrast', 'saturation', 'hue', 'sepia', 'blur',
+  'opacity', 'gamma', 'sharpen', 'grayscale', 'invert',
+];
+
+function configureImageFilters(option) {
+  if (option === undefined || option === true) return [...IMAGE_FILTER_CONTROLS];
+  if (option === false) return [];
+  if (!option || typeof option !== 'object' || Array.isArray(option) ||
+      !Array.isArray(option.controls) || !option.controls.length ||
+      option.controls.some((control) => !IMAGE_FILTER_CONTROLS.includes(control)) ||
+      new Set(option.controls).size !== option.controls.length) {
+    throw new TypeError(`imageFilters must be false, true, or an object with unique controls from: ${IMAGE_FILTER_CONTROLS.join(', ')}.`);
+  }
+  return [...option.controls];
+}
+
 /** IIIF viewer. Public API types are maintained in declarations/iiif-viewer.js. */
 export class IIIFViewer {
   /**
@@ -150,6 +167,7 @@ export class IIIFViewer {
       layersCurtain: options.layersCurtain ?? false,
       sideBySide: options.sideBySide ?? false,
       measurement: options.measurement ?? false,
+      imageFilters: configureImageFilters(options.imageFilters),
       inspector: options.inspector ?? false,
       timeline: options.timeline ?? false,
       persistCanvasTransform: options.persistCanvasTransform ?? false,
@@ -264,6 +282,7 @@ export class IIIFViewer {
       sidebarTabs: this.options.sidebarTabs,
       sideBySide: this.options.sideBySide,
       timeline: this.options.timeline,
+      imageFilters: this.options.imageFilters,
     });
 
     this.shadowRoot.append(this.styleElement, this.wrapper);
@@ -527,9 +546,13 @@ export class IIIFViewer {
       const key = slider.dataset.filter;
       const val = Number(slider.value);
       this.getActivePane().controller.setFilter({ [key]: val });
-      slider.setAttribute('aria-valuetext', `${val}%`);
+      const formatted = key === 'hue' ? `${val}°`
+        : key === 'blur' ? `${val}px`
+          : key === 'gamma' ? val.toFixed(2)
+            : `${val}%`;
+      slider.setAttribute('aria-valuetext', formatted);
       const label = this.wrapper.querySelector(`[data-el="${key}-val"]`);
-      if (label) label.textContent = `${val}%`;
+      if (label) label.textContent = formatted;
     });
 
     this.wrapper.addEventListener('click', (e) => {
@@ -592,27 +615,25 @@ export class IIIFViewer {
   }
 
   syncFilterUI() {
-    const { brightness, contrast, grayscale, invert } = this.getActivePane().controller.filters;
-    const bSlider = this.wrapper.querySelector('[data-filter="brightness"]');
-    const cSlider = this.wrapper.querySelector('[data-filter="contrast"]');
-    if (bSlider) {
-      bSlider.value = String(brightness);
-      bSlider.setAttribute('aria-valuetext', `${brightness}%`);
+    const filters = this.getActivePane().controller.filters;
+    for (const control of IMAGE_FILTER_CONTROLS) {
+      const value = filters[control];
+      const slider = this.wrapper.querySelector(`[data-filter="${control}"]`);
+      if (slider) {
+        if (!Number.isFinite(value)) continue;
+        slider.value = String(value);
+        const formatted = control === 'hue' ? `${value}°`
+          : control === 'blur' ? `${value}px`
+            : control === 'gamma' ? Number(value).toFixed(2)
+              : `${value}%`;
+        slider.setAttribute('aria-valuetext', formatted);
+        const label = this.wrapper.querySelector(`[data-el="${control}-val"]`);
+        if (label) label.textContent = formatted;
+      } else {
+        this.wrapper.querySelector(`[data-filter-toggle="${control}"]`)
+          ?.setAttribute('aria-pressed', String(Boolean(value)));
+      }
     }
-    if (cSlider) {
-      cSlider.value = String(contrast);
-      cSlider.setAttribute('aria-valuetext', `${contrast}%`);
-    }
-    const bVal = this.wrapper.querySelector('[data-el="brightness-val"]');
-    const cVal = this.wrapper.querySelector('[data-el="contrast-val"]');
-    if (bVal) bVal.textContent = `${brightness}%`;
-    if (cVal) cVal.textContent = `${contrast}%`;
-    this.wrapper
-      .querySelector('[data-filter-toggle="grayscale"]')
-      ?.setAttribute('aria-pressed', String(grayscale));
-    this.wrapper
-      .querySelector('[data-filter-toggle="invert"]')
-      ?.setAttribute('aria-pressed', String(invert));
   }
 
   syncTransformUI() {

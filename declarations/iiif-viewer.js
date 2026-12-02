@@ -1,6 +1,7 @@
 // Declaration-only public API. The runtime implementation is src/index.js.
 
 /** @typedef {'light' | 'dark'} ViewerTheme */
+/** @typedef {'brightness' | 'contrast' | 'saturation' | 'hue' | 'sepia' | 'blur' | 'opacity' | 'gamma' | 'sharpen' | 'grayscale' | 'invert'} ImageFilterControl */
 /** @typedef {'manifest' | 'image' | 'media' | 'model' | 'thumbnail' | 'annotation' | 'search' | 'navplace' | 'asset'} ResourceType */
 /** @typedef {'metadata' | 'structures' | 'annotations' | 'search' | 'map'} SidebarTab */
 /** @typedef {{[key: `--iiif-${string}`]: string | null}} ThemeVars */
@@ -20,6 +21,7 @@
  * @property {boolean} [physicalRuler]
  * @property {boolean} [layersCurtain]
  * @property {boolean} [measurement]
+ * @property {boolean | {controls: ImageFilterControl[]}} [imageFilters]
  */
 /**
  * @typedef {object} ImageDownloadOptions

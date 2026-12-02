@@ -193,15 +193,21 @@ describe('OpenSeadragon controller', () => {
   });
 
   it('updates and resets image filters and rotates the viewport', () => {
-    controller.setFilter({ brightness: 70, invert: true });
+    controller.setFilter({ brightness: 70, saturation: 130, hue: -25, sepia: 20, blur: 2, opacity: 80, gamma: 1.2, sharpen: 50, invert: true });
     expect(mocks.instance.canvas.style.filter).toContain('brightness(70%)');
+    expect(mocks.instance.canvas.style.filter).toContain('saturate(130%)');
+    expect(mocks.instance.canvas.style.filter).toContain('hue-rotate(-25deg)');
+    expect(mocks.instance.canvas.style.filter).toContain('blur(2px)');
+    expect(mocks.instance.canvas.style.filter).toContain('url(#');
     expect(mocks.instance.canvas.style.filter).toContain('invert(1)');
+    expect(controller.svgFilter.querySelector('feFuncR').getAttribute('exponent')).toBe('1.2');
     controller.rotateBy(90);
     expect(mocks.instance.viewport.setRotation).toHaveBeenCalledWith(90, true);
     controller.panBy(1, -1);
     expect(mocks.instance.viewport.panBy).toHaveBeenCalledWith(expect.objectContaining({ x: 2, y: -1 }));
     controller.resetFilters();
     expect(mocks.instance.canvas.style.filter).not.toContain('invert');
+    expect(mocks.instance.canvas.style.filter).not.toContain('url(#');
   });
 
   it('combines image-axis flips with rotation and resets all components', () => {

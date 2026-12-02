@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>IIIF Viewer examples</title>
-    <script type="module" crossorigin src="./assets/examples-B4NTKfJm.js"></script>
+    <script type="module" crossorigin src="./assets/examples-BXtGNn2B.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/openseadragon-1AIgNfqS.js">
-    <link rel="modulepreload" crossorigin href="./assets/index-TVrhQMGF.js">
+    <link rel="modulepreload" crossorigin href="./assets/index-BfRM9YM5.js">
     <link rel="stylesheet" crossorigin href="./assets/index-tn0RQdqM.css">
-    <link rel="stylesheet" crossorigin href="./assets/style-PuG2EJbE.css">
+    <link rel="stylesheet" crossorigin href="./assets/style-Dt7B_wh3.css">
   </head>
   <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 p-6 sm:p-8 font-sans">
     <main class="max-w-6xl mx-auto space-y-4">
@@ -265,6 +265,33 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
   showUrlInput: false,
 });</code></pre>
             <div id="example-no-url"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Configure image filters</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Choose which image filters appear in the toolbar, or turn filtering off completely. Changes remount the viewer so the generated configuration matches the controls shown.</p>
+            <fieldset class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+              <legend class="mb-2 font-semibold">Filter toolbar</legend>
+              <label><input type="checkbox" data-filter-enabled checked /> Enable image filters</label>
+            </fieldset>
+            <fieldset class="grid grid-cols-2 gap-x-5 gap-y-2 text-sm sm:grid-cols-3" data-filter-options>
+              <legend class="mb-2 font-semibold">Available controls</legend>
+              <label><input type="checkbox" data-filter-control="brightness" checked /> Brightness</label>
+              <label><input type="checkbox" data-filter-control="contrast" checked /> Contrast</label>
+              <label><input type="checkbox" data-filter-control="saturation" checked /> Saturation</label>
+              <label><input type="checkbox" data-filter-control="hue" checked /> Hue</label>
+              <label><input type="checkbox" data-filter-control="sepia" checked /> Sepia</label>
+              <label><input type="checkbox" data-filter-control="blur" checked /> Blur</label>
+              <label><input type="checkbox" data-filter-control="opacity" checked /> Opacity</label>
+              <label><input type="checkbox" data-filter-control="gamma" checked /> Gamma</label>
+              <label><input type="checkbox" data-filter-control="sharpen" checked /> Sharpen</label>
+              <label><input type="checkbox" data-filter-control="grayscale" checked /> Grayscale</label>
+              <label><input type="checkbox" data-filter-control="invert" checked /> Invert</label>
+            </fieldset>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code></code></pre>
+            <div id="example-image-filters"></div>
           </div>
         </details>
 

@@ -3,7 +3,36 @@ import { SIDEBAR_TABS } from './sidebar-tabs.js';
 
 let nextViewerId = 0;
 
-export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl, height, logo = null, inspector = false, permalink = false, resizableSidebar = false, sidebarTabs = SIDEBAR_TABS.map(({ id }) => id), sideBySide = false, timeline = false }) {
+const FILTER_SLIDERS = {
+  brightness: { label: 'Brightness', min: 40, max: 200, value: 100, step: 1, unit: '%' },
+  contrast: { label: 'Contrast', min: 40, max: 250, value: 100, step: 1, unit: '%' },
+  saturation: { label: 'Saturation', min: 0, max: 250, value: 100, step: 1, unit: '%' },
+  hue: { label: 'Hue rotation', min: -180, max: 180, value: 0, step: 1, unit: '°' },
+  sepia: { label: 'Sepia', min: 0, max: 100, value: 0, step: 1, unit: '%' },
+  blur: { label: 'Blur', min: 0, max: 10, value: 0, step: 0.1, unit: 'px' },
+  opacity: { label: 'Opacity', min: 10, max: 100, value: 100, step: 1, unit: '%' },
+  gamma: { label: 'Gamma', min: 0.3, max: 3, value: 1, step: 0.05, unit: '' },
+  sharpen: { label: 'Sharpen', min: 0, max: 100, value: 0, step: 1, unit: '%' },
+};
+
+function filterControlsHtml(controls) {
+  const sliders = controls.filter((control) => FILTER_SLIDERS[control]).map((control) => {
+    const { label, min, max, value, step, unit } = FILTER_SLIDERS[control];
+    const formatted = control === 'gamma' ? Number(value).toFixed(2) : `${value}${unit}`;
+    return `<label class="block space-y-1">
+      <div class="flex justify-between text-[11px] text-slate-600 dark:text-slate-300">
+        <span>${label}</span><span data-el="${control}-val" class="font-mono">${formatted}</span>
+      </div>
+      <input type="range" data-filter="${control}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${label}" aria-valuetext="${formatted}" class="w-full accent-purple-600" />
+    </label>`;
+  }).join('');
+  const toggles = controls.filter((control) => ['grayscale', 'invert'].includes(control))
+    .map((control) => `<button type="button" data-filter-toggle="${control}" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600 transition">${control[0].toUpperCase()}${control.slice(1)}</button>`)
+    .join('');
+  return `${sliders}${toggles ? `<div class="flex items-center gap-2 pt-1">${toggles}</div>` : ''}`;
+}
+
+export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl, height, logo = null, inspector = false, permalink = false, resizableSidebar = false, sidebarTabs = SIDEBAR_TABS.map(({ id }) => id), sideBySide = false, timeline = false, imageFilters = [] }) {
   const id = `iiif-viewer-${++nextViewerId}`;
   const urlBar = showUrlInput
     ? `
@@ -48,7 +77,7 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
             <button type="button" data-action="zoom-out" title="Zoom Out (-)" aria-label="Zoom out" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">&minus;</button>
             <button type="button" data-action="zoom-home" title="Reset View (0)" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">Reset</button>
             <button type="button" data-action="rotate" title="Rotate 90°" aria-label="Rotate image 90 degrees" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">&#8635;</button>
-            <button type="button" data-action="toggle-filters" title="Image Inspection Filters" aria-expanded="false" aria-controls="${id}-filters" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 aria-expanded:bg-purple-600 aria-expanded:text-white transition">Filters</button>
+            ${imageFilters.length ? `<button type="button" data-action="toggle-filters" title="Image Inspection Filters" aria-expanded="false" aria-controls="${id}-filters" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 aria-expanded:bg-purple-600 aria-expanded:text-white transition">Filters</button>` : ''}
           </div>
           <div data-el="georeference-view-controls" class="hidden inline-flex rounded-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-700" role="group" aria-label="Georeferenced resource view">
             <button type="button" data-action="georeference-image-view" aria-pressed="true" class="px-2 py-1 text-xs aria-pressed:bg-purple-600 aria-pressed:text-white transition">Image</button>
@@ -104,7 +133,7 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
           <section id="${id}-download" data-el="download-panel" class="iiif-inspection-panel iiif-download-panel" aria-label="Download image" hidden></section>
 
           <!-- 2D Image Filters Bar -->
-          <div id="${id}-filters" data-el="filter-bar" class="hidden absolute top-3 right-3 z-20 p-3 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 shadow-lg backdrop-blur-xs text-xs space-y-2.5 w-60">
+          ${imageFilters.length ? `<div id="${id}-filters" data-el="filter-bar" class="hidden absolute top-3 right-3 z-20 max-h-[calc(100%-2rem)] overflow-y-auto p-3 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 shadow-lg backdrop-blur-xs text-xs space-y-2.5 w-64">
             <div class="flex items-center justify-between">
               <span class="font-semibold text-slate-700 dark:text-slate-200">Image Inspection</span>
               <button type="button" data-action="reset-filters" class="text-[11px] text-purple-600 dark:text-purple-400 hover:underline">Reset</button>
@@ -120,29 +149,8 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
               <button type="button" data-action="flip-horizontal" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white">Flip horizontal</button>
               <button type="button" data-action="flip-vertical" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white">Flip vertical</button>
             </div>
-            <label class="block space-y-1">
-              <div class="flex justify-between text-[11px] text-slate-600 dark:text-slate-300">
-                <span>Brightness</span>
-                <span data-el="brightness-val" class="font-mono">100%</span>
-              </div>
-              <input type="range" data-filter="brightness" min="40" max="200" value="100" aria-label="Brightness" aria-valuetext="100%" class="w-full accent-purple-600" />
-            </label>
-            <label class="block space-y-1">
-              <div class="flex justify-between text-[11px] text-slate-600 dark:text-slate-300">
-                <span>Contrast</span>
-                <span data-el="contrast-val" class="font-mono">100%</span>
-              </div>
-              <input type="range" data-filter="contrast" min="40" max="250" value="100" aria-label="Contrast" aria-valuetext="100%" class="w-full accent-purple-600" />
-            </label>
-            <div class="flex items-center gap-2 pt-1">
-              <button type="button" data-filter-toggle="grayscale" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600 transition">
-                Grayscale
-              </button>
-              <button type="button" data-filter-toggle="invert" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600 transition">
-                Invert
-              </button>
-            </div>
-          </div>
+            ${filterControlsHtml(imageFilters)}
+          </div>` : ''}
 
           <!-- Loading Overlay -->
           <div data-el="loading-box" class="hidden absolute inset-0 z-20 flex items-center justify-center bg-white/85 dark:bg-slate-950/85 backdrop-blur-xs text-sm font-medium text-slate-600 dark:text-slate-300">
