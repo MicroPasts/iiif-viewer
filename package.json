@@ -58,7 +58,7 @@
   },
   "dependencies": {
     "@allmaps/maplibre": "^1.0.0-beta.44",
-    "maplibre-gl": "^6.20.0",
+    "maplibre-gl": "6.7.0",
     "openseadragon": "^6.1.1",
     "three": "^0.187.0"
   },

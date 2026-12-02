@@ -411,8 +411,10 @@ The UMD bundle expects the browser globals `OpenSeadragon` and `maplibregl`, so 
 is smaller than a fully bundled script and can share these dependencies with
 other code on the page. Three.js and Allmaps remain bundled because their
 current module structures do not provide compatible drop-in globals. Copy
-`dist/iiif-viewer.umd.cjs` from the installed package to your server and serve
-it with a JavaScript MIME type.
+`dist/iiif-viewer.umd.cjs` and the generated `dist/assets/` directory from the
+installed package to your server and serve the JavaScript files with a
+JavaScript MIME type. The assets directory contains the same-origin MapLibre
+worker required by the package.
 
 ```html
 <!doctype html>

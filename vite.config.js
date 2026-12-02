@@ -13,8 +13,11 @@ function stripAllmapsWorkerSourceMaps() {
       const isAllmapsWorker = normalizedId.includes('/@allmaps/render/dist/workers/') &&
         normalizedId.endsWith('.js');
       const isOptimizedAllmaps = normalizedId.includes('/node_modules/.vite/deps/@allmaps_maplibre.js');
-      if (!isAllmapsWorker && !isOptimizedAllmaps) return null;
-      const cleaned = code.replace(ALLMAPS_WORKER_SOURCE_MAP, '');
+      const isAllmapsTile = normalizedId.includes('/@allmaps/render/dist/tilecache/FetchableTile.js');
+      if (!isAllmapsWorker && !isOptimizedAllmaps && !isAllmapsTile) return null;
+      const cleaned = code
+        .replace(ALLMAPS_WORKER_SOURCE_MAP, '')
+        .replace(/preferredFormats:\s*\["webp",\s*"jpg"\]/g, 'preferredFormats: ["jpg"]');
       return cleaned === code ? null : { code: cleaned, map: null };
     },
   };
@@ -66,9 +69,13 @@ export default defineConfig(({ mode }) => {
   };
 
   return {
+    base: './',
     plugins: [tailwindcss(), stripAllmapsWorkerSourceMaps()],
     resolve: {
-      alias: { '#map-worker-url': resolve(__dirname, 'src/map-worker-url.js') },
+      alias: { '#map-worker-url': resolve(
+        __dirname,
+        umd ? 'src/map-worker-url-umd.js' : 'src/map-worker-url.js'
+      ) },
     },
     server: {
       proxy: {

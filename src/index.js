@@ -1116,6 +1116,7 @@ export class IIIFViewer {
           seen.add(key);
           combined.push(f);
         }
+
       }
     };
     pushList(manifest?.navPlace);

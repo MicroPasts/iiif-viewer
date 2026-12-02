@@ -24,14 +24,6 @@ function collectCoords(geometry, out) {
   coordinates.forEach((c) => collectCoords({ type: 'Point', coordinates: c }, out));
 }
 
-async function waitForWarpedRenderer(layer) {
-  for (let attempt = 0; attempt < 30; attempt += 1) {
-    if (layer.renderer) return true;
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-  }
-  return false;
-}
-
 export class NavPlaceMap {
   constructor(container, {
     featureCollection,
@@ -133,7 +125,7 @@ export class NavPlaceMap {
       if (this.map?.getLayer('iiif-raster')) {
         this.map.setLayoutProperty('iiif-raster', 'visibility', this.rasterVisible ? 'visible' : 'none');
       }
-      this.warpedMapLayer?.setLayerOptions({ visible: this.rasterVisible });
+      if (this.warpedMapLayer?.renderer) this.warpedMapLayer.setLayerOptions({ visible: this.rasterVisible });
     });
     this.opacityInput.addEventListener('input', () => {
       this.rasterOpacity = Number(this.opacityInput.value);
@@ -141,20 +133,30 @@ export class NavPlaceMap {
       if (this.map?.getLayer('iiif-raster')) {
         this.map.setPaintProperty('iiif-raster', 'raster-opacity', this.rasterOpacity);
       }
-      this.warpedMapLayer?.setOpacity(this.rasterOpacity);
+      if (this.warpedMapLayer?.renderer) this.warpedMapLayer.setOpacity(this.rasterOpacity);
     });
     document.addEventListener('fullscreenchange', this.onFullscreenChange);
     document.addEventListener('keydown', this.onKeyDown);
     this.updateRasterControl();
 
-    this.map.on('load', () => {
+    const initializeLayers = () => {
       if (this.destroyed) return;
       this.mapReady = true;
       this.addRaster();
-      this.addGeoreferenceOverlays();
       this.addGeoJsonLayers();
+      this.addGeoreferenceOverlays();
       this.fitToFeatures();
-    });
+      if (this.map.once && this.map.queryRenderedFeatures) {
+        this.map.once('idle', () => {
+          this.host.dataset.gcpRenderedCount = String(
+            this.map.queryRenderedFeatures(undefined, { layers: ['navplace-points'] }).length
+          );
+        });
+      }
+    };
+    this.map.on('load', initializeLayers);
+    this.map.on('style.load', initializeLayers);
+    this.map.once?.('idle', initializeLayers);
     this.map.on('error', (event) => {
       if (event.sourceId === 'iiif-raster') {
         this.error.textContent = 'Could not load the raster overlay. Check the image URL and CORS permissions.';
@@ -208,9 +210,9 @@ export class NavPlaceMap {
       source: 'navplace',
       filter: ['==', ['geometry-type'], 'Point'],
       paint: {
-        'circle-radius': 7,
+        'circle-radius': 10,
         'circle-color': '#9333ea',
-        'circle-stroke-width': 2.5,
+        'circle-stroke-width': 3,
         'circle-stroke-color': '#ffffff',
       },
     });
@@ -269,6 +271,7 @@ export class NavPlaceMap {
       });
     });
   }
+
 
   focusFeature(feature) {
     if (!this.map || !feature?.geometry) return;
@@ -369,8 +372,10 @@ export class NavPlaceMap {
       this.map.setLayoutProperty('iiif-raster', 'visibility', this.rasterVisible ? 'visible' : 'none');
       this.map.setPaintProperty('iiif-raster', 'raster-opacity', this.rasterOpacity);
     }
-    this.warpedMapLayer?.setLayerOptions({ visible: this.rasterVisible });
-    this.warpedMapLayer?.setOpacity(this.rasterOpacity);
+    if (this.warpedMapLayer?.renderer) {
+      this.warpedMapLayer.setLayerOptions({ visible: this.rasterVisible });
+      this.warpedMapLayer.setOpacity(this.rasterOpacity);
+    }
   }
 
   addRaster() {
@@ -396,9 +401,9 @@ export class NavPlaceMap {
       const layer = new WarpedMapLayer({ layerId: 'iiif-georeference', opacity: this.rasterOpacity });
       this.map.addLayer(layer, this.map.getLayer('navplace-polygons') ? 'navplace-polygons' : undefined);
       this.warpedMapLayer = layer;
-      if (!await waitForWarpedRenderer(layer) ||
-          generation !== this.georeferenceGeneration || this.destroyed ||
-          this.map.getLayer(layer.id) !== layer) return;
+      if (!layer.renderer) throw new Error('Warped map renderer was not attached to MapLibre.');
+      if (generation !== this.georeferenceGeneration || this.destroyed) return;
+      this.error.textContent = '';
       for (const overlay of this.georeferences) {
         const results = layer.addGeoreferenceAnnotation(overlay.annotation, undefined, { failureMode: 'best-effort' });
         const failure = results.find((result) => result.ok === false);
@@ -407,7 +412,15 @@ export class NavPlaceMap {
         }
       }
       layer.setLayerOptions({ visible: this.rasterVisible });
+      layer.setOpacity(this.rasterOpacity);
+      this.host.dataset.warpedMapCount = String(layer.getMapIds().length);
+      this.host.dataset.warpedMapVisible = String(this.rasterVisible);
+      this.addGeoJsonLayers();
+      for (const layerId of ['navplace-polygons', 'navplace-lines', 'navplace-points']) {
+        if (this.map.getLayer(layerId)) this.map.moveLayer(layerId);
+      }
       this.map.triggerRepaint();
+      this.map.once('idle', () => this.map?.triggerRepaint());
       const bounds = layer.getBounds();
       if (bounds) this.map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 500 });
     } catch (error) {
@@ -420,15 +433,16 @@ export class NavPlaceMap {
     if (!this.map || !style) return;
     this.error.textContent = '';
     this.mapReady = false;
-    this.warpedMapLayer = null;
     this.georeferenceGeneration += 1;
-    this.map.setStyle(style);
+    const generation = this.georeferenceGeneration;
+    this.warpedMapLayer = null;
+    this.map.setStyle(style, { diff: false });
     this.map.once('style.load', () => {
-      if (this.destroyed) return;
+      if (this.destroyed || generation !== this.georeferenceGeneration) return;
       this.mapReady = true;
-      this.addGeoJsonLayers();
       this.addRaster();
-      this.addGeoreferenceOverlays();
+      this.addGeoJsonLayers();
+      this.addGeoreferenceOverlays().then(() => this.applyRasterState());
     });
   }
 

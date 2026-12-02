@@ -52,6 +52,10 @@ test.beforeEach(async ({ page }) => {
 test('warps a georeference annotation with the Allmaps layer', async ({ page }) => {
   const workerSourceMapRequests = [];
   const workerSourceMapErrors = [];
+  const warpedTileRequests = [];
+  page.on('request', (request) => {
+    if (request.url().includes('https://images.test/map/')) warpedTileRequests.push(request.url());
+  });
   page.on('console', (message) => {
     const text = message.text();
     if (/fetch-and-get-image-data.*\.js\.map|apply-sprites-image-data.*\.js\.map/.test(text)) {
@@ -106,9 +110,18 @@ test('loads the warped map chunk from the production library build', async ({ pa
   await viewer.getByLabel('Choose basemap').selectOption({ label: 'Positron' });
   await viewer.getByRole('checkbox', { name: 'Show georeferenced overlay' }).check();
   await expect(viewer.locator('[data-map-error]')).toBeEmpty();
+  await expect.poll(async () => page.evaluate(() => {
+    const shadow = document.querySelector('#viewer').shadowRoot;
+    const host = shadow.querySelector('[data-el=\"georeference-map-stage\"] [data-el=\"maplibre-host\"]');
+    return Number(host?.dataset.gcpRenderedCount || 0);
+  })).toBeGreaterThan(0);
   await viewer.getByLabel('Choose basemap').selectOption({ label: 'Liberty' });
   await expect(viewer.locator('[data-map-error]')).toBeEmpty();
   await expect.poll(async () => viewer.locator('[data-map-error]').textContent()).toBe('');
+  const opacity = viewer.getByLabel('Overlay opacity');
+  await opacity.fill('0.35');
+  await expect(viewer.locator('[data-map-error]')).toBeEmpty();
+  await expect(opacity).toHaveValue('0.35');
   await expect.poll(async () => page.evaluate(() => performance.getEntriesByType('resource')
     .some((entry) => entry.name.includes('/@allmaps_maplibre.js')))).toBe(true);
   expect(await page.evaluate(() => performance.getEntriesByType('resource')

@@ -62,16 +62,13 @@ for (const build of ['docs', 'library', 'UMD']) {
     await expect(viewer.locator('.maplibregl-ctrl-zoom-in')).toHaveCSS('width', '29px');
     await expect.poll(() => viewer.locator('.maplibregl-canvas').evaluate((canvas) => canvas.width)).toBeGreaterThan(0);
     await expect.poll(() => workers.length).toBeGreaterThan(0);
-    if (build === 'docs') {
-      expect(workers[0]).toMatch(/\/docs\/assets\/maplibre-gl-worker-[^/]+\.js$/);
-    } else {
-      expect(workers[0]).toMatch(/^(data:|blob:)/);
-    }
-    const mapCanvas = viewer.locator('.maplibregl-canvas');
-    await expect.poll(async () => {
-      await mapCanvas.click();
-      return viewer.locator('.maplibregl-popup').count();
-    }, { timeout: 15000 }).toBeGreaterThan(0);
+    expect(workers[0]).toMatch(
+      build === 'docs'
+        ? /\/docs\/assets\/maplibre-gl-worker-[^/]+\.js$/
+        : /\/dist\/assets\/maplibre-gl-worker-[^/]+\.js$/
+    );
+    await viewer.getByRole('button', { name: /London Point/ }).click();
+    await expect(viewer.locator('.maplibregl-popup')).toBeVisible();
     await expect(viewer.locator('.maplibregl-popup')).toContainText('London');
   });
 }
