@@ -1,9 +1,16 @@
-import { IIIFViewer } from '@micropasts/iiif-viewer';
+import {
+  IIIFViewer,
+  BUILTIN_LOCALES,
+  registerLocale,
+  getRegisteredLocales,
+  getLocaleDirection,
+} from '@micropasts/iiif-viewer';
 import '@micropasts/iiif-viewer/style.css';
 import type {
   IIIFViewerOptions, ProxyRouteRule, ProxyRouteResolver, InspectionToolsOptions,
   ImageDownloadOptions, ExternalViewersOptions, PermalinkOptions, KioskOptions, CompareChangeEvent,
   ParsedManifest, NormalizedCanvas, ParsedCollection, NormalizedCollectionItem, AuthChangeEvent,
+  ViewerLocale, ViewerLocaleInfo, ViewerDirection,
 } from '@micropasts/iiif-viewer';
 
 const rule: ProxyRouteRule = { match: /^https:/, replace: '/proxy/', types: ['image', 'media'] };
@@ -20,6 +27,7 @@ const options: IIIFViewerOptions = {
   mapStyle: {}, theme: 'dark', themeVars: { '--iiif-accent': '#123456', '--iiif-border': null },
   mapRaster: { canvasId: 'canvas', url: '/overlay.png', coordinates: [[0, 1], [1, 1], [1, 0], [0, 0]], opacity: 0.7, attribution: 'Provider' },
   logo: { src: '/logo.png', alt: 'Example organisation' },
+  locale: 'fr', messages: { 'toolbar.info': 'Infos' }, showLocaleSelector: true,
   language: 'en', summaryCollapseLength: 300, ...inspection, sideBySide: true,
   persistCanvasTransform: true, permalink, inspector: true, timeline: true, imageDownload: downloads,
   height: '680px', showUrlInput: false, allowManifestDrop: false, showSidebar: true,
@@ -41,6 +49,7 @@ const options: IIIFViewerOptions = {
   onSelectLocation: (feature, meta) => { feature.type; meta.canvasIndex?.toFixed(); },
   onCompareChange: (event: CompareChangeEvent) => { event.secondaryManifest?.label.toUpperCase(); },
   onAuthChange: (event: AuthChangeEvent) => { event.status.toUpperCase(); event.error?.message; event.service?.id; },
+  onLocaleChange: (locale: string, info: ViewerLocaleInfo) => { locale.toUpperCase(); info.dir; },
 };
 
 const viewer = new IIIFViewer(document.createElement('div'), options);
@@ -55,6 +64,15 @@ viewer.setInspectionTools(inspection);
 viewer.enterSideBySide(); viewer.exitSideBySide(); viewer.toggleSideBySide();
 viewer.getPermalink().toUpperCase(); viewer.resolveUrl('url', 'image').toUpperCase();
 viewer.setTheme('light'); viewer.setThemeVars({ '--iiif-accent': null }); viewer.toggleTheme();
+viewer.setLocale('ar', { syncManifestLanguage: true });
+const currentLocale: ViewerLocale = viewer.getLocale();
+const currentDir: ViewerDirection = viewer.getLocaleDirection();
+viewer.t('toolbar.info').toUpperCase();
+registerLocale('ja', { 'toolbar.info': '情報' }, { label: 'Japanese', nativeLabel: '日本語', dir: 'ltr' });
+BUILTIN_LOCALES.includes('cy');
+getRegisteredLocales()[0]?.nativeLabel;
+getLocaleDirection('ar');
+void currentLocale; void currentDir;
 viewer.setLanguage('fr'); viewer.toggleSidebar();
 viewer.enterFullscreen(); viewer.exitFullscreen(); viewer.toggleFullscreen(); viewer.copyPermalink(); viewer.destroy();
 

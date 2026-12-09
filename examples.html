@@ -292,6 +292,39 @@ viewer.setThemeVars({ '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e5
         </details>
 
         <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Internationalisation &amp; RTL (10 languages)</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Switch between all 10 built-in interface locales (<code>en</code>, <code>fr</code>, <code>de</code>, <code>es</code>, <code>it</code>, <code>cy</code>, <code>ar</code>, <code>nl</code>, <code>pt</code>, <code>el</code>) at runtime via <code>viewer.setLocale()</code> or the optional toolbar selector. Arabic automatically activates right-to-left (<code>dir="rtl"</code>) layout, and multilingual IIIF manifest labels synchronise automatically.</p>
+            <div class="flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Switch viewer locale">
+              <button type="button" data-i18n-locale="en" aria-pressed="true" class="rounded border border-slate-400 px-2.5 py-1 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600">English (en)</button>
+              <button type="button" data-i18n-locale="fr" aria-pressed="false" class="rounded border border-slate-400 px-2.5 py-1 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600">Français (fr)</button>
+              <button type="button" data-i18n-locale="de" aria-pressed="false" class="rounded border border-slate-400 px-2.5 py-1 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600">Deutsch (de)</button>
+              <button type="button" data-i18n-locale="es" aria-pressed="false" class="rounded border border-slate-400 px-2.5 py-1 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600">Español (es)</button>
+              <button type="button" data-i18n-locale="it" aria-pressed="false" class="rounded border border-slate-400 px-2.5 py-1 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600">Italiano (it)</button>
+              <button type="button" data-i18n-locale="cy" aria-pressed="false" class="rounded border border-slate-400 px-2.5 py-1 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600">Cymraeg (cy)</button>
+              <button type="button" data-i18n-locale="ar" aria-pressed="false" class="rounded border border-slate-400 px-2.5 py-1 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600">العربية (ar · RTL)</button>
+              <button type="button" data-i18n-locale="nl" aria-pressed="false" class="rounded border border-slate-400 px-2.5 py-1 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600">Nederlands (nl)</button>
+              <button type="button" data-i18n-locale="pt" aria-pressed="false" class="rounded border border-slate-400 px-2.5 py-1 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600">Português (pt)</button>
+              <button type="button" data-i18n-locale="el" aria-pressed="false" class="rounded border border-slate-400 px-2.5 py-1 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600">Ελληνικά (el)</button>
+            </div>
+            <p data-i18n-status role="status" class="text-xs font-mono text-slate-600 dark:text-slate-300">Active locale: en (ltr)</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>const viewer = new IIIFViewer('#example-i18n', {
+  manifest: multilingualManifest,
+  locale: 'en',
+  showLocaleSelector: true,
+  showSidebar: true,
+  onLocaleChange(locale, info) {
+    console.log('Locale switched:', locale, info.dir);
+  },
+});
+
+// Switch dynamically from a host application (e.g. chrono-manifest):
+viewer.setLocale('ar'); // Switches UI chrome + manifest labels to Arabic with dir="rtl"</code></pre>
+            <div id="example-i18n"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
           <summary class="cursor-pointer font-semibold">Disable manifest drops</summary>
           <div class="space-y-3 pt-3">
             <p class="text-sm">The URL bar remains available, but dropping a manifest link does not load it.</p>
@@ -526,6 +559,54 @@ new IIIFViewer('#example-scale', {
           items: [{ items: [{ motivation: 'painting', body: { type: 'Image', id: sampleImage } }] }],
         })),
       };
+      const multilingualManifest = {
+        '@context': 'http://iiif.io/api/presentation/3/context.json',
+        type: 'Manifest',
+        id: 'https://example.org/multilingual-manifest',
+        label: {
+          en: ['Rosetta Stone'],
+          fr: ['Pierre de Rosette'],
+          de: ['Stein von Rosette'],
+          es: ['Piedra de Rosetta'],
+          it: ['Stele di Rosetta'],
+          cy: ['Carreg Rosetta'],
+          ar: ['حجر رشيد'],
+          nl: ['Steen van Rosetta'],
+          pt: ['Pedra de Roseta'],
+          el: ['Στήλη της Ροζέττας'],
+        },
+        summary: {
+          en: ['A multilingual IIIF Presentation 3.0 manifest demonstrating live UI locale and manifest language synchronisation.'],
+          fr: ['Un manifeste IIIF Presentation 3.0 multilingue illustrant la synchronisation en direct de la langue.'],
+          de: ['Ein mehrsprachiges IIIF-Presentation-3.0-Manifest zur Live-Synchronisation der Sprache.'],
+          es: ['Un manifiesto IIIF Presentation 3.0 multilingüe que demuestra la sincronización de idioma en vivo.'],
+          it: ['Un manifest IIIF Presentation 3.0 multilingue che mostra la sincronizzazione della lingua in tempo reale.'],
+          cy: ['Maniffest IIIF Presentation 3.0 amlieithog sy’n dangos cydamseru iaith byw.'],
+          ar: ['بيان IIIF Presentation 3.0 متعدد اللغات يوضح مزامنة لغة الواجهة والمحتوى مباشرةً مع دعم اتجاه النص من اليمين إلى اليسار.'],
+          nl: ['Een meertalig IIIF Presentation 3.0-manifest voor live taalsynchronisatie.'],
+          pt: ['Um manifesto IIIF Presentation 3.0 multilingue demonstrando sincronização de idioma ao vivo.'],
+          el: ['Ένα πολύγλωσσο μανιφέστο IIIF Presentation 3.0 που επιδεικνύει ζωντανό συγχρονισμό γλώσσας.'],
+        },
+        items: [{
+          type: 'Canvas',
+          id: 'https://example.org/multilingual-manifest/canvas/1',
+          width: 1200,
+          height: 1500,
+          label: {
+            en: ['Front face'],
+            fr: ['Face avant'],
+            de: ['Vorderseite'],
+            es: ['Cara frontal'],
+            it: ['Lato anteriore'],
+            cy: ['Wyneb blaen'],
+            ar: ['الوجه الأمامي'],
+            nl: ['Voorzijde'],
+            pt: ['Face frontal'],
+            el: ['Εμπρόσθια όψη'],
+          },
+          items: [{ items: [{ motivation: 'painting', body: { type: 'Image', id: sampleImage } }] }],
+        }],
+      };
       const colourPresets = {
         amber: { '--iiif-accent': '#b45309', '--iiif-accent-hover': '#92400e' },
         teal: { '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e59' },
@@ -576,6 +657,7 @@ new IIIFViewer('#example-scale', {
         },
         'example-media': { manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/media-manifest.json', showUrlInput: false, showSidebar: true },
         'example-colours': { showSidebar: true, themeVars: colourPresets.amber },
+        'example-i18n': { manifest: multilingualManifest, locale: 'en', showLocaleSelector: true, showSidebar: true },
         'example-no-url': { showUrlInput: false },
         'example-image-filters': { showSidebar: false },
         'example-no-drop': { allowManifestDrop: false },
@@ -599,7 +681,7 @@ new IIIFViewer('#example-scale', {
       const groups = [
         { title: 'Explore content', ids: ['example-collection', 'example-geographic-annotation', 'example-georeference-annotation', 'example-georeferenced-london', 'example-map-raster', 'example-timeline', 'example-wellcome-timeline', 'example-timeline-scrubber', 'example-media'] },
         { title: 'Inspect and compare', ids: ['example-side-by-side', 'example-orientation', 'example-inspector', 'example-scale', 'example-rosetta-scale', 'example-measurement', 'example-download'] },
-        { title: 'Configure the viewer', ids: ['example-configuration', 'example-image-filters', 'example-kiosk', 'example-colours', 'example-no-url', 'example-no-drop', 'example-minimal', 'example-resizable-sidebar', 'example-sidebar-tabs', 'example-no-external-viewers'] },
+        { title: 'Configure the viewer', ids: ['example-configuration', 'example-i18n', 'example-image-filters', 'example-kiosk', 'example-colours', 'example-no-url', 'example-no-drop', 'example-minimal', 'example-resizable-sidebar', 'example-sidebar-tabs', 'example-no-external-viewers'] },
       ];
       const requested = new URLSearchParams(location.search).get('example');
       const gallery = document.getElementById('examples-gallery');
@@ -680,6 +762,21 @@ new IIIFViewer('#example-scale', {
             exampleViewer.setThemeVars(colourPresets[button.dataset.colour]);
             buttons.forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
           }));
+        }
+        if (id === 'example-i18n') {
+          const buttons = details.querySelectorAll('[data-i18n-locale]');
+          const status = details.querySelector('[data-i18n-status]');
+          const syncButtons = (activeLocale, dir) => {
+            buttons.forEach((item) => item.setAttribute('aria-pressed', String(item.dataset.i18nLocale === activeLocale)));
+            if (status) status.textContent = `Active locale: ${activeLocale} (${dir})`;
+          };
+          buttons.forEach((button) => button.addEventListener('click', () => {
+            if (!exampleViewer) return;
+            exampleViewer.setLocale(button.dataset.i18nLocale);
+          }));
+          container.addEventListener('iiif-viewer:locale-change', (event) => {
+            syncButtons(event.detail.locale, event.detail.dir);
+          });
         }
         details.addEventListener('toggle', () => {
           if (details.open && !exampleViewer) {

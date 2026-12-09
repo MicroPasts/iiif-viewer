@@ -12,10 +12,16 @@ export class AuthPrompt {
     this.generation = 0;
     this.element = document.createElement('section');
     this.element.className = 'iiif-auth-prompt';
-    this.element.setAttribute('aria-label', label || (resourceType === 'media' ? 'Media access' :
-      resourceType === 'image' ? 'Image access' : 'Resource access'));
+    this.customLabel = label;
+    this.updateAriaLabel();
     this.element.hidden = true;
     (anchor || viewer.wrapper.querySelector('[data-el="toolbar"]')).after(this.element);
+  }
+
+  updateAriaLabel() {
+    const t = this.viewer.t?.bind(this.viewer) ?? ((k) => k);
+    this.element.setAttribute('aria-label', this.customLabel || (this.resourceType === 'media' ? t('auth.mediaAccess') :
+      this.resourceType === 'image' ? t('auth.imageAccess') : t('auth.resourceAccess')));
   }
 
   clear() {
@@ -55,7 +61,8 @@ export class AuthPrompt {
   showSignOut(access, retry) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = extractLangValue(access.logout.label, this.viewer.state.language) || 'Sign out';
+    const t = this.viewer.t?.bind(this.viewer) ?? ((k) => k);
+    button.textContent = extractLangValue(access.logout.label, this.viewer.state.language) || t('auth.signOut');
     const error = document.createElement('p');
     error.setAttribute('role', 'alert');
     this.element.replaceChildren(button, error);
@@ -85,9 +92,10 @@ export class AuthPrompt {
 
   show(auth, access, result, retry, onAuthorized, generation) {
     const lang = this.viewer.state.language;
+    const t = this.viewer.t?.bind(this.viewer) ?? ((k) => k);
     const service = access?.service || {};
     const heading = document.createElement('strong');
-    heading.textContent = extractLangValue(result.heading || service.heading || service.label || service.confirmLabel, lang) || 'Access required';
+    heading.textContent = extractLangValue(result.heading || service.heading || service.label || service.confirmLabel, lang) || t('auth.accessRequired');
     const note = document.createElement('p');
     note.textContent = extractLangValue(result.note || service.note || service.description, lang);
     const error = document.createElement('p');
@@ -103,8 +111,8 @@ export class AuthPrompt {
       button.type = 'button';
       button.textContent = auth.access.length > 1
         ? extractLangValue(choiceService.label || choiceService.confirmLabel, lang) ||
-          (interactive ? (/clickthrough/.test(profile) ? 'Accept terms' : 'Sign in') : 'Retry')
-        : interactive ? (/clickthrough/.test(profile) ? 'Accept terms' : 'Sign in') : 'Retry';
+          (interactive ? (/clickthrough/.test(profile) ? t('auth.acceptTerms') : t('auth.signIn')) : t('auth.retry'))
+        : interactive ? (/clickthrough/.test(profile) ? t('auth.acceptTerms') : t('auth.signIn')) : t('auth.retry');
       this.element.append(button);
       button.addEventListener('click', async () => {
         const buttons = [...this.element.querySelectorAll('button')];

@@ -1,20 +1,22 @@
 import { formatNavDate, parseTimelineItems } from './nav-date.js';
+import { createTranslator } from './i18n/index.js';
 
 export class TimelineScrubber {
-  constructor(host, onSelect, { collection = false, onPreview = null } = {}) {
+  constructor(host, onSelect, { collection = false, onPreview = null, t = createTranslator('en') } = {}) {
     this.host = host;
     this.onSelect = onSelect;
     this.collection = collection;
     this.onPreview = onPreview;
+    this.t = t;
     this.entries = [];
     this.language = 'en';
     const header = document.createElement('div');
     header.className = 'iiif-timeline-scrubber-header';
-    const title = document.createElement('strong');
-    title.textContent = collection ? 'Collection' : 'Canvases';
+    this.title = document.createElement('strong');
+    this.title.textContent = collection ? t('timeline.collection') : t('timeline.canvases');
     this.count = document.createElement('span');
     this.count.className = 'iiif-timeline-scrubber-count';
-    header.append(title, this.count);
+    header.append(this.title, this.count);
 
     this.label = document.createElement('div');
     this.label.className = 'iiif-timeline-scrubber-label';
@@ -23,7 +25,7 @@ export class TimelineScrubber {
     this.input = document.createElement('input');
     this.input.type = 'range';
     this.input.step = '1';
-    this.input.setAttribute('aria-label', collection ? 'Dated collection timeline' : 'Dated canvas timeline');
+    this.input.setAttribute('aria-label', collection ? t('timeline.collectionSlider') : t('timeline.canvasSlider'));
     this.input.addEventListener('input', () => {
       const position = Number(this.input.value);
       const entry = this.entries[position];
@@ -53,6 +55,12 @@ export class TimelineScrubber {
     this.end = document.createElement('span');
     endpoints.append(this.start, this.end);
     host.append(header, this.label, this.date, track, endpoints);
+  }
+
+  setTranslator(t) {
+    this.t = t;
+    this.title.textContent = this.collection ? t('timeline.collection') : t('timeline.canvases');
+    this.input.setAttribute('aria-label', this.collection ? t('timeline.collectionSlider') : t('timeline.canvasSlider'));
   }
 
   render(items, activeIndex = null, language = 'en') {
@@ -97,14 +105,19 @@ export class TimelineScrubber {
       else this.date.removeAttribute('datetime');
       this.date.title = entry.navDate;
       this.count.textContent = `${position + 1} / ${this.entries.length}`;
-      this.input.setAttribute('aria-valuetext', `${entry.label} — ${formatted} (${position + 1} of ${this.entries.length})`);
+      this.input.setAttribute('aria-valuetext', this.t('timeline.positionValueText', {
+        label: entry.label,
+        date: formatted,
+        current: position + 1,
+        total: this.entries.length,
+      }));
     } else {
-      this.label.textContent = 'Current canvas has no valid navDate';
-      this.date.textContent = 'Move the slider to select a dated canvas.';
+      this.label.textContent = this.t('timeline.noNavDate');
+      this.date.textContent = this.t('timeline.moveSlider');
       this.date.removeAttribute('datetime');
       this.date.removeAttribute('title');
       this.count.textContent = '';
-      this.input.setAttribute('aria-valuetext', 'Current canvas has no valid navDate. Move the slider to select a dated canvas.');
+      this.input.setAttribute('aria-valuetext', `${this.t('timeline.noNavDate')}. ${this.t('timeline.moveSlider')}`);
     }
   }
 }

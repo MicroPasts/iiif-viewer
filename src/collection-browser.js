@@ -1,8 +1,10 @@
 import { Timeline } from './timeline.js';
+import { createTranslator } from './i18n/index.js';
 
 export class CollectionBrowser {
-  constructor(wrapper, { onSelect, onNavigate, timeline = false }) {
+  constructor(wrapper, { onSelect, onNavigate, timeline = false, t = createTranslator('en') }) {
     this.wrapper = wrapper;
+    this.t = t;
     this.host = wrapper.querySelector('[data-el="collection-browser"]');
     this.toggleButton = wrapper.querySelector('[data-action="toggle-collection"]');
     this.onSelect = onSelect;
@@ -25,6 +27,10 @@ export class CollectionBrowser {
     });
   }
 
+  setTranslator(t) {
+    this.t = t;
+  }
+
   setOpen(open) {
     this.host.hidden = !open;
     this.toggleButton.setAttribute('aria-expanded', String(open));
@@ -45,16 +51,17 @@ export class CollectionBrowser {
       if (className) el.className = className;
       return el;
     };
+    const t = this.t;
     const collection = path[path.length - 1];
     const header = node('div', '', 'iiif-collection-header');
-    const title = node('h2', 'Collections');
+    const title = node('h2', t('collection.title'));
     title.tabIndex = -1;
-    const close = node('button', 'Close');
+    const close = node('button', t('collection.close'));
     close.type = 'button';
     close.dataset.action = 'close-collection';
     header.append(title, close);
     const nav = node('nav', '');
-    nav.setAttribute('aria-label', 'Collection breadcrumbs');
+    nav.setAttribute('aria-label', t('collection.breadcrumbs'));
     path.forEach((part, depth) => {
       if (depth) nav.append(document.createTextNode(' / '));
       if (depth === path.length - 1) {
@@ -86,12 +93,12 @@ export class CollectionBrowser {
     }
     if (this.timelineEnabled && this.timelineEnabled !== 'scrubber') {
       const timelineHost = node('section', '', 'iiif-timeline');
-      timelineHost.setAttribute('aria-label', 'Collection timeline');
-      new Timeline(timelineHost, this.onSelect).render(collection.items);
+      timelineHost.setAttribute('aria-label', t('collection.timeline'));
+      new Timeline(timelineHost, this.onSelect, { t }).render(collection.items);
       content.append(timelineHost);
     }
     const list = document.createElement('ul');
-    if (!collection.items.length) content.append(node('p', 'No supported collection members.'));
+    if (!collection.items.length) content.append(node('p', t('collection.empty')));
     collection.items.forEach((item, index) => {
       const li = document.createElement('li');
       const button = node('button', '', 'iiif-collection-item');
@@ -105,7 +112,7 @@ export class CollectionBrowser {
         button.append(image);
       }
       const text = node('span', '');
-      text.append(node('strong', item.label), node('small', item.kind === 'collection' ? 'Collection' : 'Manifest'));
+      text.append(node('strong', item.label), node('small', item.kind === 'collection' ? t('collection.kindCollection') : t('collection.kindManifest')));
       if (item.summary) text.append(node('small', item.summary));
       if (item.navDate) text.append(node('small', item.navDate));
       button.append(text);

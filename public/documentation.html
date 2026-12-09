@@ -450,6 +450,7 @@
           <li><a href="#quick-start">Quick Start &amp; Embedding</a></li>
           <li><a href="#frameworks">Framework Examples</a></li>
           <li><a href="#theming">Theming &amp; Shadow DOM</a></li>
+          <li><a href="#i18n">Internationalisation (i18n)</a></li>
         </ul>
       </div>
       <div class="nav-group">
@@ -491,7 +492,7 @@
           <a class="pill" href="https://github.com/micropasts/iiif-viewer" target="_blank" rel="noopener">GitHub Repository ↗</a>
           <a class="pill" href="https://doi.org/10.6084/m9.figshare.35145877" target="_blank" rel="noopener">DOI: 10.6084/m9.figshare.35145877</a>
           <a class="pill" href="http://orcid.org/0000-0002-0246-2335" target="_blank" rel="noopener">ORCiD: 0000-0002-0246-2335</a>
-          <span class="pill" data-pkg-version>v1.0.23</span>
+          <span class="pill" data-pkg-version>v1.0.24</span>
           <span class="pill">License: MPL-2.0</span>
         </div>
 
@@ -786,6 +787,38 @@ const viewer = new IIIFViewer('#viewer', options);</code></pre>
 }</code></pre>
       </section>
 
+      <!-- INTERNATIONALISATION -->
+      <section id="i18n" data-searchable>
+        <h2>Internationalisation (i18n) &amp; RTL</h2>
+        <p>The viewer ships with built-in UI translations for 10 languages matching <code>@micropasts/chrono-manifest</code>: <code>en</code> (English), <code>fr</code> (Français), <code>de</code> (Deutsch), <code>es</code> (Español), <code>it</code> (Italiano), <code>cy</code> (Cymraeg), <code>ar</code> (العربية, automatic <code>dir="rtl"</code>), <code>nl</code> (Nederlands), <code>pt</code> (Português), and <code>el</code> (Ελληνικά). Try the <a href="./examples.html?example=example-i18n">live internationalisation example</a>.</p>
+        <pre><code>import {
+  IIIFViewer,
+  registerLocale,
+  IIIF_VIEWER_LOCALE_CHANGE_EVENT,
+} from '@micropasts/iiif-viewer';
+
+const viewer = new IIIFViewer('#viewer', {
+  manifestUrl: 'https://example.org/manifest.json',
+  locale: 'fr', // Also supports BCP-47 tags ('fr-CA') or 'auto'
+  showLocaleSelector: true,
+  messages: { 'toolbar.info': 'Détails' },
+  onLocaleChange(locale, info) {
+    console.log('Locale switched:', locale, info.dir);
+  },
+});
+
+// Switch dynamically without reloading the viewport:
+viewer.setLocale('ar'); // Switches UI to Arabic with dir="rtl"
+
+// Register a custom or partial locale (missing keys fall back to English):
+registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' }, {
+  label: 'Japanese',
+  nativeLabel: '日本語',
+  dir: 'ltr',
+});</code></pre>
+        <p>By default, <code>setLocale()</code> also synchronises IIIF manifest labels and metadata when the loaded manifest provides that language. Pass <code>{ syncManifestLanguage: false }</code> to update only the viewer interface chrome. Every locale change also dispatches a bubbling <code>iiif-viewer:locale-change</code> <code>CustomEvent</code> on the host element.</p>
+      </section>
+
       <!-- SIDEBAR & COLLECTIONS -->
       <section id="sidebar-collections" data-searchable>
         <h2>Collections, Timelines &amp; Sidebar Tabs</h2>
@@ -892,7 +925,10 @@ const viewer = new IIIFViewer('#viewer', options);</code></pre>
               <tr><td><code>theme</code></td><td><code>'dark' | 'light'</code></td><td><code>'dark'</code></td><td>Initial scoped theme for the viewer container.</td></tr>
               <tr><td><code>themeVars</code></td><td><code>object</code></td><td><code>{}</code></td><td>CSS custom properties (<code>--iiif-*</code>) applied inline to the host. See <a href="#customising-colours--styles">Customising Colours &amp; Styles</a>.</td></tr>
               <tr><td><code>logo</code></td><td><code>{ src: string, alt?: string } | null</code></td><td><code>null</code></td><td>Optional toolbar image before the IIIF Viewer badge. Its aspect ratio is preserved within 120 × 32 CSS pixels. <code>src</code> can be a relative or absolute image URL; <code>alt</code> defaults to an empty string for a decorative logo.</td></tr>
-              <tr><td><code>language</code></td><td><code>string</code></td><td><code>'en'</code></td><td>Preferred language code for manifest labels and metadata.</td></tr>
+              <tr><td><code>locale</code></td><td><code>ViewerLocale</code></td><td><code>'en'</code></td><td>Interface locale code (<code>en</code>, <code>fr</code>, <code>de</code>, <code>es</code>, <code>it</code>, <code>cy</code>, <code>ar</code>, <code>nl</code>, <code>pt</code>, <code>el</code>, BCP-47 tag, custom registered code, or <code>'auto'</code> to detect from browser). Sets <code>lang</code> and <code>dir</code> (<code>ltr</code>/<code>rtl</code>).</td></tr>
+              <tr><td><code>messages</code></td><td><code>Record&lt;string, string&gt; | null</code></td><td><code>null</code></td><td>Optional per-instance translation overrides merged on top of the active locale dictionary.</td></tr>
+              <tr><td><code>showLocaleSelector</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Show a built-in interface language selector dropdown in the top toolbar.</td></tr>
+              <tr><td><code>language</code></td><td><code>string</code></td><td><code>locale</code> (default <code>'en'</code>)</td><td>Preferred language code for manifest labels and metadata.</td></tr>
               <tr><td><code>summaryCollapseLength</code></td><td><code>number</code></td><td><code>300</code></td><td>Plain-text summary length above which a Show more control appears; set to <code>0</code> or a negative number to disable collapsing.</td></tr>
               <tr><td><code>physicalRuler</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the floating zebra scale, reference-object comparison and manual calibration controls for 2D images.</td></tr>
               <tr><td><code>layersCurtain</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the image-layer curtain and comparison canvas controls for 2D images.</td></tr>
@@ -941,6 +977,10 @@ const viewer = new IIIFViewer('#viewer', options);</code></pre>
               <tr><td><code>resolveUrl</code></td><td><code>resolveUrl(url, resourceType)</code></td><td>Resolves a URL through configured <code>proxyRoutes</code>, <code>assetProxyUrl</code>, or <code>proxyUrl</code>.</td></tr>
               <tr><td><code>setTheme</code></td><td><code>setTheme('dark' | 'light')</code></td><td>Switches the viewer theme between dark and light mode.</td></tr>
               <tr><td><code>setThemeVars</code></td><td><code>setThemeVars(vars)</code></td><td>Updates <code>--iiif-*</code> host properties; use <code>null</code> to remove an inline value.</td></tr>
+              <tr><td><code>setLocale</code></td><td><code>setLocale(locale, options?)</code></td><td>Switches the interface locale and text direction (<code>ltr</code>/<code>rtl</code>) in place, syncs manifest language when available (<code>syncManifestLanguage !== false</code>), and emits <code>onLocaleChange</code> and <code>iiif-viewer:locale-change</code>.</td></tr>
+              <tr><td><code>getLocale</code></td><td><code>getLocale()</code></td><td>Returns the active normalized interface locale code (e.g. <code>'en'</code>, <code>'fr'</code>, <code>'ar'</code>).</td></tr>
+              <tr><td><code>getLocaleDirection</code></td><td><code>getLocaleDirection()</code></td><td>Returns the active text direction (<code>'ltr'</code> or <code>'rtl'</code>).</td></tr>
+              <tr><td><code>t</code></td><td><code>t(key, params?)</code></td><td>Translates a UI message key using the viewer's active locale and overrides.</td></tr>
               <tr><td><code>setLanguage</code></td><td><code>setLanguage(language)</code></td><td>Updates manifest, canvas, and range labels and metadata for the selected language.</td></tr>
               <tr><td><code>toggleTheme</code></td><td><code>toggleTheme()</code></td><td>Toggles between dark and light mode.</td></tr>
               <tr><td><code>toggleSidebar</code></td><td><code>toggleSidebar()</code></td><td>Shows or hides the sidebar.</td></tr>
@@ -1092,6 +1132,6 @@ npm run test:e2e     # Run Playwright browser tests</code></pre>
     sections.forEach((sec) => observer.observe(sec));
   </script>
   <script type="module" src="./documentation-mermaid.js"></script>
-  <!-- Synced from README.md on 2026-12-02T08:43:13.379Z -->
+  <!-- Synced from README.md on 2026-12-09T20:16:02.653Z -->
 </body>
 </html>

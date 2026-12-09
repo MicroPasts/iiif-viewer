@@ -1,6 +1,13 @@
 // Declaration-only public API. The runtime implementation is src/index.js.
 
 /** @typedef {'light' | 'dark'} ViewerTheme */
+/** @typedef {'en' | 'fr' | 'de' | 'es' | 'it' | 'cy' | 'ar' | 'nl' | 'pt' | 'el'} BuiltinViewerLocale */
+/** @typedef {BuiltinViewerLocale | 'auto' | (string & {})} ViewerLocale */
+/** @typedef {'ltr' | 'rtl'} ViewerDirection */
+/** @typedef {{code: string, label: string, nativeLabel: string, dir: ViewerDirection}} ViewerLocaleInfo */
+/** @typedef {Record<string, string>} ViewerMessages */
+/** @typedef {(key: string, params?: Record<string, string | number>) => string} ViewerTranslateFn */
+/** @typedef {{syncManifestLanguage?: boolean, silent?: boolean}} SetLocaleOptions */
 /** @typedef {'brightness' | 'contrast' | 'saturation' | 'hue' | 'sepia' | 'blur' | 'opacity' | 'gamma' | 'sharpen' | 'grayscale' | 'invert'} ImageFilterControl */
 /** @typedef {'manifest' | 'image' | 'media' | 'model' | 'thumbnail' | 'annotation' | 'search' | 'navplace' | 'asset'} ResourceType */
 /** @typedef {'metadata' | 'structures' | 'annotations' | 'search' | 'map'} SidebarTab */
@@ -194,6 +201,9 @@
  * @property {ViewerTheme} [theme]
  * @property {ThemeVars} [themeVars]
  * @property {{src: string, alt?: string} | null} [logo]
+ * @property {ViewerLocale} [locale]
+ * @property {Partial<ViewerMessages> | null} [messages]
+ * @property {boolean} [showLocaleSelector]
  * @property {string} [language]
  * @property {number} [summaryCollapseLength]
  * @property {boolean} [physicalRuler]
@@ -221,6 +231,7 @@
  * @property {(feature: IIIFResource, meta: {canvasIndex?: number | null}) => void} [onSelectLocation]
  * @property {(change: CompareChangeEvent) => void} [onCompareChange]
  * @property {(change: AuthChangeEvent) => void} [onAuthChange]
+ * @property {(locale: string, info: ViewerLocaleInfo) => void} [onLocaleChange]
  */
 
 /** Public viewer API. Implementation: {@link ../src/index.js}. */
@@ -255,6 +266,14 @@ export class IIIFViewer {
   setThemeVars(vars) {}
   /** @returns {void} */
   toggleTheme() {}
+  /** @param {string} key @param {Record<string, string | number>} [params] @returns {string} */
+  t(key, params) {}
+  /** @returns {string} */
+  getLocale() {}
+  /** @returns {ViewerDirection} */
+  getLocaleDirection() {}
+  /** @param {ViewerLocale} locale @param {SetLocaleOptions} [options] @returns {void} */
+  setLocale(locale, options) {}
   /** @param {string} language @returns {void} */
   setLanguage(language) {}
   /** @returns {void} */
@@ -268,3 +287,34 @@ export class IIIFViewer {
   /** @returns {void} */
   destroy() {}
 }
+
+/** @type {readonly BuiltinViewerLocale[]} */
+export const BUILTIN_LOCALES = /** @type {any} */ (null);
+/** @type {string} */
+export const IIIF_VIEWER_LOCALE_STORAGE_KEY = /** @type {any} */ (null);
+/** @type {string} */
+export const IIIF_VIEWER_LOCALE_CHANGE_EVENT = /** @type {any} */ (null);
+
+/**
+ * @param {string} code
+ * @param {Partial<ViewerMessages>} messages
+ * @param {{label?: string, nativeLabel?: string, dir?: ViewerDirection}} [options]
+ * @returns {void}
+ */
+export function registerLocale(code, messages, options) {}
+/** @returns {ViewerLocaleInfo[]} */
+export function getRegisteredLocales() { return /** @type {any} */ (null); }
+/** @param {string | null | undefined} raw @returns {string | null} */
+export function normalizeLocaleCode(raw) { return /** @type {any} */ (null); }
+/** @returns {string} */
+export function detectBrowserLocale() { return /** @type {any} */ (null); }
+/** @param {ViewerLocale} locale @returns {ViewerLocaleInfo} */
+export function getLocaleInfo(locale) { return /** @type {any} */ (null); }
+/** @param {ViewerLocale} locale @returns {ViewerDirection} */
+export function getLocaleDirection(locale) { return /** @type {any} */ (null); }
+/** @param {ViewerLocale} locale @param {Partial<ViewerMessages> | null} [overrides] @returns {ViewerMessages} */
+export function resolveMessages(locale, overrides) { return /** @type {any} */ (null); }
+/** @param {string} template @param {Record<string, string | number>} [params] @returns {string} */
+export function formatMessage(template, params) { return /** @type {any} */ (null); }
+/** @param {ViewerLocale} locale @param {Partial<ViewerMessages> | null} [overrides] @returns {ViewerTranslateFn} */
+export function createTranslator(locale, overrides) { return /** @type {any} */ (null); }

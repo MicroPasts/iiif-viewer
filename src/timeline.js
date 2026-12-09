@@ -1,13 +1,19 @@
 import { parseTimelineItems } from './nav-date.js';
+import { createTranslator } from './i18n/index.js';
 
 export class Timeline {
-  constructor(host, onSelect) {
+  constructor(host, onSelect, { t = createTranslator('en') } = {}) {
     this.host = host;
     this.onSelect = onSelect;
+    this.t = t;
     host.addEventListener('click', (event) => {
       const button = event.target.closest('[data-timeline-index]');
       if (button && host.contains(button)) this.onSelect(Number(button.dataset.timelineIndex));
     });
+  }
+
+  setTranslator(t) {
+    this.t = t;
   }
 
   render(items, activeIndex = null) {
@@ -16,7 +22,7 @@ export class Timeline {
     this.host.hidden = entries.length === 0;
     if (!entries.length) return false;
     const heading = document.createElement('h3');
-    heading.textContent = 'Timeline';
+    heading.textContent = this.t('timeline.title');
     const list = document.createElement('ol');
     list.className = 'iiif-timeline-list';
     for (const entry of entries) {

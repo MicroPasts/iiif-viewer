@@ -27,6 +27,7 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
   - [Customising Colours & Styles](#customising-colours--styles)
   - [Load a manifest without the URL bar](#load-a-manifest-without-the-url-bar)
   - [Configure external viewer links](#configure-external-viewer-links)
+  - [Internationalisation (i18n)](#internationalisation-i18n)
   - [Language and selection callbacks](#language-and-selection-callbacks)
   - [Using Custom Proxy Routes (Local Dev / CORS)](#using-custom-proxy-routes-local-dev--cors)
   - [Passing an Inline Manifest Object](#passing-an-inline-manifest-object)
@@ -64,6 +65,7 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
 * **Image Inspection & Annotations:** Zoom, rotate, and adjust brightness, contrast, grayscale, and inversion for 2D images. Image controls are hidden for 3D scenes and filter settings are retained when returning to 2D. The Notes panel displays embedded or referenced annotation text and can focus on supported rectangular `xywh` regions.
 * **Optional Side-by-Side Comparison:** Compare image, audio/video or 3D canvases, including across manifests, with synchronized 2D navigation and pane-aware information.
 * **Search & Navigation:** Browse thumbnails and nested ranges, or search through a supported IIIF Search API service with a local manifest search fallback. Manifest URLs or IIIF links can also be dropped onto the viewer.
+* **Internationalisation (i18n) & RTL:** Built-in UI translations for 10 languages (`en`, `fr`, `de`, `es`, `it`, `cy`, `ar`, `nl`, `pt`, `el`) with automatic right-to-left (`dir="rtl"`) layout for Arabic, live `setLocale()` switching without reloading canvases, per-instance message overrides, custom locale registration via `registerLocale()`, and an optional toolbar language selector.
 * **Maps & Languages:** Display manifest and current-canvas `navPlace` features on a MapLibre map. Choose among available metadata languages in the sidebar or set a preferred language programmatically.
 * **Configurable Proxy Routing:** Rewrite manifest, `info.json`, static image, media, model, thumbnail, annotation, search, and `navPlace` URLs through custom prefixes, regex rules, functions, or proxy endpoints via `proxyRoutes`, `proxyUrl`, and `assetProxyUrl`.
 * **IIIF Access Prompts:** Supports common Auth 1 and Auth 2 sign-in flows for manifests, image services and audio/video in both comparison panes, with probe-based redirects and previews where supported.
@@ -327,6 +329,63 @@ const viewer = new IIIFViewer('#iiif-viewer', {
 
 Each `{manifest}` is replaced with the URL-encoded manifest ID, or the loaded URL when the manifest has no ID. Templates must be absolute HTTP or HTTPS URLs. `mode` defaults to `'append'`. To hide the entire section, set `externalViewers: false` (or use `'replace'` with an empty `viewers` array). The section is also hidden when neither a manifest ID nor a loaded URL is available.
 
+### Internationalisation (i18n)
+
+The viewer ships with built-in UI translations for 10 languages matching `@micropasts/chrono-manifest`:
+
+| Code | Language | Native Label | Direction |
+| :--- | :--- | :--- | :--- |
+| `en` | English | English | `ltr` |
+| `fr` | French | Français | `ltr` |
+| `de` | German | Deutsch | `ltr` |
+| `es` | Spanish | Español | `ltr` |
+| `it` | Italian | Italiano | `ltr` |
+| `cy` | Welsh | Cymraeg | `ltr` |
+| `ar` | Arabic | العربية | `rtl` |
+| `nl` | Dutch | Nederlands | `ltr` |
+| `pt` | Portuguese | Português | `ltr` |
+| `el` | Greek | Ελληνικά | `ltr` |
+
+Pass `locale` on construction (supports BCP-47 tags like `'fr-CA'` or `'ar-EG'`, or `'auto'` to detect browser language) and call `viewer.setLocale()` at any time to switch UI language and text direction in place without destroying the active viewport:
+
+```javascript
+import {
+  IIIFViewer,
+  registerLocale,
+  IIIF_VIEWER_LOCALE_CHANGE_EVENT,
+} from '@micropasts/iiif-viewer';
+
+const viewer = new IIIFViewer('#iiif-viewer', {
+  manifestUrl: 'https://example.org/iiif/manifest.json',
+  locale: 'fr',
+  showLocaleSelector: true, // Optional built-in toolbar dropdown
+  messages: {
+    'toolbar.info': 'Détails', // Optional per-instance overrides
+  },
+  onLocaleChange(locale, info) {
+    console.log('Locale changed:', locale, info.dir);
+  },
+});
+
+// Switch dynamically (e.g. from a host app such as chrono-manifest):
+viewer.setLocale('ar'); // Switches UI to Arabic and sets dir="rtl"
+
+// Or listen via DOM CustomEvent on the host container:
+document.querySelector('#iiif-viewer').addEventListener(
+  IIIF_VIEWER_LOCALE_CHANGE_EVENT,
+  (event) => console.log(event.detail) // { locale, dir, info }
+);
+
+// Register a custom or partial locale (missing keys fall back to English):
+registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' }, {
+  label: 'Japanese',
+  nativeLabel: '日本語',
+  dir: 'ltr',
+});
+```
+
+By default, `setLocale(locale)` also synchronises the IIIF manifest content language when the loaded manifest provides labels/metadata in that language. Pass `viewer.setLocale('fr', { syncManifestLanguage: false })` to update only the viewer UI chrome.
+
 ### Language and selection callbacks
 
 ```javascript
@@ -565,7 +624,10 @@ onBeforeUnmount(() => viewer?.destroy());
 | `theme` | `'dark' \| 'light'` | `'dark'` | Initial scoped theme for the viewer container. |
 | `themeVars` | `object` | `{}` | CSS custom properties (`--iiif-*`) applied inline to the host. See [Customising Colours & Styles](#customising-colours--styles). |
 | `logo` | `{ src: string, alt?: string } \| null` | `null` | Optional toolbar image before the IIIF Viewer badge. Its aspect ratio is preserved within 120 × 32 CSS pixels. `src` can be a relative or absolute image URL; `alt` defaults to an empty string for a decorative logo. |
-| `language` | `string` | `'en'` | Preferred language code for manifest labels and metadata. |
+| `locale` | `ViewerLocale` | `'en'` | Interface locale code (`en`, `fr`, `de`, `es`, `it`, `cy`, `ar`, `nl`, `pt`, `el`, BCP-47 tag, custom registered code, or `'auto'` to detect from browser). Sets `lang` and `dir` (`ltr`/`rtl`). |
+| `messages` | `Record<string, string> \| null` | `null` | Optional per-instance translation overrides merged on top of the active locale dictionary. |
+| `showLocaleSelector` | `boolean` | `false` | Show a built-in interface language selector dropdown in the top toolbar. |
+| `language` | `string` | `locale` (default `'en'`) | Preferred language code for manifest labels and metadata. |
 | `summaryCollapseLength` | `number` | `300` | Plain-text summary length above which a Show more control appears; set to `0` or a negative number to disable collapsing. |
 | `physicalRuler` | `boolean` | `false` | Enable the floating zebra scale, reference-object comparison and manual calibration controls for 2D images. |
 | `layersCurtain` | `boolean` | `false` | Enable the image-layer curtain and comparison canvas controls for 2D images. |
@@ -593,6 +655,7 @@ onBeforeUnmount(() => viewer?.destroy());
 | `onCanvasChange` | `function` | `null` | Called as `(canvas, index)` when a canvas or scene is selected. |
 | `onSelectLocation` | `function` | `null` | Called as `(feature, { canvasIndex })` when a location is selected from the map or list. The index can be absent or `null` for a manifest-level location. Geographic annotations expose `_scope: 'annotation'`, `_annotationId` and `_focusRegion` on the normalized feature's properties. Other map clicks provide a MapLibre feature; list selections provide a normalized GeoJSON feature. |
 | `onCompareChange` | `function` | `null` | Called when comparison opens, closes, or the secondary canvas or manifest changes. |
+| `onLocaleChange` | `function` | `null` | Called as `(locale, info)` whenever the viewer interface locale changes via `setLocale()` or the toolbar selector. |
 
 `onSelectScene` receives the container element, normalized scene data (`modelUrl`, `format`, `transforms`, and `thumbnail`), and `{ theme, title }`. The `modelUrl` is already resolved through proxy routing. The returned instance may implement `destroy()`, `setTheme(theme)`, and `handleResize()`; the viewer calls these when available.
 
@@ -712,6 +775,10 @@ The [authorization demo](https://micropasts.github.io/iiif-viewer/auth-demo.html
 | `resolveUrl` | `resolveUrl(url, resourceType)` | Resolves a URL through configured `proxyRoutes`, `assetProxyUrl`, or `proxyUrl`. |
 | `setTheme` | `setTheme('dark' \| 'light')` | Switches the viewer theme between dark and light mode. |
 | `setThemeVars` | `setThemeVars(vars)` | Updates `--iiif-*` host properties; use `null` to remove an inline value. |
+| `setLocale` | `setLocale(locale, options?)` | Switches the interface locale and text direction (`ltr`/`rtl`) in place, syncs manifest language when available (`syncManifestLanguage !== false`), and emits `onLocaleChange` and `iiif-viewer:locale-change`. |
+| `getLocale` | `getLocale()` | Returns the active normalized interface locale code (e.g. `'en'`, `'fr'`, `'ar'`). |
+| `getLocaleDirection` | `getLocaleDirection()` | Returns the active text direction (`'ltr'` or `'rtl'`). |
+| `t` | `t(key, params?)` | Translates a UI message key using the viewer's active locale and overrides. |
 | `setLanguage` | `setLanguage(language)` | Updates manifest, canvas, and range labels and metadata for the selected language. |
 | `toggleTheme` | `toggleTheme()` | Toggles between dark and light mode. |
 | `toggleSidebar` | `toggleSidebar()` | Shows or hides the sidebar. |
