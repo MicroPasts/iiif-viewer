@@ -24,6 +24,7 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
   - [Customising Colours & Styles](#customising-colours--styles)
   - [Load a manifest without the URL bar](#load-a-manifest-without-the-url-bar)
   - [Configure external viewer links](#configure-external-viewer-links)
+  - [Demo query parameters and Cookbook gallery](#demo-query-parameters-and-cookbook-gallery)
   - [Internationalisation (i18n)](#internationalisation-i18n)
   - [Language and selection callbacks](#language-and-selection-callbacks)
   - [Using Custom Proxy Routes (Local Dev / CORS)](#using-custom-proxy-routes-local-dev--cors)
@@ -33,9 +34,11 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
   - [UMD Script Tag](#umd-script-tag)
   - [React](#react)
   - [Vue 3](#vue-3)
+- [WordPress plugin](#wordpress-plugin)
 - [Configuration Options](#configuration-options)
   - [Kiosk configuration](#kiosk-configuration)
   - [Physical ruler, measurement and image curtain](#physical-ruler-measurement-and-image-curtain)
+  - [Timed canvases and painted content](#timed-canvases-and-painted-content)
   - [Side-by-side comparison](#side-by-side-comparison)
   - [Persistent canvas orientation](#persistent-canvas-orientation)
   - [Share a view](#share-a-view)
@@ -58,15 +61,20 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
 
 ## Features
 
-* **IIIF Presentation 2.x, 3.0 & 4.0 Support:** Detects and normalizes common Presentation 2.x (`sequences`/`canvases`), Presentation 3.0 (`items`/`AnnotationPage`), and Presentation 4.0 (`Scene`/`Model`/`SpecificResource`) structures. A Presentation 3 annotation page with painting annotations can also be loaded directly.
-* **Collection and Volume Navigation:** Browse Presentation 2.x and 3.0 collections, including nested collections and member manifests, without leaving the viewer.
+* **IIIF Presentation 2.x, 3.0 & 4.0 Support:** Detects and normalizes common Presentation 2.x (`sequences`/`canvases`), Presentation 3.0 (`items`/`AnnotationPage`), and Presentation 4.0 (`Scene`/`Model`/`SpecificResource`) structures. A Presentation 3 Annotation Page with painting annotations can also be loaded directly.
+* **IIIF Cookbook Coverage:** The demo includes all 76 current Cookbook recipes. The implementation supports all recipes in the current audit as Compliant, including continuous and individuals book behavior, timed image/A/V timelines, Content State, visible text painting, drag-and-drop, and layer-specific annotations. See [audits/cookbook-2026-12-10-current.md](./audits/cookbook-2026-12-10-current.md).
+* **Collection and Volume Navigation:** Browse Presentation 2.x and 3.0 collections, including nested collections and member manifests, without leaving the viewer. Bound-volume ranges and alternative page sequences are represented in the Index.
+* **Book and Layout Behaviors:** Honors `viewingDirection`; stitches `continuous` canvases into one directional OpenSeadragon world; keeps `individuals` canvases one-at-a-time; marks `non-paged` foldouts; and follows `sequence` Ranges for alternative canvas ordering.
 * **Optional `navDate` Timeline:** Navigate dated collection members and canvases in chronological order via a drawer list (`timeline: true`) or bottom overlay slider (`timeline: 'scrubber'`).
 * **Deep-Zoom 2D & Interactive 3D in One Filmstrip:** Switch between OpenSeadragon tiled/static 2D images and a Three.js WebGL 3D scene viewer (`GLTFLoader` + `DRACOLoader`). The 3D controls include camera presets and reset, auto-rotate, wireframe, raking light, model statistics, a local file picker, and IIIF `RotateTransform` / `ScaleTransform` / `TranslateTransform` support.
-* **Presentation 3 Audio and Video:** Play audio or video canvases using compact themed controls; video fills the canvas area without cropping and has its own fullscreen button. The playback options menu provides volume, speed, and embedded WebVTT captions. Navigate temporal fragments from Notes, Index, and search results.
-* **Image Inspection & Annotations:** Zoom, rotate, flip, and adjust brightness, contrast, saturation, hue, sepia, blur, opacity, gamma, sharpen, grayscale, and inversion for 2D images. Image controls are hidden for 3D scenes and filter settings are retained when returning to 2D. The Notes panel displays embedded or referenced annotation text and can focus on supported rectangular `xywh` regions.
+* **Presentation 3 Audio and Video:** Play audio/video canvases using themed controls with volume, speed, fullscreen, locale-aware WebVTT captions, Choice format selection, HLS.js fallback, and sequential A/V files on a single Canvas timeline. Navigate temporal fragments from Notes, Index, and search results.
+* **Timed Canvas Playback:** Duration-based image sequences provide media-style play/pause and seek controls, visible transition markers, `repeat`, and temporal painting behavior. Timed image, text, and video resources can share one Canvas.
+* **Image Choice and Inspection:** Switch registered full-canvas `Choice` images from an accessible toolbar selector or compare layers with the curtain tool. Zoom, rotate, flip, and apply brightness, contrast, saturation, hue, sepia, blur, opacity, gamma, sharpen, grayscale, and inversion.
+* **Rich Annotations:** Supports rectangular, point, polygon/SVG-path, full-canvas, image-body, multilingual, external-link, external-page, Annotation Collection, and layer-specific annotations. Embedded and referenced annotations can focus a region; Content State regions receive a visible bounding box. Safely styled painted `TextualBody` resources render directly on image canvases.
 * **Optional Side-by-Side Comparison:** Compare image, audio/video, or 3D canvases, including across manifests, with synchronized 2D navigation and pane-aware information.
 * **Search & Navigation:** Browse thumbnails and nested ranges, or search through a supported IIIF Search API service with a local manifest search fallback. Manifest URLs or IIIF links can also be dropped onto the viewer.
-* **Maps & Languages:** Display manifest and current-canvas `navPlace` features, geographic annotations, and Allmaps-warped IIIF Georeference Annotations on a MapLibre map. Choose among available metadata languages in the sidebar or set a preferred language programmatically.
+* **Maps & Languages:** Display manifest and current-canvas `navPlace` features, geographic annotations, and Allmaps-warped IIIF Georeference Annotations on a MapLibre map. Eleven built-in locales provide translated controls, RTL support, localized captions, and language-aware annotation/manifest content.
+* **IIIF Content State:** Load Content State URLs, raw JSON, encoded values, canvas targets, spatial regions, and multi-canvas comparison states through `contentState`, `?iiif-content=`, or drag-and-drop. The demo also accepts `?iiif_manifest=<url>`.
 * **Configurable Proxy Routing:** Rewrite manifest, `info.json`, static image, media, model, thumbnail, annotation, search, and `navPlace` URLs through custom prefixes, regex rules, functions, or proxy endpoints via `proxyRoutes`, `proxyUrl`, and `assetProxyUrl`.
 * **IIIF Access Prompts:** Supports common Auth 1 and Auth 2 sign-in flows for manifests, image services, and audio/video in both comparison panes, with probe-based redirects and previews where supported.
 * **HTML Metadata Rendering:** Sanitizes HTML inside manifest metadata values, summaries, attributions, and annotations, retaining a limited set of formatting and links.
@@ -83,15 +91,15 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
   * Timelines use dates on the current collection's direct members or the primary manifest's canvases only. They do not recursively fetch members or use Range dates, manifest dates as canvas dates, or comparison-pane canvases.
   * Accepted `navDate` strings include zoned ISO date-times with four to six year digits, and explicit `BC`/`BCE`/`AD`/`CE` year strings as a non-standard convenience. Signed ISO years use astronomical numbering (year `0000` is 1 BCE, `-0001` is 2 BCE). Ambiguous free text, unzoned and date-only values, leap seconds, `24:00`, and years outside `±99999` are omitted from the timeline but remain accessible through normal navigation. Descriptive dates are not inferred from metadata or labels.
 * **Annotations, Ranges & Languages:**
-  * Referenced annotation pages and `navPlace` collections are fetched when needed; inaccessible or unsupported references may not appear. Overlays support rectangular `xywh` regions, not arbitrary annotation selectors.
-  * Range navigation uses canvas references it can resolve in the manifest; not all IIIF structures or selectors are supported.
+  * Referenced annotation pages and `navPlace` collections are fetched when needed; inaccessible references may not appear. Annotation overlays support `xywh`, `ImageApiSelector`, point, polygon, and supported SVG path targets; other selector types remain provider-dependent.
+  * Ordered Range navigation supports resolvable Canvas and Canvas-fragment targets. Cyclic or externally unresolved Range references are not fetched automatically.
   * Language maps prefer the selected language, then `none`, then the first available language. For Presentation 2 language-tagged arrays, the selected language is preferred; otherwise available values are combined.
 * **3D Models:**
   * The local 3D file picker works best with self-contained `.glb` files; a `.gltf` file that refers to separate buffers or textures also needs those resources to be accessible.
   * Draco-compressed models use decoders hosted by Google by default. Set `dracoDecoderPath` to a directory you host if external decoder requests are undesirable.
 * **Audio & Video (AV):**
   * AV playback depends on browser codec support and the media server. Cross-origin WebVTT tracks require appropriate CORS headers on both media and caption responses; seeking generally requires byte-range support. Volume control and caption rendering depend on browser and device capabilities. Video fullscreen requires the browser Fullscreen API and permission from any embedding iframe.
-  * AV support plays the first recognized painting audio/video body, including a `Choice`; it does not compose multiple timed painting bodies or apply source/target temporal offsets. Embedded supplementing WebVTT bodies become caption tracks; referenced external annotation pages and other caption formats are not loaded as tracks.
+  * AV/media playback still depends on browser codec support and server CORS/range handling. Sequential painting media is composed on the Canvas timeline; arbitrary independently positioned simultaneous media tracks are provider/browser dependent. Embedded and referenced supplementing WebVTT bodies become caption tracks when resolvable; other caption formats require an external transcript/rendering.
   * Temporal navigation accepts `t=start` or `t=start,end` in seconds or `HH:MM:SS`, optionally prefixed `npt:`. It seeks without autoplay or enforcing the fragment end.
 
 ### Sidebar & Collections
@@ -99,8 +107,8 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
 #### Info Panel Tabs
 
 * **Metadata:** View the manifest summary, metadata, attribution, rights, related links, and technical details. Long summaries can be expanded. The language selector is offered when multiple languages are found in the manifest label, summary, or metadata.
-* **Index:** Navigate supported structural ranges and nested ranges by selecting an entry; temporal range targets seek AV canvases.
-* **Notes:** Read annotations for the current canvas. Select **Zoom region** for supported `xywh` regions or a time cue to seek an AV canvas; use **Hide Boxes** / **Show Boxes** to toggle image overlays. Referenced annotation pages are fetched when their canvas is opened.
+* **Index:** Navigate nested structural ranges, ordered Canvas fragments, alternative `sequence` orders, temporal A/V ranges, newspaper articles, thumbnail navigation, and `no-nav` structures.
+* **Notes:** Read textual, image, external-link, collection-grouped, and layer-specific annotations for the current canvas. Select region/time entries to focus Canvas fragments or seek media; use **Hide Boxes** / **Show Boxes** to toggle non-painted annotation overlays.
 * **Search:** Search through a detected IIIF Search API service when available. If no service is detected or its request fails, search locally through manifest and canvas labels, metadata, and loaded annotations. Local search matches text without HTML formatting and does not fetch annotation pages from unvisited canvases; an empty response from a working remote service does not trigger a local search.
 * **Map:** View and select geographic locations from the manifest and current canvas.
 
@@ -304,9 +312,32 @@ const viewer = new IIIFViewer('#iiif-viewer', {
 
 The manifest and its resources must be accessible to the browser, including any required CORS permissions. See [Configuration Options](#configuration-options) for all available options.
 
+To start with IIIF Content State instead of a manifest, pass `contentState`:
+
+```javascript
+const viewer = new IIIFViewer('#iiif-viewer', {
+  contentState: 'https://example.org/content-state/annotation.json',
+  showUrlInput: false,
+});
+```
+
+The state may also be a raw or encoded Annotation object. Canvas and region targets resolve their `partOf` Manifest, open the targeted Canvas, and draw the Content State region box. Multiple targets open comparison panes.
+
 * Drag-and-drop is enabled by default, independently of the URL bar. Disabling it only prevents manifest drops; image and model drag controls still work, and your application can still call `viewer.loadManifest(url)`. These options are not access controls.
 * `showSidebar: false` sets the initial state; the Info button can still open the sidebar.
 * Explore the [examples gallery](https://micropasts.github.io/iiif-viewer/examples.html) and [configuration playground](https://micropasts.github.io/iiif-viewer/examples.html?example=example-configuration) for interactive demos. In the repository, many examples reference `./public/examples/caryatid-manifest.json` (with British Museum images subject to the manifest's rights statement).
+
+### Demo query parameters and Cookbook gallery
+
+The hosted demo accepts an external resource directly:
+
+```text
+https://micropasts.github.io/iiif-viewer/?iiif_manifest=https%3A%2F%2Fexample.org%2Fmanifest.json
+```
+
+It also recognizes `?iiif-content=<url-or-encoded-content-state>`; when both parameters are supplied, Content State takes precedence. Example presets and the browser gallery remain available, but no preset is selected while an external resource is active.
+
+The [Cookbook gallery](https://micropasts.github.io/iiif-viewer/examples.html?section=cookbook) provides searchable, keyboard-accessible concertina groups for all 76 IIIF Cookbook recipes. Each item is marked Compliant, Partial, or Missing, with live category counts in the legend. The previous and current audits are retained in [`audits/`](./audits/).
 
 ### Configure external viewer links
 
@@ -613,6 +644,21 @@ onBeforeUnmount(() => viewer?.destroy());
 
 ---
 
+## WordPress plugin
+
+A zero-build WordPress plugin is included at [`examples/wordpress/iiif-viewer-wp/`](./examples/wordpress/iiif-viewer-wp/). It provides:
+
+* An **IIIF Viewer** Gutenberg block with Manifest, Content State, locale, theme, height, initial Canvas, sidebar, URL input, drop, and locale-selector controls.
+* An `[iiif_viewer]` shortcode for Classic Editor, Elementor, Divi, and theme templates.
+* A responsive iframe embed isolated from WordPress theme CSS.
+* Site-wide defaults under **Settings → IIIF Viewer**.
+
+See the [WordPress installation and shortcode guide](./examples/wordpress/README.md), or zip `examples/wordpress/iiif-viewer-wp` for direct upload through **Plugins → Add New → Upload Plugin**.
+
+```text
+[iiif_viewer manifest="https://iiif.io/api/cookbook/recipe/0009-book-1/manifest.json" theme="light" height="680px"]
+```
+
 ## Configuration Options
 
 ### Loading, Networking & 3D/Map Assets
@@ -722,10 +768,17 @@ const viewer = new IIIFViewer('#viewer', {
   * Reports source-image pixels, or millimetres and square millimetres when a valid manifest or manual ruler scale is available. Polygon area uses the shoelace formula (use non-self-intersecting polygons).
   * Results update when calibration changes and stay on their canvas until cleared, a new manifest is loaded, or inspection tools are reconfigured. Drawing requires a pointer or touchscreen. Measurements are not exported as annotations or included in image downloads.
 * **Image Curtain (`layersCurtain: true`):**
-  * Compare full-canvas painting images and IIIF `Choice` alternatives. Additional layers start hidden; select **Show** to reveal a layer from the left or top using the slider, or hide/reorder layers.
+  * Compare full-canvas painting images and IIIF `Choice` alternatives. Additional layers start hidden; select **Show** to reveal a layer from the left or top using the slider, or hide/reorder layers. A persistent image-choice selector is available even without the curtain tool when a Canvas has multiple registered alternatives. Layer annotation counts are indicated in the layer list; showing a layer reveals its annotations and regions in Notes and on the image.
   * A second canvas can also be selected as an overlay when both canvases declare identical dimensions and their source images have identical pixel dimensions.
   * Only full-canvas images without selectors or transforms are supported, and matching dimensions do not guarantee automatic image registration. Layer settings reset when changing the comparison canvas or navigating between canvases. Image URLs use normal proxy routing and require CORS permissions.
 * **Runtime Toggle:** Call `viewer.setInspectionTools({ physicalRuler, layersCurtain, measurement })` to toggle tools at runtime; changing inspection tools resets manual calibration, measurements, and layer controls.
+
+### Timed canvases and painted content
+
+* Duration-based image Canvases expose media-style Play/Pause, time display, a seek bar, and visible change markers. They honor `t=start,end`, switch the active image at each boundary, and loop when the Manifest declares `repeat`.
+* Sequential audio/video files painted onto one Canvas form one virtual timeline. Seeking across a segment switches sources while retaining Canvas-level time.
+* Painting annotations with `TextualBody` HTML are rendered at their Canvas `xywh` target. Safe presentation styles such as font size, padding, colour, and background colour are retained for painted content, while scripts and unsafe CSS remain blocked.
+* Positioned video, image, and text resources can share a duration-based Canvas and appear only during their targeted temporal spans.
 
 ### Side-by-side comparison
 

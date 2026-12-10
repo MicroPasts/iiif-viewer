@@ -3,11 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ instance: null }));
 vi.mock('openseadragon', () => {
-  function OpenSeadragon() {
+  function OpenSeadragon(options) {
+    mocks.options = options;
     const handlers = new Map();
     mocks.instance = {
       canvas: document.createElement('canvas'),
       open: vi.fn(),
+      forceRedraw: vi.fn(),
       addHandler: vi.fn((event, handler) => {
         if (!handlers.has(event)) handlers.set(event, new Set());
         handlers.get(event).add(handler);
@@ -26,6 +28,7 @@ vi.mock('openseadragon', () => {
       world: { getItemAt: () => ({ getContentSize: () => ({ x: 2000, y: 500 }),
         imageToViewportRectangle: (x, y, width, height) => ({ x, y, width, height }) }) },
       viewport: { fitBounds: vi.fn(), zoomBy: vi.fn(), goHome: vi.fn(), setFlip: vi.fn(), setRotation: vi.fn(),
+        resize: vi.fn(),
         getBounds: () => ({ width: 10, height: 5 }), panBy: vi.fn(), applyConstraints: vi.fn() },
     };
     return mocks.instance;
@@ -45,11 +48,21 @@ describe('OpenSeadragon controller', () => {
   let controller;
   beforeEach(() => { controller = new OsdController(document.createElement('div')); });
 
-  it('creates selectable overlays and removes them on destroy', () => {
+  it('fits the complete image within the initial viewer bounds', () => {
+    expect(mocks.options).toMatchObject({
+      homeFillsViewer: false,
+      visibilityRatio: 1,
+    });
+  });
+
+  it('creates selectable overlays and removes them on destroy', async () => {
     const annotation = { text: '<b>Detail</b>', xywh: [10, 20, 30, 40] };
     controller.open('image/info.json', [annotation]);
     expect(mocks.instance.open).toHaveBeenCalledWith('image/info.json');
     mocks.instance.raiseEvent('open');
+    await new Promise((resolve) => requestAnimationFrame(() =>
+      requestAnimationFrame(resolve)));
+    expect(mocks.instance.viewport.zoomBy).toHaveBeenCalledWith(0.9, true);
     const overlay = controller.overlays[0].element;
     expect(overlay.title).toBe('Detail');
     controller.focusAnnotation(annotation);
@@ -63,6 +76,32 @@ describe('OpenSeadragon controller', () => {
     controller.destroy();
     expect(mocks.instance.removeOverlay).toHaveBeenCalledWith(overlay);
     expect(mocks.instance.destroy).toHaveBeenCalled();
+  });
+
+  it('stitches continuous canvases along the manifest viewing direction', () => {
+    const base = { setPosition: vi.fn(), setWidth: vi.fn() };
+    const items = [base];
+    mocks.instance.world = {
+      getItemAt: (index) => items[index],
+      getIndexOfItem: (item) => items.indexOf(item),
+      removeItem: vi.fn(),
+      getHomeBounds: () => ({ x: -2, y: 0, width: 4, height: 1 }),
+    };
+    mocks.instance.addTiledImage = vi.fn((options) => {
+      const item = { setPosition: vi.fn(), setWidth: vi.fn() };
+      items.push(item);
+      options.success({ item });
+    });
+    controller.openContinuous([
+      { source: 'one/info.json', canvasWidth: 1000, canvasHeight: 500 },
+      { source: 'two/info.json', canvasWidth: 500, canvasHeight: 500 },
+    ], { viewingDirection: 'right-to-left' });
+    mocks.instance.raiseEvent('open');
+    expect(base.setPosition).toHaveBeenCalledWith(expect.objectContaining({ x: -1, y: 0 }), true);
+    expect(base.setWidth).toHaveBeenCalledWith(1, true);
+    expect(items[1].setPosition).toHaveBeenCalledWith(expect.objectContaining({ x: -1.5, y: 0 }), true);
+    expect(items[1].setWidth).toHaveBeenCalledWith(0.5, true);
+    expect(mocks.instance.viewport.fitBounds).toHaveBeenCalled();
   });
 
   it('renders visible painted text as a safely styled SVG overlay', () => {

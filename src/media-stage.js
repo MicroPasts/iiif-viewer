@@ -16,6 +16,8 @@ export class MediaStage {
       String(caption.language || '').toLowerCase().split('-')[0] === normalizedLocale.split('-')[0]);
     this.defaultCaptionIndex = preferredCaption >= 0 ? preferredCaption : baseCaption >= 0 ? baseCaption : 0;
     this.isVideo = media.type === 'video';
+    this.mediaSegments = media.segments || [];
+    this.segmentIndex = 0;
     this.t = translate;
     const tHtml = (key) => escapeHtml(this.t(key));
     const player = document.createElement(media.type);
@@ -56,6 +58,7 @@ export class MediaStage {
       player.append(track);
       tracks.push(track);
     }
+
     const presentation = document.createElement('div');
     presentation.className = 'iiif-media-presentation';
     const paintedElements = [];
@@ -204,8 +207,12 @@ export class MediaStage {
 
     }, { signal });
     const updateTime = () => {
-      const current = Number.isFinite(player.currentTime) ? player.currentTime : 0;
-      const total = player.duration;
+      const segment = this.mediaSegments[this.segmentIndex];
+      const localCurrent = Number.isFinite(player.currentTime) ? player.currentTime : 0;
+      const current = segment ? segment.start + localCurrent : localCurrent;
+      const total = this.mediaSegments.length
+        ? this.mediaSegments[this.mediaSegments.length - 1].end || media.duration
+        : player.duration;
       const canSeek = Number.isFinite(total) && total > 0;
       seek.disabled = !canSeek;
       seek.max = canSeek ? String(total) : '0';
@@ -259,11 +266,26 @@ export class MediaStage {
       player.volume = Number(volume.value);
       player.muted = false;
     }, { signal });
-    seek.addEventListener('input', () => { player.currentTime = Number(seek.value); }, { signal });
+    seek.addEventListener('input', () => {
+      const requested = Number(seek.value);
+      if (!this.mediaSegments.length) {
+        player.currentTime = requested;
+        return;
+      }
+      const index = this.mediaSegments.findIndex((segment, segmentIndex) =>
+        requested < (segment.end ?? Infinity) || segmentIndex === this.mediaSegments.length - 1);
+      this.loadSegment(Math.max(0, index), true, Math.max(0, requested - this.mediaSegments[index].start));
+    }, { signal });
     speed.addEventListener('change', () => { player.playbackRate = Number(speed.value); }, { signal });
     ['loadedmetadata', 'durationchange', 'timeupdate', 'seeked'].forEach((event) =>
       player.addEventListener(event, updateTime, { signal }));
-    ['play', 'pause', 'ended'].forEach((event) => player.addEventListener(event, updatePlay, { signal }));
+    ['play', 'pause'].forEach((event) => player.addEventListener(event, updatePlay, { signal }));
+    player.addEventListener('ended', () => {
+      if (this.mediaSegments.length && this.segmentIndex < this.mediaSegments.length - 1) {
+        this.loadSegment(this.segmentIndex + 1, true);
+      }
+      updatePlay();
+    }, { signal });
     player.addEventListener('volumechange', updateVolume, { signal });
     player.addEventListener('ratechange', () => { speed.value = String(player.playbackRate); }, { signal });
     updateTime();
@@ -414,6 +436,13 @@ export class MediaStage {
     this.status.textContent = `Selected time: ${formatTime(fragment.start)}${fragment.end === null ? '' : `–${formatTime(fragment.end)}`}`;
     this.pendingSeek?.abort();
     const apply = () => {
+      if (this.mediaSegments.length) {
+        const index = this.mediaSegments.findIndex((segment, segmentIndex) =>
+          fragment.start < (segment.end ?? Infinity) || segmentIndex === this.mediaSegments.length - 1);
+        const local = Math.max(0, fragment.start - this.mediaSegments[Math.max(0, index)].start);
+        this.loadSegment(Math.max(0, index), !this.player.paused, local);
+        return;
+      }
       const duration = this.player.duration;
       this.player.currentTime = Number.isFinite(duration) ? Math.min(fragment.start, duration) : fragment.start;
     };
@@ -422,6 +451,22 @@ export class MediaStage {
       this.pendingSeek = new AbortController();
       this.player.addEventListener('loadedmetadata', apply, { once: true, signal: this.pendingSeek.signal });
     }
+  }
+
+  loadSegment(index, autoplay = false, localTime = 0) {
+    const segment = this.mediaSegments[index];
+    if (!segment) return;
+    this.segmentIndex = index;
+    const source = this.player.querySelector('source');
+    source.src = this.resolveUrl(segment.url, 'media');
+    source.type = segment.format;
+    this.player.load();
+    const resume = () => {
+      this.player.currentTime = Math.max(0, localTime);
+      if (autoplay) this.player.play().catch(() => {});
+    };
+    if (this.player.readyState >= 1) resume();
+    else this.player.addEventListener('loadedmetadata', resume, { once: true, signal: this.abort.signal });
   }
 
   destroy() {

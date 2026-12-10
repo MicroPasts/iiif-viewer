@@ -29,6 +29,7 @@ export class OsdController {
     this.pendingFocus = null;
     this.imageGeneration = 0;
     this.awaitingImage = false;
+    this.initialFitPending = false;
     this.showAnnotations = true;
     this.transform = { rotation: 0, flipHorizontal: false, flipVertical: false };
     this.filters = { ...DEFAULT_FILTERS };
@@ -40,11 +41,17 @@ export class OsdController {
       animationTime: 0.4,
       blendTime: 0.1,
       maxZoomPixelRatio: 2.5,
-      visibilityRatio: 0.8,
+      visibilityRatio: 1,
+      homeFillsViewer: false,
+      minZoomImageRatio: 0.75,
       constrainDuringPan: true,
     });
     this.osd.canvas.setAttribute('role', 'group');
     this.osd.canvas.setAttribute('aria-label', 'Image viewer. Use arrow keys to pan and plus or minus to zoom.');
+    this.resizeObserver = typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => this.resize())
+      : null;
+    this.resizeObserver?.observe(this.element);
     this.svgFilterId = `iiif-image-filter-${++nextSvgFilterId}`;
     this.svgFilter = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.svgFilter.setAttribute('width', '0');
@@ -87,6 +94,7 @@ export class OsdController {
       (Array.isArray(a.xywh) && a.xywh.length === 4) || Array.isArray(a.polygon));
     this.pendingFocus = focusAnnotation;
     this.awaitingImage = true;
+    this.initialFitPending = !focusAnnotation;
     const handler = () => {
       if (this.pendingAnnotationHandler !== handler) return;
       this.cancelPendingAnnotationHandler();
@@ -98,6 +106,17 @@ export class OsdController {
       preserveSecureTileUrls(this.osd.world.getItemAt(0), tileSource);
       this.renderAnnotationOverlays(annotations);
       if (focus && this.imageGeneration === generation) this.focusAnnotation(focus);
+      else if (this.imageGeneration === generation) {
+        this.resize();
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (!this.initialFitPending || this.imageGeneration !== generation) return;
+          this.resize();
+          this.osd.viewport?.goHome(true);
+          this.osd.viewport?.zoomBy(0.9, true);
+          this.osd.forceRedraw?.();
+          this.initialFitPending = false;
+        }));
+      }
     };
     this.pendingAnnotationHandler = handler;
     this.osd.addHandler('open', handler);
@@ -134,6 +153,87 @@ export class OsdController {
         },
       });
     });
+  }
+
+  openContinuous(entries, { viewingDirection = 'left-to-right', activeIndex = 0 } = {}) {
+    const validEntries = entries.filter((entry) => entry?.source);
+    if (!validEntries.length) return;
+    this.clearAnnotations();
+    const generation = this.imageGeneration;
+    const first = validEntries[0];
+    const horizontal = viewingDirection === 'left-to-right' || viewingDirection === 'right-to-left';
+    const reverse = viewingDirection === 'right-to-left' || viewingDirection === 'bottom-to-top';
+    const baseWidth = Number(first.canvasWidth) || 1;
+    const rectangles = [];
+    let cursor = 0;
+
+    validEntries.forEach((entry) => {
+      const width = (Number(entry.canvasWidth) || baseWidth) / baseWidth;
+      const height = (Number(entry.canvasHeight) || first.canvasHeight || 1) / baseWidth;
+      if (horizontal) {
+        const x = reverse ? -(cursor + width) : cursor;
+        rectangles.push({ x, y: 0, width, height });
+        cursor += width;
+      } else {
+        const y = reverse ? -(cursor + height) : cursor;
+        rectangles.push({ x: 0, y, width, height });
+        cursor += height;
+      }
+    });
+
+    let remaining = validEntries.length;
+    const finishItem = () => {
+      remaining -= 1;
+      if (remaining !== 0 || generation !== this.imageGeneration) return;
+      if (activeIndex > 0 && rectangles[activeIndex]) {
+        const rect = rectangles[activeIndex];
+        this.osd.viewport?.fitBounds(new OpenSeadragon.Rect(
+          rect.x, rect.y, rect.width, rect.height
+        ), false);
+      } else {
+        this.osd.viewport?.fitBounds(this.osd.world.getHomeBounds(), true);
+      }
+    };
+    const toOpenOptions = (entry) => entry.access ? {
+      tileSource: entry.source,
+      crossOriginPolicy: entry.access.protectedResource ? 'use-credentials' : 'Anonymous',
+      ajaxWithCredentials: Boolean(entry.access.protectedResource),
+      loadTilesWithAjax: Boolean(entry.access.bearer),
+      ajaxHeaders: entry.access.bearer ? { Authorization: `Bearer ${entry.access.bearer}` } : {},
+    } : typeof entry.source === 'string' || entry.source?.type !== 'image'
+      ? entry.source
+      : { tileSource: entry.source, crossOriginPolicy: false };
+
+    const handler = () => {
+      this.cancelPendingAnnotationHandler();
+      preserveSecureTileUrls(this.osd.world.getItemAt(0), first.source);
+      const base = this.osd.world.getItemAt(0);
+      if (base) {
+        base.setPosition?.(new OpenSeadragon.Point(rectangles[0].x, rectangles[0].y), true);
+        base.setWidth?.(rectangles[0].width, true);
+      }
+      finishItem();
+      validEntries.slice(1).forEach((entry, offset) => {
+        this.osd.addTiledImage({
+          tileSource: toOpenOptions(entry),
+          success: ({ item }) => {
+            if (generation !== this.imageGeneration) {
+              if (this.osd.world.getIndexOfItem(item) !== -1) this.osd.world.removeItem(item);
+              return;
+            }
+            const rectangle = rectangles[offset + 1];
+            preserveSecureTileUrls(item, entry.source);
+            item.setPosition(new OpenSeadragon.Point(rectangle.x, rectangle.y), true);
+            item.setWidth(rectangle.width, true);
+            finishItem();
+          },
+          error: finishItem,
+        });
+      });
+    };
+    this.pendingAnnotationHandler = handler;
+    this.osd.addHandler('open', handler);
+    this.osd.open(toOpenOptions(first));
   }
 
   clearAnnotations() {
@@ -460,6 +560,7 @@ export class OsdController {
   resize() {
     this.osd.viewport?.resize();
     this.osd.viewport?.applyConstraints();
+    this.osd.forceRedraw?.();
   }
 
   destroy() {
@@ -467,6 +568,7 @@ export class OsdController {
     this.osd.removeHandler('rotate', this.onRotate);
     this.osd.removeHandler('flip', this.onFlip);
     this.osd?.destroy();
+    this.resizeObserver?.disconnect();
     this.svgFilter?.remove();
   }
 }

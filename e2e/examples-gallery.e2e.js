@@ -30,6 +30,7 @@ for (const width of [1280, 375]) {
     for (const title of ['Explore content', 'Inspect and compare', 'Configure the viewer', 'Integrate']) {
       await expect(page.getByRole('heading', { name: title })).toBeVisible();
     }
+
     await expect(page.locator('[data-el="viewer-root"]')).toHaveCount(0);
     await expect(page.locator('html')).not.toHaveClass(/dark/);
     await page.getByRole('link', { name: /Measure an image/ }).click();
@@ -49,6 +50,31 @@ for (const width of [1280, 375]) {
     await expect(page.getByRole('heading', { name: 'Examples gallery' })).toBeVisible();
   });
 }
+
+test('homepage advertises Cookbook compliance coverage', async ({ page }) => {
+  await page.goto('/');
+  const summary = page.getByLabel('IIIF Cookbook compliance summary');
+  await expect(summary).toContainText('Compliant 76');
+  await expect(summary).toContainText('Partial 0');
+  await expect(summary).toContainText('Missing 0');
+  await expect(summary.getByRole('link', { name: /Explore all recipes/ })).toHaveAttribute(
+    'href', './examples.html?section=cookbook');
+});
+
+test('demo accepts an external iiif_manifest parameter', async ({ page }) => {
+  const external = 'https://example.test/external-manifest';
+  const manifest = {
+    type: 'Manifest', id: external, label: { en: ['External demo manifest'] },
+    items: [{ type: 'Canvas', id: 'canvas', items: [{ items: [
+      { motivation: 'painting', body: { type: 'Image', id: 'image.jpg' } },
+    ] }] }],
+  };
+  await page.route(external, (route) => route.fulfill({ json: manifest }));
+  await page.goto(`/?iiif_manifest=${encodeURIComponent(external)}`);
+  await expect(page.locator('#iiif-viewer [data-el="manifest-title"]')).toHaveText('External demo manifest');
+  await expect(page.getByRole('heading', { name: 'External IIIF resource' })).toBeVisible();
+  await expect(page.locator('[data-preset][aria-pressed="true"]')).toHaveCount(0);
+});
 
 test('configuration playground combines options and updates its code', async ({ page }) => {
   await page.goto('/examples.html?example=example-configuration');
@@ -78,6 +104,9 @@ test('cookbook examples use an accessible grouped and filterable menu', async ({
   await expect(navigation.locator('[data-example-category][open]')).toHaveCount(1);
   await expect(navigation.locator('summary').filter({ hasText: 'Content State, text & 3D' })).toBeVisible();
   await expect(navigation.getByLabel('Compliance status legend')).toBeVisible();
+  await expect(navigation.getByLabel('Compliance status legend')).toContainText('Compliant 76');
+  await expect(navigation.getByLabel('Compliance status legend')).toContainText('Partial 0');
+  await expect(navigation.getByLabel('Compliance status legend')).toContainText('Missing 0');
   await expect(navigation.getByRole('button', { name: /0561.*Compliant/ })).toContainText('Compliant');
   await navigation.getByLabel('Filter examples').fill('0434');
   await expect(navigation.getByRole('button', { name: /0434/ })).toBeVisible();

@@ -76,6 +76,7 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
               ${locales.map((item) => `<option value="${escapeHtml(item.code)}" aria-label="${escapeHtml(`${item.code.toUpperCase()} — ${item.label} (${item.nativeLabel})`)}" title="${escapeHtml(item.nativeLabel)}" ${item.code === locale ? 'selected' : ''}>${escapeHtml(item.code.toUpperCase())}</option>`).join('')}
             </select>` : ''}
           <!-- Zoom & Image Controls (2D Canvas) -->
+          <select data-el="image-choice" aria-label="Image choice" class="hidden max-w-40 rounded border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"></select>
           <div data-el="zoom-controls" class="inline-flex rounded-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-700">
             <button type="button" data-action="zoom-in" title="${t('viewer.zoomIn')} (+)" aria-label="${t('viewer.zoomIn')}" data-i18n-label="viewer.zoomIn" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">+</button>
             <button type="button" data-action="zoom-out" title="${t('viewer.zoomOut')} (-)" aria-label="${t('viewer.zoomOut')}" data-i18n-label="viewer.zoomOut" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">&minus;</button>

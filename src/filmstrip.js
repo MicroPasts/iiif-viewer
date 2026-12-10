@@ -47,7 +47,7 @@ export class Filmstrip {
               : c.kind === 'media' ? `<span class="absolute top-1 right-1 px-1 rounded bg-amber-500 text-slate-950 text-[8px] font-bold">${c.media.type === 'audio' ? 'AUDIO' : 'VIDEO'}</span>` : ''
           }
           <span class="absolute bottom-0 inset-x-0 bg-slate-950/75 text-white text-[9px] font-mono px-1 truncate">
-            ${c.index + 1}
+            ${c.index + 1}${c.behavior?.includes('non-paged') ? ' · foldout' : ''}
           </span>
         </button>`;
       })

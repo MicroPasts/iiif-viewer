@@ -277,12 +277,93 @@ describe('IIIF parser', () => {
         ] }],
       }],
     });
+
     expect(parsed.canvases[0].paintedContent).toContainEqual(expect.objectContaining({
       type: 'text',
       value: expect.stringContaining('font-size:500px'),
       xywh: [100, 200, 3000, 1000],
       painted: true,
     }));
+  });
+
+  it('preserves sequential timed images for a duration-based canvas', () => {
+    const parsed = parseIIIFManifest({
+      type: 'Manifest',
+      behavior: ['repeat'],
+      items: [{
+        type: 'Canvas', id: 'canvas', width: 1000, height: 500, duration: 4,
+        items: [{ items: [
+          { motivation: 'painting', target: 'canvas#t=0,2',
+            body: { type: 'Image', id: 'one.jpg', service: [{ id: 'one-service', type: 'ImageService3' }] } },
+          { motivation: 'painting', target: 'canvas#t=2,4',
+            body: { type: 'Image', id: 'two.jpg', service: [{ id: 'two-service', type: 'ImageService3' }] } },
+        ] }],
+      }],
+    });
+
+    expect(parsed.behavior).toContain('repeat');
+    expect(parsed.canvases[0].timedImages).toHaveLength(2);
+    expect(parsed.canvases[0].timedImages[1].temporal).toMatchObject({ start: 2, end: 4 });
+    expect(parsed.canvases[0].timedImages[1].image.serviceUrl).toBe('two-service');
+  });
+
+  it('keeps ordered range fragments and external annotation links', () => {
+    const parsed = parseIIIFManifest({
+      type: 'Manifest',
+      items: [{
+        type: 'Canvas', id: 'c1', items: [{ items: [{
+          motivation: 'painting', body: { type: 'Image', id: 'one.jpg' },
+        }] }],
+      }, {
+        type: 'Canvas', id: 'c2', items: [{ items: [{
+          motivation: 'painting', body: { type: 'Image', id: 'two.jpg' },
+        }] }],
+        annotations: [{ items: [{
+          type: 'Annotation', motivation: 'tagging',
+          body: [
+            { type: 'TextualBody', value: 'Fountain' },
+            { type: 'SpecificResource', source: 'https://www.wikidata.org/wiki/Q1' },
+          ],
+          target: {
+            source: { id: 'c2', type: 'Canvas', partOf: [{ id: 'manifest', type: 'Manifest' }] },
+            selector: { type: 'FragmentSelector', value: 'xywh=1,2,3,4' },
+          },
+        }] }],
+      }],
+      structures: [{
+        id: 'article', type: 'Range', label: { en: ['Article'] }, behavior: ['sequence'],
+        items: [
+          { type: 'Canvas', id: 'c2', selector: { type: 'FragmentSelector', value: 'xywh=10,20,30,40' } },
+          { type: 'Canvas', id: 'c1' },
+        ],
+      }],
+    });
+    expect(parsed.structures[0]).toMatchObject({ sequence: true });
+    expect(parsed.structures[0].targets).toEqual([
+      { canvasIndex: 1, temporal: null, xywh: [10, 20, 30, 40] },
+      { canvasIndex: 0, temporal: null, xywh: null },
+    ]);
+    expect(parsed.canvases[1].annotations[0]).toMatchObject({
+      externalLink: 'https://www.wikidata.org/wiki/Q1',
+      manifestLink: 'manifest',
+    });
+  });
+
+  it('normalizes sequential A/V files on one canvas timeline', () => {
+    const parsed = parseIIIFManifest({
+      type: 'Manifest',
+      items: [{
+        type: 'Canvas', id: 'video', duration: 10,
+        items: [{ items: [
+          { motivation: 'painting', body: { type: 'Video', id: 'one.mp4', duration: 4 }, target: 'video#t=0,4' },
+          { motivation: 'painting', body: { type: 'Video', id: 'two.mp4', duration: 6 }, target: 'video#t=4,10' },
+        ] }],
+      }],
+    });
+    expect(parsed.canvases[0].media.segments).toEqual([
+      expect.objectContaining({ url: 'one.mp4', start: 0, end: 4 }),
+      expect.objectContaining({ url: 'two.mp4', start: 4, end: 10 }),
+    ]);
   });
 
   it('extracts geographic annotations and closes polygon rings without modifying the source', () => {

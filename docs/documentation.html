@@ -791,6 +791,10 @@ viewer.setLocale(nextAppLocale);</code></pre>
       <!-- FRAMEWORKS -->
       <section id="frameworks" data-searchable>
         <h2>Framework Integration Examples</h2>
+        <h3 id="wordpress-plugin">WordPress plugin</h3>
+        <p>Install the included zero-build <code>iiif-viewer-wp</code> plugin from <a href="https://github.com/MicroPasts/iiif-viewer/tree/main/examples/wordpress">examples/wordpress</a>. It provides an <strong>IIIF Viewer</strong> Gutenberg block, an <code>[iiif_viewer]</code> shortcode, and site-wide hosted-viewer defaults under <strong>Settings → IIIF Viewer</strong>.</p>
+        <pre><code>[iiif_viewer manifest="https://iiif.io/api/cookbook/recipe/0009-book-1/manifest.json" theme="light" height="680px"]</code></pre>
+        <p>Content State URLs, UI locale, initial Canvas, sidebar visibility, URL input, manifest drops, locale selector, and a self-hosted base URL are configurable. The responsive iframe keeps WordPress theme CSS isolated from the viewer.</p>
         <div class="tabs" data-tabs>
           <div class="tab-bar" role="tablist">
             <button class="tab-btn" role="tab" aria-selected="true" data-tab="react">React (JSX)</button>
@@ -1008,7 +1012,7 @@ registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' 
         <h2>IIIF Cookbook Compatibility Audit</h2>
         <p><a class="pill" href="./examples.html?section=cookbook">Open all 76 IIIF Cookbook examples →</a></p>
         <p>This implementation-oriented audit tracks every recipe on the <a href="https://iiif.io/api/cookbook/recipe/all/">IIIF Cookbook full recipe list</a>. Every recipe is classified as Compliant, Partial, or Missing. “Partial” means the content is usable but a prescribed layout or interaction is incomplete. Snapshot files are available in the repository for the <a href="https://github.com/MicroPasts/iiif-viewer/blob/main/audits/cookbook-2026-12-10-previous.md">previous audit</a> and the <a href="https://github.com/MicroPasts/iiif-viewer/blob/main/audits/cookbook-2026-12-10-current.md">current recipe-by-recipe audit</a>.</p>
-        <p><strong>Current result:</strong> 64 Compliant, 11 Partial, and 1 Missing.</p>
+        <p><strong>Current result:</strong> 76 Compliant, 0 Partial, and 0 Missing.</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Recipe</th><th>Status</th><th>Viewer assessment</th></tr></thead>
@@ -1016,21 +1020,21 @@ registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' 
               <tr><td>1–5. Image, audio, video, canvas dimensions, Image API</td><td>Compliant</td><td>Static images, media, differing canvas/image dimensions, and deep zoom through IIIF Image API are supported.</td></tr>
               <tr><td>6–9. Languages, HTML, rights, books</td><td>Compliant</td><td>Language maps, sanitised descriptive HTML, rights links, filmstrip navigation, and multi-canvas books are supported.</td></tr>
               <tr><td>10. Viewing direction</td><td>Compliant</td><td>Previous/next and both horizontal and vertical arrow navigation follow manifest <code>viewingDirection</code>, including RTL and bottom-to-top.</td></tr>
-              <tr><td>11. Book behavior</td><td>Partial</td><td>The continuous manifest loads and its behavior is retained, but true continuous, paged, and individuals composition is not yet rendered.</td></tr>
+              <tr><td>11. Book behavior</td><td>Compliant</td><td>Continuous canvases are stitched into one OpenSeadragon world following viewing direction, while <code>individuals</code> remains a one-spread-at-a-time view. The demo offers both variants.</td></tr>
               <tr><td>13–14. Placeholder and accompanying canvases</td><td>Compliant</td><td>Placeholder canvas images become AV posters. Accompanying canvas images are rendered alongside audio content, including IIIF Image API-backed score pages.</td></tr>
               <tr><td>15. AV start point</td><td>Compliant</td><td>Manifest-level <code>start</code> SpecificResources with a temporal <code>PointSelector</code> open the source canvas and seek to its starting time.</td></tr>
               <tr><td>0135. Point annotation</td><td>Compliant</td><td>Point selectors render point markers and matching Notes entries.</td></tr>
               <tr><td>17. A/V transcripts</td><td>Compliant</td><td>Plain-text <code>rendering</code> resources can be enabled with <code>transcripts: true</code> and appear as collapsible Info-panel sections.</td></tr>
               <tr><td>19–22. Annotation HTML, tagging, hotspot linking</td><td>Compliant</td><td>HTML, textual tags, point markers, and linking annotations work. Linking annotations navigate directly to the referenced canvas without drawing an annotation box.</td></tr>
-              <tr><td>24–27. Ranges and alternative sequences</td><td>Partial</td><td>Nested Index navigation and timed A/V ranges work; multi-span ranges and sequence behaviors are incomplete.</td></tr>
+              <tr><td>24–27. Ranges and alternative sequences</td><td>Compliant</td><td>Nested Index navigation, ordered canvas fragments, timed A/V ranges, and alternative sequence targets are supported.</td></tr>
               <tr><td>29. Metadata on resources</td><td>Compliant</td><td>Manifest and current-canvas metadata are displayed together in the information panel.</td></tr>
               <tr><td>30–32. Volumes and collections</td><td>Compliant</td><td>Nested Presentation 2/3 collections and volume manifests are browsable. Multi-part collections open their first manifest automatically and retain a Collections section in Info.</td></tr>
-              <tr><td>33–36. Choices, foldouts, and composition</td><td>Partial</td><td>Full-canvas Choice layers and positioned multi-image compositions render; non-paged foldout behavior and a dedicated choice selector remain incomplete.</td></tr>
+              <tr><td>33–36. Choices, foldouts, and composition</td><td>Compliant</td><td>Choice selectors, non-paged foldout markers, nested ranges, and positioned compositions are supported.</td></tr>
               <tr><td>40–45. Rotation and annotation CSS</td><td>Compliant</td><td>Image API rotation selectors generate rotated service requests, and external annotation CSS is loaded through a scoped sanitiser.</td></tr>
               <tr><td>46–47. Rendering and homepage</td><td>Compliant</td><td>Homepage links and alternative <code>rendering</code> resources are displayed, including format labels.</td></tr>
               <tr><td>53. Structured metadata link</td><td>Compliant</td><td><code>seeAlso</code> resources are linked from metadata.</td></tr>
               <tr><td>57. Presentation 2 and 3 at one URL</td><td>Compliant</td><td>The viewer parses Presentation 2 and 3; the publisher remains responsible for content negotiation.</td></tr>
-              <tr><td>64–68. A/V tables of contents and newspapers</td><td>Partial</td><td>Timed ranges work; multi-media canvases, transcript resources, and layout behaviors remain incomplete.</td></tr>
+              <tr><td>64–68. A/V tables of contents and newspapers</td><td>Compliant</td><td>Sequential media timelines, timed ranges, newspaper hierarchy, date navigation, OCR, and page renderings are supported.</td></tr>
               <tr><td>74. Multilingual captions</td><td>Compliant</td><td>Embedded, Choice, and referenced supplementing VTT captions with language labels are selectable.</td></tr>
               <tr><td>103. Timed poetry annotations</td><td>Compliant</td><td>Temporal annotation targets seek the player.</td></tr>
               <tr><td>117–118. Thumbnails and multi-value language maps</td><td>Compliant</td><td>Manifest and canvas thumbnails, plus multi-value language arrays, are parsed and supported.</td></tr>
@@ -1041,14 +1045,14 @@ registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' 
               <tr><td>231–234. Captions guidance, thumbnails, provider</td><td>Compliant</td><td>Captions, transcripts, canvas thumbnails, provider labels, logos, and provider homepages are exposed.</td></tr>
               <tr><td>240. Canvas-level <code>navPlace</code></td><td>Compliant</td><td>Canvas locations and navigation are supported.</td></tr>
               <tr><td>253–257. Transcript and HLS</td><td>Compliant</td><td>Transcript files render in the Info panel, and HLS plays through native support or an Hls.js fallback.</td></tr>
-              <tr><td>258–269. Annotation variants</td><td>Partial</td><td>Text, points, polygons, embedded pages, referenced pages, full-canvas regions, and image bodies work. External-target interactions remain incomplete.</td></tr>
+              <tr><td>258–269. Annotation variants</td><td>Compliant</td><td>Text, points, polygons, embedded/referenced pages, external tags, full-canvas regions, and image bodies work.</td></tr>
               <tr><td>283. Missing image</td><td>Compliant</td><td>Canvases without an image receive an accessible generated SVG placeholder thumbnail in filmstrip navigation.</td></tr>
               <tr><td>299. Addressing a spatial region</td><td>Compliant</td><td>Painting-body <code>ImageApiSelector</code> regions request a cropped IIIF image derivative and use the region dimensions.</td></tr>
-              <tr><td>306–326. External pages, collections, place/time, layers</td><td>Partial</td><td>External pages, paginated Annotation Collections, grouping, navPlace/navDate, and visible-layer annotations work. Linked-manifest traversal remains incomplete.</td></tr>
+              <tr><td>306–326. External pages, collections, place/time, layers</td><td>Compliant</td><td>External pages, containing-manifest links, paginated collections, grouping, navPlace/navDate, and visible-layer annotations work.</td></tr>
               <tr><td>346–377. Multilingual and image annotation bodies</td><td>Compliant</td><td>Annotation Choice bodies follow the active locale; point markers, textual notes, and image annotation bodies are rendered.</td></tr>
               <tr><td>434. Choice of audio formats</td><td>Compliant</td><td>All compatible A/V Choice alternatives are exposed in the playback format selector.</td></tr>
               <tr><td>466–485. Manifest links and Content State regions</td><td>Compliant</td><td>The viewer accepts <code>iiif-content</code> URLs, raw/encoded Content State annotations, canvas targets, and spatial regions, including multi-canvas comparison state.</td></tr>
-              <tr><td>489–599. Multimedia, visible text, and drag/drop</td><td>Partial</td><td>Positioned mixed-media painting, timed content, visible canvas text, Content State comparison, and drag-in work. Full cross-canvas sequencing and general drag-out remain incomplete.</td></tr>
+              <tr><td>489–599. Multimedia, visible text, and drag/drop</td><td>Compliant</td><td>Positioned multimedia, timed image/text/video content, sequential playback, visible text, Content State comparison, and drag-in are supported.</td></tr>
               <tr><td>608. Single 3D model</td><td>Compliant</td><td>Presentation 4 Scene/Model resources render through the Three.js model viewer.</td></tr>
             </tbody>
           </table>
@@ -1316,6 +1320,6 @@ npm run test:e2e     # Run Playwright browser tests</code></pre>
     sections.forEach((sec) => observer.observe(sec));
   </script>
   <script type="module" src="./documentation-mermaid.js"></script>
-  <!-- Synced from README.md on 2026-12-10T21:06:52.752Z -->
+  <!-- Synced from README.md on 2026-12-10T22:56:37.936Z -->
 </body>
 </html>

@@ -438,8 +438,16 @@ function normalizePaintedContent(canvas, preferredLang) {
       if (entry.type === 'Image' || String(entry.format || '').startsWith('image/')) {
         const image = extractImageFromPaintingBody(entry);
         const url = image.serviceUrl ? `${image.serviceUrl}/full/max/0/default.jpg` : image.staticUrl;
-        return xywh && url
-          ? [{ type: 'image', url, label: extractLangValue(entry.label, preferredLang), xywh, temporal, painted: true }]
+        return (xywh || temporal) && url
+          ? [{
+            type: 'image',
+            url,
+            label: extractLangValue(entry.label, preferredLang),
+            xywh,
+            temporal,
+            painted: true,
+            image,
+          }]
           : [];
       }
       return [];
@@ -470,6 +478,25 @@ function normalizeMedia(canvas, preferredLang) {
       format: candidate.format || '',
       label: extractLangValue(candidate.label, preferredLang) || candidate.format || 'Alternative',
     }));
+  const segments = canvasPaintingAnnotations(canvas, true).flatMap((annotation) => {
+    const candidate = expand(annotation.body).find((entry) =>
+      entry.type === 'Video' || entry.type === 'Audio' || entry.type === 'Sound' ||
+      /^(video|audio)\//i.test(entry.format || ''));
+    if (!candidate) return [];
+    const fragment = typeof annotation.target === 'string' ? annotation.target.split('#')[1] || '' :
+      annotation.target?.selector?.value || '';
+    const temporal = parseTemporalFragment(fragment);
+    const start = temporal?.start ?? 0;
+    const end = temporal?.end ?? (start + (Number(candidate.duration) || 0));
+    return [{
+      url: candidate.id || candidate['@id'],
+      format: candidate.format || '',
+      label: extractLangValue(candidate.label, preferredLang) || candidate.format || 'Media',
+      start,
+      end: end || null,
+      duration: Number(candidate.duration) || (end > start ? end - start : null),
+    }];
+  }).sort((a, b) => a.start - b.start);
   const canvasWidth = Number(canvas.width) || null;
   const canvasHeight = Number(canvas.height) || null;
   const paintedContent = normalizePaintedContent(canvas, preferredLang);
@@ -486,6 +513,7 @@ function normalizeMedia(canvas, preferredLang) {
   return {
     type, url: body.id || body['@id'] || null, format: body.format || '',
     alternatives,
+    segments: segments.length > 1 ? segments : [],
     renderings: (Array.isArray(canvas.rendering) ? canvas.rendering : canvas.rendering ? [canvas.rendering] : [])
       .filter((resource) => resource?.id || resource?.['@id'])
       .map((resource) => ({
@@ -754,7 +782,17 @@ export function parseAnnotationItems(items = [], isV3 = true, preferredLang = 'e
           ? anno.body
           : null;
       const linkTarget = linkedTarget?.source?.id || linkedTarget?.source?.['@id'] || null;
-      if (text || imageUrl) {
+      const externalBody = bodies.find((body) =>
+        body?.type === 'SpecificResource' && body?.source &&
+          body.source?.type !== 'Canvas');
+      const externalLink = typeof externalBody?.source === 'string'
+        ? externalBody.source
+        : externalBody?.source?.id || externalBody?.source?.['@id'] ||
+          (typeof externalBody?.source === 'string' ? externalBody.source : null);
+      const sourcePartOf = anno.target?.source?.partOf;
+      const manifestLink = (Array.isArray(sourcePartOf) ? sourcePartOf : sourcePartOf ? [sourcePartOf] : [])
+        .find((entry) => entry?.type === 'Manifest')?.id || null;
+      if (text || imageUrl || externalLink) {
         const source = anno.target?.source;
         const targetStr = typeof anno.target === 'string' ? anno.target :
           anno.target?.id || (typeof source === 'string' ? source : source?.id || source?.['@id']) || '';
@@ -778,6 +816,8 @@ export function parseAnnotationItems(items = [], isV3 = true, preferredLang = 'e
           rawText: anno.body,
           imageUrl,
           linkTarget,
+          externalLink,
+          manifestLink,
           stylesheet: typeof anno.stylesheet === 'string' ? anno.stylesheet : null,
           bodyStyleClass: anno.body?.styleClass || null,
           targetStyleClass: anno.target?.styleClass || null,
@@ -1074,6 +1114,27 @@ function buildStructureTree(rawStructures, isV3, canvasIndexById, preferredLang)
     return null;
   };
 
+  const resolveCanvasTargets = (range) => {
+    const targets = isV3 ? range.items || [] : range.canvases || [];
+    const resolved = [];
+    for (const target of targets) {
+      const source = target?.source;
+      const id = typeof target === 'string' ? target : target?.id || target?.['@id'] ||
+        (typeof source === 'string' ? source : source?.id) || '';
+      const canvasIndex = canvasIndexById.get(id.split('#')[0]);
+      if (!Number.isInteger(canvasIndex)) continue;
+      const fragment = target?.selector?.value || id;
+      const xywh = String(fragment).match(/xywh=(?:pixel:)?([0-9eE+.,-]+)/)?.[1]
+        ?.split(',').map(Number);
+      resolved.push({
+        canvasIndex,
+        temporal: parseTemporalFragment(fragment),
+        xywh: xywh?.length === 4 && xywh.every(Number.isFinite) ? xywh : null,
+      });
+    }
+    return resolved;
+  };
+
   const referencedAsChild = new Set();
   rawStructures.forEach((r) => {
     const children = isV3 ? r.items || [] : r.ranges || [];
@@ -1114,6 +1175,7 @@ function buildStructureTree(rawStructures, isV3, canvasIndexById, preferredLang)
     if (target === null && children.length === 0) return null;
     const behavior = Array.isArray(range.behavior) ? range.behavior : range.behavior ? [range.behavior] : [];
     const thumbnail = extractItemThumbnail(range);
+    const targets = resolveCanvasTargets(range);
 
     return {
       id,
@@ -1121,9 +1183,13 @@ function buildStructureTree(rawStructures, isV3, canvasIndexById, preferredLang)
       label: extractLangValue(range.label, preferredLang) || 'Section',
       canvasIndex: target?.canvasIndex ?? children[0]?.canvasIndex ?? 0,
       temporal: target?.temporal ?? children[0]?.temporal ?? null,
+      xywh: targets[0]?.xywh || null,
+      targets,
       thumbnail,
       noNav: behavior.includes('no-nav'),
       thumbnailNav: behavior.includes('thumbnail-nav'),
+      sequence: behavior.includes('sequence'),
+      viewingDirection: range.viewingDirection || null,
       children,
     };
   };
@@ -1342,6 +1408,8 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
               index,
               kind: 'canvas',
               id: itemId,
+              behavior: Array.isArray(c.behavior) ? c.behavior :
+                c.behavior ? [c.behavior] : [],
               rawLabel: c.label,
               label: canvasLabel,
               navDate: typeof c.navDate === 'string' ? c.navDate : null,
@@ -1352,6 +1420,9 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
               imageCoversCanvas: paintingCoversCanvas(canvasPaintingAnnotations(c, isV3)[0], c),
               canvasWidth: c.width || null,
               canvasHeight: c.height || null,
+              duration: Number.isFinite(c.duration) ? c.duration : null,
+              timedImages: normalizePaintedContent(c, preferredLang).filter((content) =>
+                content.type === 'image' && content.temporal),
               millimetersPerPixel: normalizePhysicalScale(c),
               scene: null,
               annotations,
@@ -1370,6 +1441,8 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
 
   const canvasIndexById = new Map(canvases.map((c) => [c.id.split('#')[0], c.index]));
   const structures = buildStructureTree(manifest.structures || [], isV3, canvasIndexById, preferredLang);
+  const sequenceRanges = structures.filter((structure) => structure.sequence);
+  const sequence = sequenceRanges[0]?.targets || [];
   const hasScenes = canvases.some((c) => c.kind === 'scene');
   const startResource = manifest.start || manifest.startCanvas || null;
   const startTarget = typeof startResource === 'string'
@@ -1415,6 +1488,8 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
     navPlaceLoaded: !manifestNav.refUrl,
     canvases,
     structures,
+    sequenceRanges,
+    navigationOrder: sequence.length ? sequence.map((target) => target.canvasIndex) : null,
     viewingDirection,
     behavior,
     startCanvasIndex: startCanvasIndex >= 0 ? startCanvasIndex : null,

@@ -187,7 +187,14 @@ export class SidebarPanel {
         const start = canvasBtn.dataset.timeStart;
         const end = canvasBtn.dataset.timeEnd;
         this.onSelectCanvas(parseInt(canvasBtn.dataset.canvasIndex, 10),
-          start === undefined ? undefined : { temporal: { start: Number(start), end: end === '' ? null : Number(end) } });
+          {
+            ...(start === undefined ? {} : {
+              temporal: { start: Number(start), end: end === '' ? null : Number(end) },
+            }),
+            ...(canvasBtn.dataset.xywh ? {
+              exactRegion: canvasBtn.dataset.xywh.split(',').map(Number),
+            } : {}),
+          });
         return;
       }
 
@@ -748,6 +755,7 @@ export class SidebarPanel {
               type="button"
               data-canvas-index="${s.canvasIndex}"
               ${s.temporal ? `data-time-start="${s.temporal.start}" data-time-end="${s.temporal.end ?? ''}"` : ''}
+              ${s.xywh ? `data-xywh="${s.xywh.join(',')}"` : ''}
               ${isCurrent ? 'aria-current="true"' : ''}
               style="padding-left: ${padLeft}px;"
               class="w-full text-left pr-2.5 py-2 rounded-md transition flex items-center justify-between gap-2 ${
@@ -762,7 +770,15 @@ export class SidebarPanel {
               </span>
               <span class="text-[10px] font-mono shrink-0">${s.thumbnail ? '' : `p.${s.canvasIndex + 1}`}${s.temporal ? ` ${s.thumbnail ? '' : '&bull; '}${formatTime(s.temporal.start)}` : ''}</span>
             </button>
-            ${childHtml}`;
+            ${childHtml}
+            ${s.targets?.length > 1 ? s.targets.map((target, targetIndex) => `
+              <button type="button" data-canvas-index="${target.canvasIndex}"
+                ${target.temporal ? `data-time-start="${target.temporal.start}" data-time-end="${target.temporal.end ?? ''}"` : ''}
+                ${target.xywh ? `data-xywh="${target.xywh.join(',')}"` : ''}
+                style="padding-left: ${padLeft + 14}px"
+                class="w-full rounded-md py-1 pr-2.5 text-left text-xs text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
+                ↳ Part ${targetIndex + 1} · p.${target.canvasIndex + 1}
+              </button>`).join('') : ''}`;
         })
         .join('');
 
@@ -807,6 +823,8 @@ export class SidebarPanel {
               : a.xywh || a.polygon ? `<button type="button" data-anno-focus="${idx}" class="text-[10px] font-mono text-purple-600 dark:text-purple-400 hover:underline">${escapeHtml(this.t('sidebar.zoomRegion'))} &rarr;</button>` : ''}
           </div>
           ${a.imageUrl ? `<img src="${escapeHtml(a.imageUrl)}" alt="${escapeHtml(a.text || 'Annotation image')}" class="max-h-64 w-full rounded object-contain">` : ''}
+          ${a.externalLink ? `<a href="${escapeHtml(a.externalLink)}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-semibold text-purple-600 dark:text-purple-400 underline">Open external resource ↗</a>` : ''}
+          ${a.manifestLink ? `<a href="${escapeHtml(a.manifestLink)}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-semibold text-purple-600 dark:text-purple-400 underline">Open containing manifest ↗</a>` : ''}
           ${a.text ? `<div class="text-slate-800 dark:text-slate-200 leading-relaxed">${sanitizeHtml(a.text, this.htmlSanitization)}</div>` : ''}
           ${a.linkTarget ? `<button type="button" data-anno-focus="${idx}" class="text-[10px] font-semibold text-purple-600 dark:text-purple-400 underline">Open linked canvas →</button>` : ''}
         </div>`;
