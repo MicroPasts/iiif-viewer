@@ -450,6 +450,7 @@
           <li><a href="#quick-start">Quick Start &amp; Embedding</a></li>
           <li><a href="#frameworks">Framework Examples</a></li>
           <li><a href="#theming">Theming &amp; Shadow DOM</a></li>
+          <li><a href="#i18n">Internationalisation (i18n)</a></li>
         </ul>
       </div>
       <div class="nav-group">
@@ -801,6 +802,38 @@ const viewer = new IIIFViewer('#viewer', options);</code></pre>
 }</code></pre>
       </section>
 
+      <!-- INTERNATIONALISATION -->
+      <section id="i18n" data-searchable>
+        <h2>Internationalisation (i18n) &amp; RTL</h2>
+        <p>The viewer ships with built-in UI translations for 10 languages matching <code>@micropasts/chrono-manifest</code>: <code>en</code> (English), <code>fr</code> (Français), <code>de</code> (Deutsch), <code>es</code> (Español), <code>it</code> (Italiano), <code>cy</code> (Cymraeg), <code>ar</code> (العربية, automatic <code>dir="rtl"</code>), <code>nl</code> (Nederlands), <code>pt</code> (Português), and <code>el</code> (Ελληνικά). Try the <a href="./examples.html?example=example-i18n">live internationalisation example</a>.</p>
+        <pre><code>import {
+  IIIFViewer,
+  registerLocale,
+  IIIF_VIEWER_LOCALE_CHANGE_EVENT,
+} from '@micropasts/iiif-viewer';
+
+const viewer = new IIIFViewer('#viewer', {
+  manifestUrl: 'https://example.org/manifest.json',
+  locale: 'fr', // Also supports BCP-47 tags ('fr-CA') or 'auto'
+  showLocaleSelector: true,
+  messages: { 'toolbar.info': 'Détails' },
+  onLocaleChange(locale, info) {
+    console.log('Locale switched:', locale, info.dir);
+  },
+});
+
+// Switch dynamically without reloading the viewport:
+viewer.setLocale('ar'); // Switches UI to Arabic with dir="rtl"
+
+// Register a custom or partial locale (missing keys fall back to English):
+registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' }, {
+  label: 'Japanese',
+  nativeLabel: '日本語',
+  dir: 'ltr',
+});</code></pre>
+        <p>By default, <code>setLocale()</code> also synchronises IIIF manifest labels and metadata when the loaded manifest provides that language. Pass <code>{ syncManifestLanguage: false }</code> to update only the viewer interface chrome. Every locale change also dispatches a bubbling <code>iiif-viewer:locale-change</code> <code>CustomEvent</code> on the host element.</p>
+      </section>
+
       <!-- SIDEBAR & COLLECTIONS -->
       <section id="sidebar-collections" data-searchable>
         <h2>Collections, Timelines &amp; Sidebar Tabs</h2>
@@ -927,6 +960,10 @@ const viewer = new IIIFViewer('#viewer', options);</code></pre>
               <tr><td><code>resolveUrl</code></td><td><code>resolveUrl(url, resourceType)</code></td><td>Resolves a URL through configured <code>proxyRoutes</code>, <code>assetProxyUrl</code>, or <code>proxyUrl</code>.</td></tr>
               <tr><td><code>setTheme</code></td><td><code>setTheme('dark' | 'light')</code></td><td>Switches the viewer theme between dark and light mode.</td></tr>
               <tr><td><code>setThemeVars</code></td><td><code>setThemeVars(vars)</code></td><td>Updates <code>--iiif-*</code> host properties; use <code>null</code> to remove an inline value.</td></tr>
+              <tr><td><code>setLocale</code></td><td><code>setLocale(locale, options?)</code></td><td>Switches the interface locale and text direction (<code>ltr</code>/<code>rtl</code>) in place, syncs manifest language when available (<code>syncManifestLanguage !== false</code>), and emits <code>onLocaleChange</code> and <code>iiif-viewer:locale-change</code>.</td></tr>
+              <tr><td><code>getLocale</code></td><td><code>getLocale()</code></td><td>Returns the active normalized interface locale code (e.g. <code>'en'</code>, <code>'fr'</code>, <code>'ar'</code>).</td></tr>
+              <tr><td><code>getLocaleDirection</code></td><td><code>getLocaleDirection()</code></td><td>Returns the active text direction (<code>'ltr'</code> or <code>'rtl'</code>).</td></tr>
+              <tr><td><code>t</code></td><td><code>t(key, params?)</code></td><td>Translates a UI message key using the viewer's active locale and overrides.</td></tr>
               <tr><td><code>setLanguage</code></td><td><code>setLanguage(language)</code></td><td>Updates manifest, canvas, and range labels and metadata for the selected language.</td></tr>
               <tr><td><code>setLocale</code></td><td><code>setLocale(locale)</code></td><td>Updates controls and direction, normalizes the locale, and synchronizes the preferred manifest content language.</td></tr>
               <tr><td><code>toggleTheme</code></td><td><code>toggleTheme()</code></td><td>Toggles between dark and light mode.</td></tr>

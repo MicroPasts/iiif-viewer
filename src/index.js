@@ -23,7 +23,21 @@ import { OsdController } from './osd-controller.js';
 import { SidebarPanel, configureExternalViewers } from './sidebar.js';
 import { Filmstrip } from './filmstrip.js';
 import { ManifestSearchController } from './search-controller.js';
-import { renderShell } from './template.js';
+import { renderShell, translateShell } from './template.js';
+import {
+  BUILTIN_LOCALES,
+  IIIF_VIEWER_LOCALE_STORAGE_KEY,
+  IIIF_VIEWER_LOCALE_CHANGE_EVENT,
+  registerLocale,
+  getRegisteredLocales,
+  normalizeLocaleCode,
+  detectBrowserLocale,
+  getLocaleInfo,
+  getLocaleDirection,
+  resolveMessages,
+  formatMessage,
+  createTranslator,
+} from './i18n/index.js';
 import { InspectionTools } from './inspection-tools.js';
 import { ImageDownload, configureImageDownload } from './image-download.js';
 import { JsonInspector } from './json-inspector.js';
@@ -164,6 +178,10 @@ export class IIIFViewer {
 
     const defaultSidebarOpen =
       typeof window !== 'undefined' ? window.innerWidth >= 768 : true;
+    const initialLocale = options.locale === 'auto'
+      ? detectBrowserLocale()
+      : (normalizeLocaleCode(options.locale) ?? 'en');
+    const initialDir = getLocaleDirection(initialLocale);
 
     const locale = normalizeLocaleCode(options.locale) ?? detectBrowserLocale();
     this.options = {
@@ -212,6 +230,9 @@ export class IIIFViewer {
       onAuthChange: options.onAuthChange || null,
       onLocaleChange: options.onLocaleChange || null,
     };
+
+    this.messages = resolveMessages(initialLocale, this.options.messages);
+    this._translator = createTranslator(initialLocale, this.options.messages);
 
     this.state = {
       theme: this.options.theme,
@@ -415,13 +436,14 @@ export class IIIFViewer {
     if (this.options.timeline) {
       const TimelineComponent = this.options.timeline === 'scrubber' ? TimelineScrubber : Timeline;
       this.canvasTimeline = new TimelineComponent(this.wrapper.querySelector('[data-el="canvas-timeline"]'),
-        (index) => this.goToCanvas(index));
+        (index) => this.goToCanvas(index), { t: (key, params) => this.t(key, params) });
       this.timelineHost = this.options.timeline === 'scrubber'
         ? this.wrapper.querySelector('[data-el="timeline-overlay"]') : this.canvasTimeline.host;
       if (this.options.timeline === 'scrubber') {
         this.collectionTimeline = new TimelineScrubber(this.wrapper.querySelector('[data-el="collection-timeline"]'),
           (index) => this.selectCollectionItem(index), {
             collection: true,
+            t: (key, params) => this.t(key, params),
             onPreview: (index) => {
               const collection = this.collectionPath.at(-1);
               if (collection) this.collectionTimelineSelections.set(collection.raw, index);
@@ -580,6 +602,12 @@ export class IIIFViewer {
       if (action === 'reset-filters') {
         controller.resetFilters();
         this.syncFilterUI();
+      }
+    });
+
+    this.wrapper.addEventListener('change', (e) => {
+      if (e.target.matches('[data-el="locale-select"]')) {
+        this.setLocale(e.target.value);
       }
     });
 
@@ -753,6 +781,79 @@ export class IIIFViewer {
 
   toggleFullscreen() {
     return this.fullscreen.toggle();
+  }
+
+  t(key, params) {
+    return this._translator(key, params);
+  }
+
+  getLocale() {
+    return this.state.locale;
+  }
+
+  getLocaleDirection() {
+    return this.state.dir;
+  }
+
+  setLocale(locale, options = {}) {
+    const next = locale === 'auto'
+      ? detectBrowserLocale()
+      : (normalizeLocaleCode(locale) ?? 'en');
+    const info = getLocaleInfo(next);
+    const dir = info.dir;
+
+    this.state.locale = next;
+    this.state.dir = dir;
+    this.messages = resolveMessages(next, this.options.messages);
+    this._translator = createTranslator(next, this.options.messages);
+
+    const translator = (key, params) => this.t(key, params);
+    translateShell(this.wrapper, translator, {
+      locale: next,
+      dir,
+      showUrlInput: this.options.showUrlInput,
+      allowManifestDrop: this.options.allowManifestDrop,
+    });
+
+    this.sidebar?.setTranslator(translator);
+    this.collectionBrowser?.setTranslator(translator);
+    this.canvasTimeline?.setTranslator?.(translator);
+    this.collectionTimeline?.setTranslator?.(translator);
+    this.authPrompt?.updateAriaLabel?.();
+    this.mediaAuthPrompt?.updateAriaLabel?.();
+
+    const syncManifestLang = options.syncManifestLanguage !== false;
+    const manifest = this.state.manifest;
+    if (syncManifestLang) {
+      if (!manifest) {
+        this.state.language = next;
+        if (this.sidebar) this.sidebar.selectedLang = next;
+      } else if (
+        !manifest.availableLanguages?.length ||
+        manifest.availableLanguages.includes(next)
+      ) {
+        this.setLanguage(next);
+      } else {
+        this.renderCollection();
+        this.renderCanvasTimeline();
+        this.renderSidebar();
+      }
+    } else {
+      this.renderCollection();
+      this.renderCanvasTimeline();
+      this.renderSidebar();
+    }
+
+    if (options.silent !== true) {
+      this.options.onLocaleChange?.(next, info);
+      if (typeof CustomEvent !== 'undefined') {
+        this.container.dispatchEvent(new CustomEvent(IIIF_VIEWER_LOCALE_CHANGE_EVENT, {
+          detail: { locale: next, dir, info },
+          bubbles: true,
+          composed: true,
+        }));
+      }
+    }
   }
 
   setLanguage(lang) {
@@ -1657,7 +1758,13 @@ export class IIIFViewer {
       counter.setAttribute('aria-label', `Canvas ${index + 1} of ${manifest.canvases.length}`);
     }
     const status = this.wrapper.querySelector('[data-el="status-message"]');
-    if (status) status.textContent = `Canvas ${index + 1} of ${manifest.canvases.length}: ${item.label}`;
+    if (status) {
+      status.textContent = this.t('stage.canvasAnnouncement', {
+        current: index + 1,
+        total: manifest.canvases.length,
+        label: item.label,
+      });
+    }
 
     this.filmstrip.setActive(index);
     this.comparison?.updateSync();
@@ -1787,7 +1894,11 @@ export class IIIFViewer {
     const { manifest, index, search, sourceUrl } = this.getActivePane();
     const context = this.wrapper.querySelector('[data-el="compare-context"]');
     context.hidden = !this.comparison;
-    if (this.comparison) context.textContent = `Info: ${this.comparison.activePane === 'primary' ? 'Primary' : 'Secondary'} pane`;
+    if (this.comparison) {
+      context.textContent = this.comparison.activePane === 'primary'
+        ? this.t('sidebar.comparePrimary')
+        : this.t('sidebar.compareSecondary');
+    }
     if (!manifest) return;
     const currentCanvas = manifest.canvases[index];
     const georeferenceWarnings = (currentCanvas?.georeferenceAnnotations || [])
@@ -1816,7 +1927,7 @@ export class IIIFViewer {
     try {
       await navigator.clipboard.writeText(text);
       const original = btn.textContent;
-      btn.textContent = 'Copied!';
+      btn.textContent = this.t('metadata.copied');
       setTimeout(() => {
         btn.textContent = original;
       }, 1500);
@@ -1828,8 +1939,13 @@ export class IIIFViewer {
   setLoading(loading) {
     this.wrapper.querySelector('[data-el="loading-box"]')?.classList.toggle('hidden', !loading);
     const status = this.wrapper.querySelector('[data-el="status-message"]');
-    if (status && loading) status.textContent = 'Loading IIIF manifest.';
-    else if (status?.textContent === 'Loading IIIF manifest.') status.textContent = '';
+    const loadingText = this.t('stage.loadingAnnouncement');
+    if (status && loading) {
+      this._lastLoadingStatus = loadingText;
+      status.textContent = loadingText;
+    } else if (status && this._lastLoadingStatus && status.textContent === this._lastLoadingStatus) {
+      status.textContent = '';
+    }
   }
 
   setGeoreferenceWarning(message) {
@@ -1873,3 +1989,18 @@ export class IIIFViewer {
     this.styleElement.remove();
   }
 }
+
+export {
+  BUILTIN_LOCALES,
+  IIIF_VIEWER_LOCALE_STORAGE_KEY,
+  IIIF_VIEWER_LOCALE_CHANGE_EVENT,
+  registerLocale,
+  getRegisteredLocales,
+  normalizeLocaleCode,
+  detectBrowserLocale,
+  getLocaleInfo,
+  getLocaleDirection,
+  resolveMessages,
+  formatMessage,
+  createTranslator,
+};

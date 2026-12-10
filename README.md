@@ -24,6 +24,7 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
   - [Customising Colours & Styles](#customising-colours--styles)
   - [Load a manifest without the URL bar](#load-a-manifest-without-the-url-bar)
   - [Configure external viewer links](#configure-external-viewer-links)
+  - [Internationalisation (i18n)](#internationalisation-i18n)
   - [Language and selection callbacks](#language-and-selection-callbacks)
   - [Using Custom Proxy Routes (Local Dev / CORS)](#using-custom-proxy-routes-local-dev--cors)
   - [Passing an Inline Manifest Object](#passing-an-inline-manifest-object)
@@ -324,6 +325,63 @@ const viewer = new IIIFViewer('#iiif-viewer', {
 ```
 
 Each `{manifest}` is replaced with the URL-encoded manifest ID, or the loaded URL when the manifest has no ID. Templates must be absolute HTTP or HTTPS URLs. `mode` defaults to `'append'`. To hide the entire section, set `externalViewers: false` (or use `'replace'` with an empty `viewers` array). The section is also hidden when neither a manifest ID nor a loaded URL is available.
+
+### Internationalisation (i18n)
+
+The viewer ships with built-in UI translations for 10 languages matching `@micropasts/chrono-manifest`:
+
+| Code | Language | Native Label | Direction |
+| :--- | :--- | :--- | :--- |
+| `en` | English | English | `ltr` |
+| `fr` | French | Français | `ltr` |
+| `de` | German | Deutsch | `ltr` |
+| `es` | Spanish | Español | `ltr` |
+| `it` | Italian | Italiano | `ltr` |
+| `cy` | Welsh | Cymraeg | `ltr` |
+| `ar` | Arabic | العربية | `rtl` |
+| `nl` | Dutch | Nederlands | `ltr` |
+| `pt` | Portuguese | Português | `ltr` |
+| `el` | Greek | Ελληνικά | `ltr` |
+
+Pass `locale` on construction (supports BCP-47 tags like `'fr-CA'` or `'ar-EG'`, or `'auto'` to detect browser language) and call `viewer.setLocale()` at any time to switch UI language and text direction in place without destroying the active viewport:
+
+```javascript
+import {
+  IIIFViewer,
+  registerLocale,
+  IIIF_VIEWER_LOCALE_CHANGE_EVENT,
+} from '@micropasts/iiif-viewer';
+
+const viewer = new IIIFViewer('#iiif-viewer', {
+  manifestUrl: 'https://example.org/iiif/manifest.json',
+  locale: 'fr',
+  showLocaleSelector: true, // Optional built-in toolbar dropdown
+  messages: {
+    'toolbar.info': 'Détails', // Optional per-instance overrides
+  },
+  onLocaleChange(locale, info) {
+    console.log('Locale changed:', locale, info.dir);
+  },
+});
+
+// Switch dynamically (e.g. from a host app such as chrono-manifest):
+viewer.setLocale('ar'); // Switches UI to Arabic and sets dir="rtl"
+
+// Or listen via DOM CustomEvent on the host container:
+document.querySelector('#iiif-viewer').addEventListener(
+  IIIF_VIEWER_LOCALE_CHANGE_EVENT,
+  (event) => console.log(event.detail) // { locale, dir, info }
+);
+
+// Register a custom or partial locale (missing keys fall back to English):
+registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' }, {
+  label: 'Japanese',
+  nativeLabel: '日本語',
+  dir: 'ltr',
+});
+```
+
+By default, `setLocale(locale)` also synchronises the IIIF manifest content language when the loaded manifest provides labels/metadata in that language. Pass `viewer.setLocale('fr', { syncManifestLanguage: false })` to update only the viewer UI chrome.
 
 ### Language and selection callbacks
 
@@ -744,6 +802,10 @@ When an access-controlled manifest or image information response advertises IIIF
 | `resolveUrl` | `resolveUrl(url, resourceType)` | Resolves a URL through configured `proxyRoutes`, `assetProxyUrl`, or `proxyUrl`. |
 | `setTheme` | `setTheme('dark' \| 'light')` | Switches the viewer theme between dark and light mode. |
 | `setThemeVars` | `setThemeVars(vars)` | Updates `--iiif-*` host properties; use `null` to remove an inline value. |
+| `setLocale` | `setLocale(locale, options?)` | Switches the interface locale and text direction (`ltr`/`rtl`) in place, syncs manifest language when available (`syncManifestLanguage !== false`), and emits `onLocaleChange` and `iiif-viewer:locale-change`. |
+| `getLocale` | `getLocale()` | Returns the active normalized interface locale code (e.g. `'en'`, `'fr'`, `'ar'`). |
+| `getLocaleDirection` | `getLocaleDirection()` | Returns the active text direction (`'ltr'` or `'rtl'`). |
+| `t` | `t(key, params?)` | Translates a UI message key using the viewer's active locale and overrides. |
 | `setLanguage` | `setLanguage(language)` | Updates manifest, canvas, and range labels and metadata for the selected language. |
 | `setLocale` | `setLocale(locale)` | Updates controls and direction, normalizes the locale, and synchronizes the preferred manifest content language. |
 | `toggleTheme` | `toggleTheme()` | Toggles between dark and light mode. |

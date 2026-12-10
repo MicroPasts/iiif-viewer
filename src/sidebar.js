@@ -1,6 +1,7 @@
 import { escapeHtml, getPlainText, sanitizeHtml } from './sanitize.js';
 import { activeElement } from './focus.js';
 import { formatTime } from './temporal.js';
+import { createTranslator } from './i18n/index.js';
 
 const defaultExternalViewers = [
   { label: 'Universal Viewer', url: 'https://www.universalviewer.dev/#?iiifManifestId={manifest}' },
@@ -57,8 +58,10 @@ export class SidebarPanel {
     onMountMap = () => {},
     onFocusMapFeature = () => {},
     onPanMap = () => {},
+    t = createTranslator('en'),
   } = {}) {
     this.wrapper = wrapper;
+    this.t = t;
     this.isOpen = Boolean(isOpen);
     this.summaryCollapseLength =
       typeof summaryCollapseLength === 'number' && summaryCollapseLength > 0
@@ -95,6 +98,10 @@ export class SidebarPanel {
     this.bindEvents();
     this.syncOpenUI();
     this.updateTabStyles();
+  }
+
+  setTranslator(t) {
+    this.t = t;
   }
 
   resetSearch() {
@@ -221,8 +228,8 @@ export class SidebarPanel {
           if (error?.name !== 'AbortError') console.error('IIIF search failed:', error);
           if (generation === this.searchGeneration) {
             this.searchError = error?.name === 'AbortError'
-              ? 'Search cancelled.'
-              : 'Search failed. Please try again.';
+              ? this.t('search.cancelled')
+              : this.t('search.failed');
           }
         } finally {
           if (generation === this.searchGeneration) {
@@ -354,6 +361,7 @@ export class SidebarPanel {
   }
 
   renderMapTab() {
+    const t = this.t;
     if (!this.currentNavFeatures.length && !this.currentMapRaster && !this.currentGeoreferenceOverlays.length) {
       return `<p class="text-slate-500 dark:text-slate-400 italic">${escapeHtml(this.t('sidebar.noMapFeatures'))}</p>`;
     }
@@ -364,20 +372,20 @@ export class SidebarPanel {
           data-el="navplace-map-container"
           class="w-full h-72 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950"
         ></div>
-        <div role="group" aria-label="Move map view" class="flex items-center gap-1">
-          <span class="mr-1">Pan map</span>
-          <button type="button" data-map-pan="left" aria-label="Move map view left" class="px-2 rounded border border-slate-300 dark:border-slate-700">&larr;</button>
-          <button type="button" data-map-pan="up" aria-label="Move map view up" class="px-2 rounded border border-slate-300 dark:border-slate-700">&uarr;</button>
-          <button type="button" data-map-pan="down" aria-label="Move map view down" class="px-2 rounded border border-slate-300 dark:border-slate-700">&darr;</button>
-          <button type="button" data-map-pan="right" aria-label="Move map view right" class="px-2 rounded border border-slate-300 dark:border-slate-700">&rarr;</button>
+        <div role="group" aria-label="${escapeHtml(t('map.panGroup'))}" class="flex items-center gap-1">
+          <span class="mr-1">${escapeHtml(t('map.panLabel'))}</span>
+          <button type="button" data-map-pan="left" aria-label="${escapeHtml(t('map.panLeft'))}" class="px-2 rounded border border-slate-300 dark:border-slate-700">&larr;</button>
+          <button type="button" data-map-pan="up" aria-label="${escapeHtml(t('map.panUp'))}" class="px-2 rounded border border-slate-300 dark:border-slate-700">&uarr;</button>
+          <button type="button" data-map-pan="down" aria-label="${escapeHtml(t('map.panDown'))}" class="px-2 rounded border border-slate-300 dark:border-slate-700">&darr;</button>
+          <button type="button" data-map-pan="right" aria-label="${escapeHtml(t('map.panRight'))}" class="px-2 rounded border border-slate-300 dark:border-slate-700">&rarr;</button>
         </div>
         <div class="space-y-1.5">
           <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
-            Locations (${this.currentNavFeatures.length})
+            ${escapeHtml(t('map.locations', { count: this.currentNavFeatures.length }))}
           </span>
           ${this.currentNavFeatures
             .map((feat, idx) => {
-              const title = feat.properties?._title || `Location ${idx + 1}`;
+              const title = feat.properties?._title || t('map.locationFallback', { index: idx + 1 });
               const geomType = feat.geometry?.type || 'Feature';
               const cIdx = feat.properties?._canvasIndex;
               return `
@@ -388,7 +396,7 @@ export class SidebarPanel {
                 >
                   <span class="truncate font-medium text-slate-800 dark:text-slate-200">${escapeHtml(title)}</span>
                   <span class="text-[10px] font-mono text-slate-600 dark:text-slate-400 shrink-0">
-                    ${escapeHtml(geomType)}${typeof cIdx === 'number' ? ` • p.${cIdx + 1}` : ''}${feat.properties?._focusUnavailable ? ' • region unavailable' : ''}
+                    ${escapeHtml(geomType)}${typeof cIdx === 'number' ? ` • p.${cIdx + 1}` : ''}${feat.properties?._focusUnavailable ? ` • ${escapeHtml(t('map.regionUnavailable'))}` : ''}
                   </span>
                 </button>`;
             })
@@ -410,9 +418,10 @@ export class SidebarPanel {
   }
 
   buildSearchTabHtml() {
+    const t = this.t;
     const modeBadge = this.hasRemoteSearch
-      ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">IIIF Search API</span>`
-      : `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">Local Manifest</span>`;
+      ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">${escapeHtml(t('search.remoteApi'))}</span>`
+      : `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">${escapeHtml(t('search.localManifest'))}</span>`;
 
     let resultsHtml = '';
     const status = this.searching ? this.t('sidebar.searching')
@@ -429,7 +438,7 @@ export class SidebarPanel {
     } else {
       resultsHtml = `
         <div class="space-y-1.5">
-          <div class="text-[10px] font-mono text-slate-600 dark:text-slate-400">${this.searchResults.length} match${this.searchResults.length === 1 ? '' : 'es'}</div>
+          <div class="text-[10px] font-mono text-slate-600 dark:text-slate-400">${escapeHtml(matchCount)}</div>
           ${this.searchResults
             .map(
               (hit, idx) => `
@@ -440,7 +449,7 @@ export class SidebarPanel {
               >
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[10px] font-semibold text-purple-700 dark:text-purple-400 truncate">${escapeHtml(hit.canvasLabel)}</span>
-                  <span class="text-[10px] font-mono text-slate-600 dark:text-slate-400 shrink-0">p.${hit.canvasIndex + 1}${hit.xywh ? ' • Box' : ''}</span>
+                  <span class="text-[10px] font-mono text-slate-600 dark:text-slate-400 shrink-0">p.${hit.canvasIndex + 1}${hit.xywh ? ` • ${escapeHtml(t('search.box'))}` : ''}</span>
                 </div>
                 <p class="text-slate-700 dark:text-slate-300 leading-snug line-clamp-3">${escapeHtml(hit.text)}</p>
               </button>`
@@ -469,7 +478,7 @@ export class SidebarPanel {
             ${escapeHtml(this.t('sidebar.find'))}
           </button>
         </form>
-        <div data-el="search-status" role="status" class="sr-only">${status}</div>
+        <div data-el="search-status" role="status" class="sr-only">${escapeHtml(status)}</div>
         <div data-el="search-results">${resultsHtml}</div>
       </div>
     `;
@@ -504,6 +513,7 @@ export class SidebarPanel {
   }
 
   renderMetadataTab(manifest, currentCanvas, manifestUrl, modelStats) {
+    const t = this.t;
     const langSelector =
       manifest.availableLanguages?.length > 1
         ? `<label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
@@ -696,6 +706,7 @@ export class SidebarPanel {
   }
 
   renderAnnotationsTab(currentCanvas, temporal = null) {
+    const t = this.t;
     const annos = currentCanvas?.annotations || [];
     if (!annos.length) {
       return `<p class="text-slate-500 dark:text-slate-400 italic">${escapeHtml(this.t('sidebar.noNotes'))}</p>`;
@@ -724,7 +735,7 @@ export class SidebarPanel {
                 </span>
                 ${
                   a.temporal
-                    ? `<button type="button" data-anno-focus="${idx}" ${temporal?.start === a.temporal.start && temporal?.end === a.temporal.end ? 'aria-current="true"' : ''} class="text-[10px] font-mono text-purple-600 dark:text-purple-400 hover:underline">Go to ${formatTime(a.temporal.start)}${a.temporal.end === null ? '' : `–${formatTime(a.temporal.end)}`}</button>`
+                    ? `<button type="button" data-anno-focus="${idx}" ${temporal?.start === a.temporal.start && temporal?.end === a.temporal.end ? 'aria-current="true"' : ''} class="text-[10px] font-mono text-purple-600 dark:text-purple-400 hover:underline">${escapeHtml(t('annotations.goToTime', { time: `${formatTime(a.temporal.start)}${a.temporal.end === null ? '' : `–${formatTime(a.temporal.end)}`}` }))}</button>`
                     : a.xywh
                     ? `<button type="button" data-anno-focus="${idx}" title="Zoom to region on canvas" class="text-[10px] font-mono text-purple-600 dark:text-purple-400 hover:underline">
                         ${escapeHtml(this.t('sidebar.zoomRegion'))} &rarr;

@@ -1,8 +1,10 @@
 import { Timeline } from './timeline.js';
+import { createTranslator } from './i18n/index.js';
 
 export class CollectionBrowser {
   constructor(wrapper, { onSelect, onNavigate, timeline = false, translate = (key) => key }) {
     this.wrapper = wrapper;
+    this.t = t;
     this.host = wrapper.querySelector('[data-el="collection-browser"]');
     this.toggleButton = wrapper.querySelector('[data-action="toggle-collection"]');
     this.onSelect = onSelect;
@@ -24,6 +26,10 @@ export class CollectionBrowser {
         this.setOpen(false);
       }
     });
+  }
+
+  setTranslator(t) {
+    this.t = t;
   }
 
   setOpen(open) {
@@ -50,6 +56,7 @@ export class CollectionBrowser {
       if (className) el.className = className;
       return el;
     };
+    const t = this.t;
     const collection = path[path.length - 1];
     const header = node('div', '', 'iiif-collection-header');
     const title = node('h2', this.t('viewer.collections'));

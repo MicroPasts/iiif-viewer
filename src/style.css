@@ -778,3 +778,18 @@ polyline.iiif-measurement-path { fill: none; }
   background: var(--iiif-accent-hover, #7e22ce);
 }
 .iiif-theme .iiif-inspection-reveal input { accent-color: var(--iiif-accent, #9333ea); }
+
+.iiif-theme[dir="rtl"] [data-el="filter-bar"] {
+  left: 0.75rem;
+  right: auto;
+}
+.iiif-theme[dir="rtl"] [data-el="sidebar"] {
+  left: 0;
+  right: auto;
+  border-left-width: 0;
+  border-right-width: 1px;
+}
+.iiif-theme[dir="rtl"] .iiif-sidebar-resizer {
+  right: -6px;
+  left: auto;
+}

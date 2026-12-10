@@ -197,6 +197,9 @@
  * @property {ViewerTheme} [theme]
  * @property {ThemeVars} [themeVars]
  * @property {{src: string, alt?: string} | null} [logo]
+ * @property {ViewerLocale} [locale]
+ * @property {Partial<ViewerMessages> | null} [messages]
+ * @property {boolean} [showLocaleSelector]
  * @property {string} [language]
  * @property {ViewerLocale} [locale] Controlled UI locale. Also becomes the content language unless `language` is set.
  * @property {Record<string, string>} [messages] Per-instance translation overrides.
@@ -262,6 +265,14 @@ export class IIIFViewer {
   setThemeVars(vars) {}
   /** @returns {void} */
   toggleTheme() {}
+  /** @param {string} key @param {Record<string, string | number>} [params] @returns {string} */
+  t(key, params) {}
+  /** @returns {string} */
+  getLocale() {}
+  /** @returns {ViewerDirection} */
+  getLocaleDirection() {}
+  /** @param {ViewerLocale} locale @param {SetLocaleOptions} [options] @returns {void} */
+  setLocale(locale, options) {}
   /** @param {string} language @returns {void} */
   setLanguage(language) {}
   /** @param {ViewerLocale} locale @returns {void} */
