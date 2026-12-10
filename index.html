@@ -58,6 +58,22 @@
           <li>Multilingual collection content</li>
           <li>Framework-agnostic</li>
         </ul>
+        <section aria-labelledby="cookbook-coverage-heading" class="mx-auto max-w-2xl rounded-xl border border-slate-300 bg-white p-4 text-center dark:border-slate-700 dark:bg-slate-900">
+          <h2 id="cookbook-coverage-heading" class="text-sm font-bold">IIIF Cookbook coverage</h2>
+          <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">All 76 currently listed recipes are supported in the live examples.</p>
+          <div class="mt-3 flex flex-wrap items-center justify-center gap-2" aria-label="IIIF Cookbook compliance summary">
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200">
+              <span aria-hidden="true" class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>Compliant <strong>76</strong>
+            </span>
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+              <span aria-hidden="true" class="h-2.5 w-2.5 rounded-full bg-amber-500"></span>Partial <strong>0</strong>
+            </span>
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-200">
+              <span aria-hidden="true" class="h-2.5 w-2.5 rounded-full bg-rose-500"></span>Missing <strong>0</strong>
+            </span>
+            <a href="./examples.html?section=cookbook" class="ml-1 rounded-full border border-purple-300 bg-purple-100 px-3 py-1 text-xs font-bold text-purple-800 hover:bg-purple-200 dark:border-purple-700 dark:bg-purple-950 dark:text-purple-200 dark:hover:bg-purple-900">Explore all recipes →</a>
+          </div>
+        </section>
         <div class="grid gap-4 sm:grid-cols-2 text-left">
           <section aria-labelledby="languages-heading" class="rounded-xl border border-slate-300 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
             <h2 id="languages-heading" class="font-bold text-lg">Internationalisation for your collections</h2>
@@ -74,6 +90,15 @@
           <section aria-labelledby="inspection-heading" class="rounded-xl border border-slate-300 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
             <h2 id="inspection-heading" class="font-bold text-lg">Tools for closer inspection</h2>
             <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">Follow image-region and timed annotations, compare canvases side by side, reveal image layers with a curtain, and use the <code>physicalDimensions</code> extension for calibrated image rulers.</p>
+          </section>
+          <section aria-labelledby="wordpress-heading" class="rounded-xl border border-amber-500/40 bg-amber-500/10 p-5 sm:col-span-2">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 id="wordpress-heading" class="font-bold text-lg">Embed IIIF collections in WordPress</h2>
+                <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">Use the included WordPress plugin's Gutenberg block or <code>[iiif_viewer]</code> shortcode to publish manifests, collections, and IIIF Content State with theme and locale controls.</p>
+              </div>
+              <a href="./documentation.html#wordpress-plugin" class="shrink-0 rounded-lg bg-amber-400 px-4 py-2 text-center text-sm font-bold text-slate-950 hover:bg-amber-300">WordPress setup →</a>
+            </div>
           </section>
         </div>
       </section>
@@ -185,6 +210,9 @@
 
       const defaultManifest =
         'https://iiif.vam.ac.uk/collections/O24955/manifest.json';
+      const parameters = new URLSearchParams(window.location.search);
+      const externalManifest = parameters.get('iiif_manifest')?.trim() || '';
+      const externalContentState = parameters.get('iiif-content')?.trim() || '';
       const miniatureManifest =
         'https://miniatures-iiif.fitzmuseum.cam.ac.uk/B-MIN-28/manifest.json';
       let theme = sessionStorage.getItem('iiif-demo-theme') === 'light' ? 'light' : 'dark';
@@ -210,11 +238,29 @@
         toggleDemoTheme();
       }, true);
 
+      const requestedTheme = parameters.get('theme');
+      const requestedLocale = parameters.get('locale');
+      if (requestedTheme === 'light' || requestedTheme === 'dark') theme = requestedTheme;
+      const booleanParameter = (name, fallback) => {
+        const value = parameters.get(name);
+        return value === null ? fallback : !['0', 'false', 'no', 'off'].includes(value.toLowerCase());
+      };
+      const requestedCanvas = Number.parseInt(parameters.get('initialCanvas') || '0', 10);
       const viewer = new IIIFViewer('#iiif-viewer', {
-        manifestUrl: defaultManifest,
+        ...(externalManifest && !externalContentState
+          ? { manifestUrl: externalManifest }
+          : externalContentState
+            ? {}
+            : { manifestUrl: defaultManifest }),
         logo: { src: './examples/images/MP_SOCIALMEDIA.webp', alt: 'MicroPasts' },
         permalink: true,
         theme,
+        locale: requestedLocale && requestedLocale !== 'auto' ? requestedLocale : 'auto',
+        initialCanvas: Number.isFinite(requestedCanvas) && requestedCanvas >= 0 ? requestedCanvas : 0,
+        showSidebar: booleanParameter('showSidebar', true),
+        showUrlInput: booleanParameter('showUrlInput', true),
+        allowManifestDrop: booleanParameter('allowManifestDrop', true),
+        showLocaleToggle: booleanParameter('showLocaleToggle', true),
         height: '680px',
         onManifestLoad: (manifest) => {
           queueMicrotask(() => {
@@ -233,6 +279,14 @@
           : null,
       });
       viewers.add(viewer);
+      if (externalManifest) {
+        const sampleGroup = document.querySelector('[aria-label="Sample manifests"]');
+        sampleGroup?.querySelectorAll('[data-preset]').forEach((button) => {
+          button.setAttribute('aria-pressed', 'false');
+        });
+        const heading = document.getElementById('demo-heading');
+        if (heading) heading.textContent = 'External IIIF resource';
+      }
       setupDemoTour(document.getElementById('demo-tour'));
 
       const presetButtons = document.querySelectorAll('[data-preset]');

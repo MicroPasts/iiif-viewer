@@ -871,3 +871,58 @@ polyline.iiif-measurement-path { fill: none; }
   right: -6px;
   left: auto;
 }
+.iiif-timed-image-controls {
+  position: absolute;
+  z-index: 12;
+  bottom: 1rem;
+  left: 50%;
+  display: flex;
+  width: min(34rem, calc(100% - 2rem));
+  transform: translateX(-50%);
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.2);
+}
+.dark .iiif-timed-image-controls {
+  border-color: #475569;
+  background: rgba(15, 23, 42, 0.94);
+  color: #f8fafc;
+}
+.iiif-timed-image-controls button {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--iiif-accent, #9333ea);
+  cursor: pointer;
+}
+.iiif-timed-image-controls button:hover { background: var(--iiif-effective-surface); }
+.iiif-timed-image-controls button svg { width: 1.15rem; height: 1.15rem; }
+.iiif-timed-image-controls input { flex: 1; min-width: 4rem; accent-color: #9333ea; }
+.iiif-timed-image-controls span { min-width: 5rem; font-variant-numeric: tabular-nums; font-size: 0.75rem; }
+.iiif-timed-image-markers {
+  position: absolute;
+  left: 4.55rem;
+  right: 6.1rem;
+  bottom: 1.18rem;
+  height: 1rem;
+  pointer-events: none;
+}
+.iiif-timed-image-marker {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 1rem;
+  border-radius: 1px;
+  background: #f59e0b;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.25);
+  min-width: 0 !important;
+}

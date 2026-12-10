@@ -161,6 +161,24 @@ it('keeps transcript renderings out of the canvas while showing accompanying aud
   stage.destroy();
 });
 
+it('advances through sequential A/V files on one canvas timeline', () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  const host = document.createElement('div');
+  const stage = new MediaStage(host, { label: 'Opera', media: {
+    type: 'video', url: 'one.mp4', format: 'video/mp4', duration: 10, tracks: [],
+    segments: [
+      { url: 'one.mp4', format: 'video/mp4', start: 0, end: 4 },
+      { url: 'two.mp4', format: 'video/mp4', start: 4, end: 10 },
+    ],
+  } }, (url) => url);
+  stage.player.dispatchEvent(new Event('ended'));
+  expect(stage.player.querySelector('source').src).toContain('two.mp4');
+  expect(stage.segmentIndex).toBe(1);
+  stage.destroy();
+});
+
 
 it('keeps themed controls in sync with playback, volume, seeking and errors', async () => {
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});

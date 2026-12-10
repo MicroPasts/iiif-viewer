@@ -62,6 +62,7 @@ import { TimelineScrubber } from './timeline-scrubber.js';
 import { configureKiosk, KioskController } from './kiosk-controller.js';
 import { sanitizeAnnotationCss } from './sanitize.js';
 import { resolveContentState } from './content-state.js';
+import { TimedImageStage } from './timed-image-stage.js';
 
 function extractDroppedManifestUrl(dataTransfer) {
   if (!dataTransfer) return null;
@@ -258,6 +259,7 @@ export class IIIFViewer {
     });
 
     this.fetchAbortController = null;
+    this.selectedImageIds = new WeakMap();
     this.collectionPath = [];
     this.collectionTimelineSelections = new WeakMap();
     this.activeModelViewer = null;
@@ -561,6 +563,15 @@ export class IIIFViewer {
     return ['right-to-left', 'bottom-to-top'].includes(this.state.manifest?.viewingDirection) ? -1 : 1;
   }
 
+  adjacentCanvas(direction) {
+    const manifest = this.state.manifest;
+    const order = manifest?.navigationOrder;
+    if (!order?.length) return this.state.canvasIndex + this.navigationStep() * direction;
+    const current = order.indexOf(this.state.canvasIndex);
+    const next = (current < 0 ? 0 : current + direction * this.navigationStep());
+    return order[Math.max(0, Math.min(next, order.length - 1))];
+  }
+
   enterSideBySide() {
     if (!this.options.sideBySide) throw new Error('Enable sideBySide to use comparison.');
     if (!this.state.manifest) throw new Error('Load a manifest before opening comparison.');
@@ -653,8 +664,8 @@ export class IIIFViewer {
       if (action === 'pan-right') controller.panBy(1, 0);
       if (action === 'pan-up') controller.panBy(0, -1);
       if (action === 'pan-down') controller.panBy(0, 1);
-      if (action === 'prev-canvas') this.goToCanvas(this.state.canvasIndex - this.navigationStep());
-      if (action === 'next-canvas') this.goToCanvas(this.state.canvasIndex + this.navigationStep());
+      if (action === 'prev-canvas') this.goToCanvas(this.adjacentCanvas(-1));
+      if (action === 'next-canvas') this.goToCanvas(this.adjacentCanvas(1));
       if (action === 'toggle-filters') {
         const bar = this.wrapper.querySelector('[data-el="filter-bar"]');
         const open = bar?.classList.toggle('hidden') === false;
@@ -705,6 +716,13 @@ export class IIIFViewer {
         this.loadManifest(input.value.trim());
       }
     });
+    this.wrapper.querySelector('[data-el="image-choice"]')?.addEventListener('change', (event) => {
+      const canvas = this.state.manifest?.canvases[this.state.canvasIndex];
+      const layer = canvas?.layers?.[Number(event.target.value)];
+      if (!layer) return;
+      this.selectedImageIds.set(canvas, layer.id || layer.staticUrl || layer.infoJsonUrl);
+      this.goToCanvas(this.state.canvasIndex);
+    });
 
     const root = this.wrapper.querySelector('[data-el="viewer-root"]');
     root?.addEventListener('dragover', (e) => {
@@ -732,16 +750,16 @@ export class IIIFViewer {
       if (e.target !== root || e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        this.goToCanvas(this.state.canvasIndex - this.navigationStep());
+        this.goToCanvas(this.adjacentCanvas(-1));
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        this.goToCanvas(this.state.canvasIndex + this.navigationStep());
+        this.goToCanvas(this.adjacentCanvas(1));
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        this.goToCanvas(this.state.canvasIndex - this.navigationStep());
+        this.goToCanvas(this.adjacentCanvas(-1));
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
-        this.goToCanvas(this.state.canvasIndex + this.navigationStep());
+        this.goToCanvas(this.adjacentCanvas(1));
       } else if (e.key === '+' || e.key === '=') {
         e.preventDefault();
         this.osdController.zoomBy(1.4);
@@ -1710,6 +1728,22 @@ export class IIIFViewer {
     this.canvasTimeline?.setActive(index);
     this.state.modelStats = null;
     const item = manifest.canvases[index];
+    const choiceSelect = this.wrapper.querySelector('[data-el="image-choice"]');
+    if (choiceSelect) {
+      const selectedId = this.selectedImageIds?.get(item);
+      choiceSelect.replaceChildren(...(item.layers || []).map((layer, layerIndex) => {
+        const option = document.createElement('option');
+        option.value = String(layerIndex);
+        option.textContent = layer.label;
+        const layerId = layer.id || layer.staticUrl || layer.infoJsonUrl;
+        option.selected = selectedId ? layerId === selectedId : layerIndex === 0;
+        return option;
+      }));
+      choiceSelect.hidden = (item.layers?.length || 0) < 2;
+    }
+    const imageSelection = item.layers?.find((layer) =>
+      (layer.id || layer.staticUrl || layer.infoJsonUrl) === this.selectedImageIds?.get(item));
+    const displayItem = imageSelection ? { ...item, image: { ...item.image, ...imageSelection } } : item;
     const inlineStylesheets = [...new Set(
       (item.annotations || []).map((annotation) => annotation.stylesheet).filter(Boolean)
     )];
@@ -1748,6 +1782,8 @@ export class IIIFViewer {
     const mediaGeneration = (this.mediaAuthGeneration || 0) + 1;
     this.mediaAuthGeneration = mediaGeneration;
     this.destroyMedia();
+    this.timedImageStage?.destroy();
+    this.timedImageStage = null;
     mediaEl.classList.add('hidden');
     if (item.kind === 'media') {
       this.destroySceneViewer();
@@ -1840,9 +1876,92 @@ export class IIIFViewer {
           this.osdController.osd.addOnceHandler?.('open', addComposite);
         }
       };
-      if (!item.image.infoJsonUrl && !item.image.authServices?.length) {
-        if (item.image.staticUrl) {
-          openImage({ source: { type: 'image', url: this.resolveUrl(item.image.staticUrl, 'image') }, protectedResource: false });
+      if (item.timedImages?.length && item.duration) {
+        this.timedImageStage = new TimedImageStage(osdEl, {
+          duration: item.duration,
+          images: item.timedImages,
+          repeat: manifest.behavior?.includes('repeat'),
+          onChange: async (timedImage) => {
+            const image = timedImage.image;
+            const generation = ++this.timedImageGeneration;
+            if (!image.authServices?.length) {
+              const source = image.serviceUrl
+                ? this.resolveUrl(`${image.serviceUrl}/info.json`, 'image')
+                : image.staticUrl
+                  ? { type: 'image', url: this.resolveUrl(image.staticUrl, 'image') }
+                  : null;
+              if (source && this.mediaAuthGeneration === mediaGeneration &&
+                  this.timedImageGeneration === generation) {
+                this.osdController.open(source);
+              }
+              return;
+            }
+            const synthetic = {
+              image: {
+                ...image,
+                infoJsonUrl: image.serviceUrl
+                  ? `${image.serviceUrl}/info.json`
+                  : null,
+                authServices: image.authServices,
+              },
+            };
+            try {
+              const result = await this.imageAccess.resolve(
+                synthetic, () => this.goToCanvas(index));
+              if (!result || this.mediaAuthGeneration !== mediaGeneration ||
+                  this.timedImageGeneration !== generation) return;
+              const access = result.protectedResource || result.bearer
+                ? { protectedResource: result.protectedResource, bearer: result.bearer } : null;
+              this.osdController.open(result.source, [], null, access);
+            } catch (error) {
+              if (error.name !== 'AbortError' && this.mediaAuthGeneration === mediaGeneration) {
+                this.setError(`Could not load timed image: ${error.message}`);
+              }
+            }
+          },
+        });
+      }
+      const continuous = manifest.behavior?.includes('continuous') &&
+        manifest.canvases.every((canvas) => canvas.kind === 'canvas' &&
+          (canvas.image.infoJsonUrl || canvas.image.staticUrl));
+      if (continuous) {
+        this.osdController.clearAnnotations();
+        this.osdController.osd?.close();
+        const openSequence = async () => {
+          const entries = [];
+          for (const canvas of manifest.canvases) {
+            let result;
+            if (!canvas.image.infoJsonUrl && !canvas.image.authServices?.length) {
+              result = {
+                source: { type: 'image', url: this.resolveUrl(canvas.image.staticUrl, 'image') },
+                protectedResource: false,
+              };
+            } else {
+              result = await this.imageAccess.resolve(
+                canvas, () => this.goToCanvas(index, { focusRegion, exactRegion, geographicFocus }));
+            }
+            if (!result || this.mediaAuthGeneration !== mediaGeneration) return;
+            entries.push({
+              source: result.source,
+              access: result.protectedResource || result.bearer
+                ? { protectedResource: result.protectedResource, bearer: result.bearer } : null,
+              canvasWidth: canvas.canvasWidth,
+              canvasHeight: canvas.canvasHeight,
+            });
+          }
+          this.osdController.openContinuous(entries, {
+            viewingDirection: manifest.viewingDirection,
+            activeIndex: index,
+          });
+        };
+        openSequence().catch((error) => {
+          if (error.name !== 'AbortError' && this.mediaAuthGeneration === mediaGeneration) {
+            this.setError(`Could not compose continuous canvas sequence: ${error.message}`);
+          }
+        });
+      } else if (!displayItem.image.infoJsonUrl && !displayItem.image.authServices?.length) {
+        if (displayItem.image.staticUrl) {
+          openImage({ source: { type: 'image', url: this.resolveUrl(displayItem.image.staticUrl, 'image') }, protectedResource: false });
         } else {
           this.osdController.clearAnnotations();
           this.osdController.osd?.close();
@@ -1850,7 +1969,7 @@ export class IIIFViewer {
       } else {
         this.osdController.clearAnnotations();
         this.osdController.osd?.close();
-        this.imageAccess.resolve(item, () => this.goToCanvas(index, { focusRegion, exactRegion, geographicFocus }))
+        this.imageAccess.resolve(displayItem, () => this.goToCanvas(index, { focusRegion, exactRegion, geographicFocus }))
           .then(openImage).catch((error) => {
             if (error.name !== 'AbortError' && this.mediaAuthGeneration === mediaGeneration) this.setError(`Image authorization failed: ${error.message}`);
           });
@@ -2049,6 +2168,9 @@ export class IIIFViewer {
     this.activeMedia?.destroy();
     this.activeMedia = null;
     this.mediaCanvas = null;
+    this.timedImageStage?.destroy();
+    this.timedImageStage = null;
+    this.timedImageGeneration = (this.timedImageGeneration || 0) + 1;
   }
 
   destroySceneViewer() {

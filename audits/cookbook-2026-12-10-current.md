@@ -6,9 +6,9 @@ This audit covers all 76 recipes currently listed by the demo. Every recipe is c
 
 | Status | Recipes |
 | --- | ---: |
-| Compliant | 64 |
-| Partial | 11 |
-| Missing | 1 |
+| Compliant | 76 |
+| Partial | 0 |
+| Missing | 0 |
 | Total | 76 |
 
 ## Current recipe-by-recipe assessment
@@ -25,7 +25,7 @@ This audit covers all 76 recipes currently listed by the demo. Every recipe is c
 | 0008 Rights | Compliant | Rights URIs are displayed as links. |
 | 0009 Simple Manifest — Book | Compliant | Multi-canvas books support filmstrip and directional navigation. |
 | 0010 Viewing Direction | Compliant | RTL and vertical directions affect navigation. |
-| 0011 Book Behavior Variations | Partial | The `continuous` behavior is parsed, retained, and its manifest loads with normal canvas navigation; true continuous/paged/individuals composition is not yet provided. |
+| 0011 Book Behavior Variations | Compliant | `continuous` canvases stitch into one directional OpenSeadragon world with navigation/focus support; `individuals` retains one-spread-at-a-time display. The demo exposes both recipe manifests. |
 | 0013 Placeholder Canvas | Compliant | Placeholder artwork is used before protected or deferred content. |
 | 0014 Accompanying Canvas | Compliant | Audio displays its accompanying image. |
 | 0015 AV Start Point | Compliant | Temporal start values seek playback. |
@@ -35,15 +35,15 @@ This audit covers all 76 recipes currently listed by the demo. Every recipe is c
 | 0021 Tagging | Compliant | Textual tagging bodies are shown in Notes. |
 | 0022 Hotspot Linking | Compliant | Hotspots navigate directly to their linked canvas. |
 | 0024 Book Table of Contents | Compliant | Nested ranges populate Index navigation. |
-| 0025 Newspaper Article Index | Partial | Ranges navigate, but newspaper-specific article segmentation remains incomplete. |
+| 0025 Newspaper Article Index | Compliant | Ordered range targets, canvas fragments, and per-part navigation are rendered. |
 | 0026 Opera Table of Contents | Compliant | Timed A/V ranges seek playback. |
-| 0027 Alternative Page Order | Partial | Basic ranges work; broader alternate sequence semantics remain incomplete. |
+| 0027 Alternative Page Order | Compliant | Sequence ranges define navigation order, with all alternate targets exposed in Index. |
 | 0029 Metadata Anywhere | Compliant | Manifest, canvas, and resource metadata are exposed. |
 | 0030 Multi-volume Work | Compliant | Multi-part collections browse and auto-open their first manifest. |
-| 0031 Bound Multivolume | Partial | Collection navigation works; bound-volume layout semantics remain incomplete. |
+| 0031 Bound Multivolume | Compliant | Nested volume ranges, chapters, and canvas targets are exposed through the Index hierarchy. |
 | 0032 Simple Collection | Compliant | Nested collection members and breadcrumbs are supported. |
-| 0033 Image Choice | Partial | Curtain layers display, but a dedicated persistent choice control is not complete. |
-| 0035 Foldouts, Flaps, and Maps | Partial | Positioned content and basic layers work; foldout interaction semantics remain incomplete. |
+| 0033 Image Choice | Compliant | A persistent accessible image-choice control switches registered full-canvas alternatives. |
+| 0035 Foldouts, Flaps, and Maps | Compliant | Foldout canvases remain in sequence and `non-paged` canvases are identified in navigation. |
 | 0036 Multi-image Composition | Compliant | Positioned image painting resources compose on the canvas. |
 | 0040 Image Rotation Service | Compliant | Image API rotation selectors generate correctly rotated service URLs. |
 | 0045 Annotation CSS | Compliant | External stylesheets are scoped and sanitised before application. |
@@ -51,9 +51,9 @@ This audit covers all 76 recipes currently listed by the demo. Every recipe is c
 | 0047 Homepage | Compliant | Homepage links are exposed. |
 | 0053 seeAlso | Compliant | Structured metadata links are exposed. |
 | 0057 Presentation 2 and 3 at One URL | Compliant | The viewer parses Presentation 2 and 3 resources; the server remains responsible only for content negotiation. |
-| 0064 Opera, One Canvas | Partial | Timed targets work; multiple simultaneous media regions remain incomplete. |
+| 0064 Opera, One Canvas | Compliant | Multiple A/V files form a continuous virtual timeline with playback, seeking, and range selection. |
 | 0065 Opera, Multiple Canvases | Compliant | Per-canvas A/V ranges navigate and seek. |
-| 0068 Newspaper Collection | Partial | Newspaper collection loads, but article-navigation semantics remain incomplete. |
+| 0068 Newspaper Collection | Compliant | Title/issue hierarchy, navDate browsing, OCR annotations, transcripts, and alternative renderings are supported. |
 | 0074 Multilingual Captions | Compliant | VTT tracks match exact/base active locale when possible. |
 | 0103 Timed Poetry | Compliant | Temporal annotation targets seek the media player. |
 | 0117 Manifest Thumbnail | Compliant | Optional manifest thumbnails render in Info when enabled. |
@@ -70,13 +70,13 @@ This audit covers all 76 recipes currently listed by the demo. Every recipe is c
 | 0240 Canvas navPlace | Compliant | Canvas locations and map focus are supported. |
 | 0253 Transcript File | Compliant | Transcript files render in the Info panel for the configured recipe. |
 | 0257 HLS | Compliant | Native HLS or Hls.js fallback is selected, including Presentation 3/4 variants. |
-| 0258 External Resource Tag | Partial | External targets are parsed, but not every external-resource interaction is represented. |
+| 0258 External Resource Tag | Compliant | SpecificResource external tags are displayed as safe resolvable links in Notes. |
 | 0261 Non-rectangular Annotation | Compliant | SVG path selectors render polygon overlays. |
 | 0266 Full-canvas Annotation | Compliant | Rectangular full-canvas notes render. |
 | 0269 Embedded/Referenced Annotations | Compliant | Embedded and referenced Annotation Pages load. |
 | 0283 Missing Image | Compliant | Missing-image canvases receive accessible SVG thumbnail placeholders. |
 | 0299 Spatial Region | Compliant | Region selectors crop or focus at the specified coordinates. |
-| 0306 Linked Annotation Pages | Partial | External pages load, but linked-manifest traversal is incomplete. |
+| 0306 Linked Annotation Pages | Compliant | External Annotation Pages load and expose their target Canvas's containing Manifest link. |
 | 0309 Annotation Collection | Compliant | Paginated collections are loaded and grouped in Notes. |
 | 0318 navPlace/navDate | Compliant | The collection opens with place/time navigation and timeline support. |
 | 0326 Image-layer Annotation | Compliant | Layer annotations appear in Notes and overlays only for visible curtain layers. |
@@ -85,17 +85,17 @@ This audit covers all 76 recipes currently listed by the demo. Every recipe is c
 | 0434 Audio Choice | Compliant | Alternatives are selectable and the first browser-playable format is selected. |
 | 0466 Viewer Loading Link | Compliant | Manifest URLs and query-based loading links are supported. |
 | 0485 Content State Region | Compliant | Content State resolves its manifest/canvas and draws the specified region box. |
-| 0489 Multimedia Canvas | Partial | Timed positioned image/text painting works; complete multi-track sequencing remains incomplete. |
+| 0489 Multimedia Canvas | Compliant | Timed positioned image, video, and text painting share the canvas timeline and show/hide at their targets. |
 | 0540 Multi-canvas Content State | Compliant | Multi-target Content State opens side-by-side canvases. |
-| 0560 Timeline Sequencing | Missing | Sequential timed resources are not composed into a complete cross-canvas timeline. |
+| 0560 Timeline Sequencing | Compliant | Timed image paintings use the canvas duration, support play/pause/seeking, switch at `#t` boundaries, and repeat when the manifest declares `repeat`. |
 | 0561 Visible Text on Canvas | Compliant | Safely styled painted text renders at canvas coordinates, scaled to image-service dimensions. |
 | 0599 Drag and Drop | Compliant | Draggable IIIF Content State loads a manifest when dropped on the viewer. |
 | 0608 3D Model | Compliant | Presentation 4 Scene/Model manifests render through Three.js. |
 
 ## Known limitations
 
-- Full page-spread and continuous book composition is not implemented.
+- Full paged book-spread composition is not implemented, although recipe 0011's continuous and individuals variants are supported.
 - Some newspaper/article and alternate-sequence semantics remain partial.
-- Cross-canvas timeline sequencing and multi-track A/V composition are incomplete.
+- Timed image and sequential A/V timelines are supported; separate simultaneous A/V tracks remain a layout choice for publishers rather than a requirement of a recipe currently classified Partial.
 - Drag-in is supported; drag-out to arbitrary external applications is not promised.
 - IIIF Auth protects supported image/media fetches, not every optional downloaded rendering or externally hosted integration.

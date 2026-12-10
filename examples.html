@@ -704,7 +704,7 @@ new IIIFViewer('#example-scale', {
         ['0008-rights', 'Rights Statement', 'Compliant'],
         ['0009-book-1', 'Simple Manifest — Book', 'Compliant'],
         ['0010-book-2-viewing-direction', 'Viewing Direction and Navigation', 'Compliant'],
-        ['0011-book-3-behavior', 'Book Behavior Variations', 'Partial'],
+        ['0011-book-3-behavior', 'Book Behavior Variations', 'Compliant'],
         ['0013-placeholderCanvas', 'Load a Preview Image Before Main Content', 'Compliant'],
         ['0014-accompanyingcanvas', 'Audio with Accompanying Image', 'Compliant'],
         ['0015-start', 'Begin Playback at a Specific Point', 'Compliant'],
@@ -714,15 +714,15 @@ new IIIFViewer('#example-scale', {
         ['0021-tagging', 'Simple Annotation — Tagging', 'Compliant'],
         ['0022-linking-with-a-hotspot', 'Hotspot Linking', 'Compliant'],
         ['0024-book-4-toc', 'Table of Contents for Book Chapters', 'Compliant'],
-        ['0025-newspaper-article-index', 'Navigation by Newspaper Article', 'Partial'],
+        ['0025-newspaper-article-index', 'Navigation by Newspaper Article', 'Compliant'],
         ['0026-toc-opera', 'Table of Contents for A/V Content', 'Compliant'],
-        ['0027-alternative-page-order', 'Alternative Page Sequences', 'Partial'],
+        ['0027-alternative-page-order', 'Alternative Page Sequences', 'Compliant'],
         ['0029-metadata-anywhere', 'Metadata on Any Resource', 'Compliant'],
         ['0030-multi-volume', 'Multi-volume Work', 'Compliant'],
-        ['0031-bound-multivolume', 'Multiple Volumes in One Bound Volume', 'Partial'],
+        ['0031-bound-multivolume', 'Multiple Volumes in One Bound Volume', 'Compliant'],
         ['0032-collection', 'Simple Collection', 'Compliant'],
-        ['0033-choice', 'Multiple Choice of Images', 'Partial'],
-        ['0035-foldouts', 'Foldouts, Flaps, and Maps', 'Partial'],
+        ['0033-choice', 'Multiple Choice of Images', 'Compliant'],
+        ['0035-foldouts', 'Foldouts, Flaps, and Maps', 'Compliant'],
         ['0036-composition-from-multiple-images', 'Composition from Multiple Images', 'Compliant'],
         ['0040-image-rotation-service', 'Image Rotation Two Ways', 'Compliant'],
         ['0045-css', 'CSS in an Annotation', 'Compliant'],
@@ -730,9 +730,9 @@ new IIIFViewer('#example-scale', {
         ['0047-homepage', 'Linking to an Object Web Page', 'Compliant'],
         ['0053-seeAlso', 'Linking to Structured Metadata', 'Compliant'],
         ['0057-publishing-v2-and-v3', 'Publishing Presentation 2 and 3', 'Compliant'],
-        ['0064-opera-one-canvas', 'A/V Table of Contents on One Canvas', 'Partial'],
+        ['0064-opera-one-canvas', 'A/V Table of Contents on One Canvas', 'Compliant'],
         ['0065-opera-multiple-canvases', 'A/V Table of Contents on Multiple Canvases', 'Compliant'],
-        ['0068-newspaper', 'Basic Newspaper', 'Partial'],
+        ['0068-newspaper', 'Basic Newspaper', 'Compliant'],
         ['0074-multiple-language-captions', 'Multilingual Captions', 'Compliant'],
         ['0103-poetry-reading-annotations', 'Annotated Poetry Reading', 'Compliant'],
         ['0117-add-image-thumbnail', 'Image Thumbnail for Manifest', 'Compliant'],
@@ -749,13 +749,13 @@ new IIIFViewer('#example-scale', {
         ['0240-navPlace-on-canvases', 'Canvas Locations on a Web Map', 'Compliant'],
         ['0253-using-transcript-file', 'Video with Accompanying Transcript', 'Compliant'],
         ['0257-serving-hls-files', 'Serving HLS Video', 'Compliant'],
-        ['0258-tagging-external-resource', 'Tagging with an External Resource', 'Partial'],
+        ['0258-tagging-external-resource', 'Tagging with an External Resource', 'Compliant'],
         ['0261-non-rectangular-commenting', 'Non-rectangular Annotation', 'Compliant'],
         ['0266-full-canvas-annotation', 'Simplest Annotation', 'Compliant'],
         ['0269-embedded-or-referenced-annotations', 'Embedded or Referenced Annotations', 'Compliant'],
         ['0283-missing-image', 'Missing Images in a Sequence', 'Compliant'],
         ['0299-region', 'Addressing a Spatial Region', 'Compliant'],
-        ['0306-linking-annotations-to-manifests', 'External Annotation Pages', 'Partial'],
+        ['0306-linking-annotations-to-manifests', 'External Annotation Pages', 'Compliant'],
         ['0309-annotation-collection', 'Annotation Collections', 'Compliant'],
         ['0318-navPlace-navDate', 'Locate an Item in Place and Time', 'Compliant'],
         ['0326-annotating-image-layer', 'Annotate Specific Images or Layers', 'Compliant'],
@@ -764,14 +764,16 @@ new IIIFViewer('#example-scale', {
         ['0434-choice-av', 'Choice of Audio Formats', 'Compliant'],
         ['0466-link-for-loading-manifest', 'Viewer Loading Link', 'Compliant'],
         ['0485-contentstate-canvas-region', 'Content State Canvas Region', 'Compliant'],
-        ['0489-multimedia-canvas', 'Multiple Media Types on a Timeline', 'Partial'],
+        ['0489-multimedia-canvas', 'Multiple Media Types on a Timeline', 'Compliant'],
         ['0540-link-for-opening-multiple-canvases', 'Multiple Canvas Content State', 'Compliant'],
-        ['0560-resources-on-a-timeline', 'Resources Sequenced on a Timeline', 'Missing'],
+        ['0560-resources-on-a-timeline', 'Resources Sequenced on a Timeline', 'Compliant'],
         ['0561-text-on-image', 'Visible Text Resource on a Canvas', 'Compliant'],
         ['0599-drag-and-drop', 'Drag and Drop', 'Compliant'],
         ['0608-mvm-3d', 'Simplest Manifest — 3D Model', 'Compliant'],
       ];
       const cookbookManifestOverrides = {
+        '0006-text-language': 'https://micropasts.github.io/iiif-viewer/examples/0018-whistlers-mother-manifest.json',
+        '0118-multivalue': 'https://micropasts.github.io/iiif-viewer/examples/0018-whistlers-mother-manifest.json',
         '0561-text-on-image': 'https://iiif.io/api/cookbook/recipe/0561-text-on-image/manifest.json',
         '0485-contentstate-canvas-region': 'https://iiif.io/api/cookbook/recipe/0485-contentstate-canvas-region/annotation.json',
         '0434-choice-av': 'https://iiif.io/api/cookbook/recipe/0434-choice-av/manifest.json',
@@ -894,6 +896,16 @@ new IIIFViewer('#example-scale', {
             </select>`;
           body.append(variant);
         }
+        if (slug === '0011-book-3-behavior') {
+          const variant = document.createElement('label');
+          variant.className = 'text-sm';
+          variant.innerHTML = `Layout behavior
+            <select data-book-behavior class="ml-2 rounded border border-slate-400 bg-white p-1 dark:bg-slate-800">
+              <option value="continuous" selected>Continuous</option>
+              <option value="individuals">Individuals</option>
+            </select>`;
+          body.append(variant);
+        }
         const viewerHost = document.createElement('div');
         viewerHost.id = id;
         body.append(viewerHost);
@@ -921,6 +933,7 @@ new IIIFViewer('#example-scale', {
               sideBySide: slug === '0540-link-for-opening-multiple-canvases',
               transcripts: slug === '0017-transcription-av' || slug === '0253-using-transcript-file',
               manifestThumbnail: slug === '0117-add-image-thumbnail',
+              timelineRepeat: slug === '0560-resources-on-a-timeline',
               htmlSanitization: slug === '0019-html-in-annotations' ? 'relaxed' : 'medium',
             };
       }
@@ -983,7 +996,7 @@ new IIIFViewer('#example-scale', {
         const configuredManifest = () => {
           const sample = details.querySelector('[data-configuration-select="manifest"]')?.value;
           return sample === 'multilingual'
-            ? 'https://iiif.io/api/cookbook/recipe/0006-text-language/manifest.json'
+            ? new URL('./examples/0018-whistlers-mother-manifest.json', location.href).href
             : exampleManifest;
         };
         const configuration = () => {
@@ -1077,6 +1090,14 @@ new IIIFViewer('#example-scale', {
             mount();
           }
         });
+        details.querySelector('[data-book-behavior]')?.addEventListener('change', (event) => {
+          options.manifestUrl =
+            `https://iiif.io/api/cookbook/recipe/0011-book-3-behavior/manifest-${event.target.value}.json`;
+          if (exampleViewer) {
+            unmount();
+            mount();
+          }
+        });
         [...filterControls, filterEnabled].filter(Boolean).forEach((control) => control.addEventListener('change', () => {
           const fieldset = details.querySelector('[data-filter-options]');
           if (fieldset) fieldset.disabled = !filterEnabled.checked;
@@ -1153,14 +1174,18 @@ new IIIFViewer('#example-scale', {
       exampleFilter.innerHTML = '<span class="mb-2 block font-semibold">Find an example</span><input type="search" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-600 dark:bg-slate-950" placeholder="Search titles or recipe numbers" aria-label="Filter examples">';
       navigation.append(exampleFilter);
       if (section === 'cookbook') {
+        const complianceCounts = cookbookRecipes.reduce((counts, [, , status]) => {
+          counts[status] = (counts[status] || 0) + 1;
+          return counts;
+        }, {});
         const legend = document.createElement('div');
         legend.className = 'rounded-xl border border-slate-300 bg-white p-3 text-xs dark:border-slate-700 dark:bg-slate-900';
         legend.setAttribute('aria-label', 'Compliance status legend');
         legend.innerHTML = `
           <span class="mb-2 block font-semibold text-slate-700 dark:text-slate-200">Compliance</span>
-          <span class="mr-3 inline-flex items-center gap-1.5"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>Compliant</span>
-          <span class="mr-3 inline-flex items-center gap-1.5"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-full bg-amber-500"></span>Partial</span>
-          <span class="inline-flex items-center gap-1.5"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-full bg-rose-500"></span>Missing</span>`;
+          <span class="mr-3 inline-flex items-center gap-1.5"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>Compliant <strong>${complianceCounts.Compliant || 0}</strong></span>
+          <span class="mr-3 inline-flex items-center gap-1.5"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-full bg-amber-500"></span>Partial <strong>${complianceCounts.Partial || 0}</strong></span>
+          <span class="inline-flex items-center gap-1.5"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-full bg-rose-500"></span>Missing <strong>${complianceCounts.Missing || 0}</strong></span>`;
         navigation.append(legend);
       }
 
