@@ -60,7 +60,15 @@ export class SideBySide {
     });
     this.osd = new OsdController(this.host.querySelector('[data-compare="osd"]'), {
       onTransformChange: () => { if (this.activePane === 'secondary') viewer.syncTransformUI(); },
-      onAnnotationClick: () => {
+      onAnnotationClick: (annotation) => {
+        const linkedIndex = annotation?.linkTarget
+          ? this.manifest?.canvases.findIndex((canvas) =>
+            canvas.id.split('#')[0] === annotation.linkTarget.split('#')[0])
+          : -1;
+        if (linkedIndex >= 0) {
+          void this.selectCanvas(linkedIndex);
+          return;
+        }
         this.setActivePane('secondary');
         if (viewer.sidebar.availableTabs.includes('annotations')) {
           viewer.sidebar.setOpen(true);
@@ -236,7 +244,7 @@ export class SideBySide {
     }
   }
 
-  selectCanvas(index, { focusRegion, temporal, geographicFocus } = {}) {
+  selectCanvas(index, { focusRegion, exactRegion, temporal, geographicFocus } = {}) {
     if (!Number.isInteger(index) || !this.manifest?.canvases[index]) return;
     const previous = this.manifest?.canvases[this.index];
     this.index = index;
@@ -252,7 +260,7 @@ export class SideBySide {
     if (previous !== item && !this.viewer.options.persistCanvasTransform) this.osd.resetTransform();
     this.host.querySelector('[data-compare="error"]').textContent = '';
     if (previous === item && this.media && temporal) this.media.seek(temporal);
-    else this.renderCanvas(item, focusRegion, temporal, geographicFocus);
+    else this.renderCanvas(item, focusRegion, exactRegion, temporal, geographicFocus);
     this.updateSync();
     this.viewer.syncActiveControls();
     this.viewer.renderSidebar();
@@ -326,7 +334,7 @@ export class SideBySide {
     }
   }
 
-  async renderCanvas(item, focusRegion, temporal, geographicFocus) {
+  async renderCanvas(item, focusRegion, exactRegion, temporal, geographicFocus) {
     const generation = ++this.generation;
     this.mediaAuth.clear();
     this.imageAccess.clear();
@@ -353,7 +361,7 @@ export class SideBySide {
           credentials,
           onError: () => {
             if (replacement || generation !== this.generation) return;
-            inspectMediaFailure(this.mediaAuth, item, () => this.renderCanvas(item, focusRegion, temporal))
+            inspectMediaFailure(this.mediaAuth, item, () => this.renderCanvas(item, focusRegion, exactRegion, temporal))
               .catch((error) => {
                 if (error.name !== 'AbortError' && generation === this.generation) {
                   this.host.querySelector('[data-compare="error"]').textContent = `Media authorization failed: ${error.message}`;
@@ -366,7 +374,7 @@ export class SideBySide {
       if (item.media.authServices.length) {
         try {
           const { restricted, replacement } = await inspectMediaAccess(
-            this.mediaAuth, item, () => this.renderCanvas(item, focusRegion, temporal));
+            this.mediaAuth, item, () => this.renderCanvas(item, focusRegion, exactRegion, temporal));
           if (!restricted || replacement) mount(replacement, !restricted && !replacement);
         } catch (error) {
           if (error.name !== 'AbortError' && generation === this.generation) {
@@ -402,14 +410,30 @@ export class SideBySide {
           ? item.image.staticUrl
             ? { source: { type: 'image', url: this.viewer.resolveUrl(item.image.staticUrl, 'image') }, protectedResource: false }
             : null
-          : await this.imageAccess.resolve(item, () => this.renderCanvas(item, focusRegion, temporal, geographicFocus));
+          : await this.imageAccess.resolve(item, () => this.renderCanvas(
+            item, focusRegion, exactRegion, temporal, geographicFocus));
         if (generation !== this.generation) return;
         if (result) {
           const access = result.protectedResource || result.bearer
             ? { protectedResource: result.protectedResource, bearer: result.bearer } : null;
-          const focus = geographicFocus || (focusRegion ? { xywh: focusRegion } : null);
-          if (access) this.osd.open(result.source, item.annotations, focus, access);
-          else this.osd.open(result.source, item.annotations, focus);
+          const focus = geographicFocus || (exactRegion
+            ? { xywh: exactRegion, exactView: true }
+            : focusRegion ? { xywh: focusRegion } : null);
+          const annotations = exactRegion ? [...item.annotations, {
+            id: 'iiif-content-state-region',
+            text: 'Content State region',
+            xywh: exactRegion,
+            canvasSize: { width: item.canvasWidth, height: item.canvasHeight },
+          }] : item.annotations;
+          const displayedAnnotations = [
+            ...annotations,
+            ...(item.paintedContent || []),
+          ].map((annotation) => annotation.canvasSize ? annotation : {
+            ...annotation,
+            canvasSize: { width: item.canvasWidth, height: item.canvasHeight },
+          });
+          if (access) this.osd.open(result.source, displayedAnnotations, focus, access);
+          else this.osd.open(result.source, displayedAnnotations, focus);
         } else {
           this.osd.clearAnnotations();
           this.osd.osd.close();

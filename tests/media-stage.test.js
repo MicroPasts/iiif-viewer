@@ -4,6 +4,21 @@ import { MediaStage } from '../src/media-stage.js';
 
 afterEach(() => vi.restoreAllMocks());
 
+it('renders an accompanying image with audio media', () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const host = document.createElement('div');
+  const stage = new MediaStage(host, { label: 'Recording', media: {
+    type: 'audio', url: 'audio.mp3', format: 'audio/mpeg', tracks: [],
+    accompanyingImage: { url: 'score.jpg', label: 'Score page' },
+  } }, (url, type) => `/proxy/${type}/${url}`);
+  const image = host.querySelector('.iiif-media-accompanying img');
+  expect(image.src).toContain('/proxy/image/score.jpg');
+  expect(image.alt).toBe('Score page');
+  expect(host.textContent).toContain('Recording');
+  stage.destroy();
+});
+
 it('routes media and captions, applies the latest pending seek and cleans up', () => {
   const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
@@ -16,6 +31,9 @@ it('routes media and captions, applies the latest pending seek and cleans up', (
   expect(resolve).toHaveBeenCalledWith('film.mp4', 'media');
   expect(resolve).toHaveBeenCalledWith('captions.vtt', 'annotation');
   expect(resolve).toHaveBeenCalledWith('poster.jpg', 'thumbnail');
+  const captionTrack = stage.player.querySelector('track');
+  expect(captionTrack.default).toBe(true);
+  expect(host.querySelector('[aria-label="Captions"]').value).toBe('0');
   stage.seek({ start: 2, end: 4 });
   stage.seek({ start: 5, end: null });
   stage.player.dispatchEvent(new Event('loadedmetadata'));
@@ -28,6 +46,121 @@ it('routes media and captions, applies the latest pending seek and cleans up', (
   expect(load).toHaveBeenCalledOnce();
   expect(host.childNodes).toHaveLength(0);
 });
+
+it('selects captions matching the active locale', () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const host = document.createElement('div');
+  const stage = new MediaStage(host, { label: 'Film', media: {
+    type: 'video', url: 'film.mp4', format: 'video/mp4',
+    tracks: [
+      { url: 'en.vtt', label: 'English', language: 'en' },
+      { url: 'fr-ca.vtt', label: 'French', language: 'fr-CA' },
+    ],
+  } }, (url) => url, { locale: 'fr-FR' });
+  const select = host.querySelector('[aria-label="Captions"]');
+  expect(select.value).toBe('1');
+  expect(stage.player.querySelectorAll('track')[1].default).toBe(true);
+  stage.setLocale('en');
+  expect(select.value).toBe('0');
+  expect(stage.player.querySelectorAll('track')[0].default).toBe(true);
+  stage.destroy();
+});
+
+it('accepts legacy normalized media without a tracks array', () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const host = document.createElement('div');
+  const stage = new MediaStage(host, { label: 'Film', media: {
+    type: 'video', url: 'film.mp4', format: 'video/mp4',
+  } }, (url) => url);
+  expect(stage.player.querySelector('track')).toBeNull();
+  expect(host.querySelector('[data-media="play"]')).not.toBeNull();
+  stage.destroy();
+});
+
+it('lets users switch between A/V Choice alternatives', () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const host = document.createElement('div');
+  const stage = new MediaStage(host, { label: 'Recording', media: {
+    type: 'audio', url: 'audio.mp3', format: 'audio/mpeg', tracks: [],
+    alternatives: [
+      { url: 'audio.mp3', format: 'audio/mpeg', label: 'MP3' },
+      { url: 'audio.ogg', format: 'audio/ogg', label: 'OGG' },
+    ],
+  } }, (url) => url);
+  const select = host.querySelector('[aria-label="Media format"]');
+  select.value = '1';
+  select.dispatchEvent(new Event('change'));
+  expect(stage.player.querySelector('source').src).toContain('audio.ogg');
+  stage.destroy();
+});
+
+it('starts with a browser-playable A/V Choice alternative', () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((format) =>
+    format === 'audio/mpeg' ? 'probably' : '');
+  const host = document.createElement('div');
+  const stage = new MediaStage(host, { label: 'Recording', media: {
+    type: 'audio', url: 'audio.m4a', format: 'audio/alac', tracks: [],
+    alternatives: [
+      { url: 'audio.m4a', format: 'audio/alac', label: 'ALAC' },
+      { url: 'audio.mp3', format: 'audio/mpeg', label: 'MP3' },
+      { url: 'audio.ogg', format: 'audio/ogg', label: 'OGG' },
+    ],
+  } }, (url) => url);
+  expect(stage.player.querySelector('source').src).toContain('audio.mp3');
+  expect(stage.player.querySelector('source').type).toBe('audio/mpeg');
+  expect(host.querySelector('[aria-label="Media format"]').value).toBe('1');
+  stage.destroy();
+});
+
+it('adds referenced caption tracks after the media stage mounts', () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const host = document.createElement('div');
+  const stage = new MediaStage(host, { label: 'Film', media: {
+    type: 'video', url: 'film.mp4', format: 'video/mp4', tracks: [],
+  } }, (url, type) => `/proxy/${type}/${url}`);
+  stage.addTracks([{ url: 'external.vtt', label: 'External captions', language: 'en' }]);
+  const track = host.querySelector('track');
+  expect(track.getAttribute('src')).toContain('/proxy/annotation/external.vtt');
+  expect(track.srclang).toBe('en');
+  expect(host.querySelector('[aria-label="Captions"]')).not.toBeNull();
+  stage.destroy();
+});
+
+it('does not report native source failure while HLS fallback initializes', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('');
+  const host = document.createElement('div');
+  const stage = new MediaStage(host, { label: 'Stream', media: {
+    type: 'video', url: 'stream.m3u8', format: 'application/vnd.apple.mpegurl', tracks: [],
+  } }, (url) => url);
+  expect(stage.player.querySelector('source').getAttribute('src')).toBeNull();
+  stage.player.dispatchEvent(new Event('error'));
+  stage.player.querySelector('source').dispatchEvent(new Event('error'));
+  expect(stage.error.textContent).toBe('');
+  stage.destroy();
+});
+
+it('keeps transcript renderings out of the canvas while showing accompanying audio images', () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const host = document.createElement('div');
+  const stage = new MediaStage(host, { label: 'Recording', media: {
+    type: 'audio', url: 'audio.mp3', format: 'audio/mpeg', tracks: [],
+    accompanyingImage: { url: 'score.jpg', label: 'Score' },
+    renderings: [{ id: 'transcript.txt', label: 'Transcript' }],
+  } }, (url) => url);
+  expect(host.querySelector('.iiif-media-accompanying')).not.toBeNull();
+  expect(host.querySelector('.iiif-media-renderings')).toBeNull();
+  stage.destroy();
+});
+
 
 it('keeps themed controls in sync with playback, volume, seeking and errors', async () => {
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});

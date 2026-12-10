@@ -34,4 +34,5 @@ export const ar = { ...en,
   'curtain.loading':'جارٍ تحميل صور المقارنة.','curtain.show':'إظهار','curtain.hide':'إخفاء',
   'curtain.showLayer':'إظهار {label}','curtain.hideLayer':'إخفاء {label}','curtain.up':'أعلى',
   'curtain.moveUp':'نقل {label} إلى الأعلى','curtain.reveal':'كشف','curtain.revealLayer':'كشف {label}',
+  'curtain.layerAnnotations':'تحتوي هذه الطبقة على {count} من التعليقات التوضيحية',
 };

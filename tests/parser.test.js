@@ -7,6 +7,284 @@ import {
 } from '../src/georeference.js';
 
 describe('IIIF parser', () => {
+  it('parses reading direction, behavior, and manifest start targets', () => {
+    const parsed = parseIIIFManifest({
+      type: 'Manifest',
+      id: 'book',
+      viewingDirection: 'right-to-left',
+      behavior: ['paged'],
+      start: { id: 'canvas-2', type: 'Canvas' },
+      items: [
+        { type: 'Canvas', id: 'canvas-1', items: [] },
+        { type: 'Canvas', id: 'canvas-2', items: [] },
+      ],
+    });
+
+    expect(parsed).toMatchObject({
+      viewingDirection: 'right-to-left',
+      behavior: ['paged'],
+      startCanvasIndex: 1,
+    });
+
+  });
+
+  it('parses a temporal start SpecificResource back to its source canvas', () => {
+    const parsed = parseIIIFManifest({
+      type: 'Manifest', start: {
+        id: 'start-selector', type: 'SpecificResource', source: 'video-canvas',
+        selector: { type: 'PointSelector', t: 120.5 },
+      },
+      items: [{ type: 'Canvas', id: 'video-canvas', items: [] }],
+    });
+
+    expect(parsed.startCanvasIndex).toBe(0);
+    expect(parsed.startTemporal).toEqual({ start: 120.5, end: null });
+  });
+
+  it('retains thumbnail-nav metadata and no-nav ranges', () => {
+    const parsed = parseIIIFManifest({
+      type: 'Manifest',
+      items: [{ type: 'Canvas', id: 'canvas', items: [] }],
+      structures: [{
+        id: 'root', type: 'Range', behavior: ['thumbnail-nav'],
+        items: [
+          { id: 'hidden', type: 'Range', behavior: ['no-nav'], items: [{ id: 'canvas#t=0,5' }] },
+          { id: 'thumb', type: 'Range', label: { en: ['Scene'] },
+            thumbnail: [{ id: 'scene.png', type: 'Image' }],
+            items: [{ id: 'canvas#t=5,10' }] },
+        ],
+      }],
+    });
+    expect(parsed.structures[0]).toMatchObject({ thumbnailNav: true });
+    expect(parsed.structures[0].children[0]).toMatchObject({ noNav: true });
+    expect(parsed.structures[0].children[1]).toMatchObject({ thumbnail: 'scene.png' });
+  });
+
+  it('uses placeholder and accompanying canvases for AV companions', () => {
+    const parsed = parseIIIFManifest({
+      type: 'Manifest',
+      items: [{
+        type: 'Canvas', id: 'media-canvas',
+        placeholderCanvas: {
+          type: 'Canvas', id: 'placeholder', label: { en: ['Preview'] },
+          items: [{ items: [{ motivation: 'painting', body: { id: 'poster.jpg', type: 'Image' } }] }],
+        },
+        accompanyingCanvas: {
+          type: 'Canvas', id: 'score', label: { en: ['Score'] },
+          items: [{ items: [{ motivation: 'painting', body: {
+            id: 'score.jpg', type: 'Image',
+            service: [{ id: 'https://example.test/image', type: 'ImageService3' }],
+          } }] }],
+        },
+        items: [{ items: [{ motivation: 'painting', body: {
+          id: 'recording.mp4', type: 'Sound', format: 'video/mp4',
+        } }] }],
+      }],
+    });
+
+    const media = parsed.canvases[0].media;
+    expect(media.poster).toBe('poster.jpg');
+    expect(media.placeholderLabel).toBe('Preview');
+    expect(media.accompanyingImage).toMatchObject({
+      label: 'Score',
+      url: 'https://example.test/image/full/max/0/default.jpg',
+    });
+
+    expect(media.tracks).toEqual([]);
+  });
+
+  it('discovers embedded and Choice VTT caption bodies', () => {
+    const parsed = parseIIIFManifest({
+      type: 'Manifest',
+      items: [{
+        type: 'Canvas', id: 'video', duration: 10,
+        items: [{ items: [{ motivation: 'painting', body: { id: 'video.mp4', type: 'Video' } }] }],
+        annotations: [{ items: [{
+          motivation: 'supplementing',
+          body: { type: 'Choice', items: [
+            { id: 'en.vtt', type: 'Text', format: 'text/vtt', language: 'en', label: { en: ['English'] } },
+            { id: 'it.vtt', type: 'Text', format: 'text/vtt', language: 'it', label: { it: ['Italiano'] } },
+          ] },
+        }] }],
+      }],
+    });
+    expect(parsed.canvases[0].media.tracks).toEqual([
+      { url: 'en.vtt', language: 'en', label: 'English' },
+      { url: 'it.vtt', language: 'it', label: 'Italiano' },
+    ]);
+  });
+
+  it('normalizes manifest thumbnail, rendering, and provider records', () => {
+    const parsed = parseIIIFManifest({
+      type: 'Manifest',
+      thumbnail: [{ id: 'thumb.jpg', type: 'Image' }],
+      rendering: [{ id: 'transcript.txt', type: 'Text', format: 'text/plain', label: { en: ['Transcript'] } }],
+      provider: [{
+        id: 'museum', type: 'Agent', label: { en: ['Museum'] },
+        homepage: [{ id: 'https://museum.test', type: 'Text', label: { en: ['Website'] } }],
+        logo: [{ id: 'logo.png', type: 'Image' }],
+      }],
+      items: [],
+    });
+
+    expect(parsed.thumbnail).toBe('thumb.jpg');
+    expect(parsed.rendering[0]).toMatchObject({ id: 'transcript.txt', label: 'Transcript' });
+    expect(parsed.provider[0]).toMatchObject({
+      label: 'Museum', logo: 'logo.png',
+      homepage: [{ id: 'https://museum.test', label: 'Website' }],
+    });
+
+  });
+
+  it('applies an ImageApiSelector region from a painting body', () => {
+    const parsed = parseIIIFManifest({
+      type: 'Manifest',
+      items: [{
+        type: 'Canvas', id: 'canvas', width: 1768, height: 2080,
+        items: [{ items: [{ motivation: 'painting', body: {
+          type: 'SpecificResource',
+          source: {
+            id: 'image.jpg', type: 'Image',
+            service: [{ id: 'https://example.test/image', type: 'ImageService3' }],
+          },
+          selector: { type: 'ImageApiSelector', region: '1768,2423,1768,2080' },
+        } }] }],
+      }],
+    });
+
+    expect(parsed.canvases[0].image).toMatchObject({
+      staticUrl: 'https://example.test/image/1768,2423,1768,2080/max/0/default.jpg',
+      infoJsonUrl: null,
+      width: 1768,
+      height: 2080,
+    });
+
+  });
+
+  it('applies an ImageApiSelector service rotation from cookbook 0040', () => {
+    const parsed = parseIIIFManifest({
+      type: 'Manifest',
+      items: [{
+        type: 'Canvas', id: 'canvas',
+        items: [{ items: [{ motivation: 'painting', body: {
+          type: 'SpecificResource',
+          source: {
+            id: 'image.jpg', type: 'Image',
+            service: [{ id: 'https://example.test/image', type: 'ImageService3' }],
+          },
+          selector: { type: 'ImageApiSelector', rotation: '90' },
+        } }] }],
+      }],
+    });
+    expect(parsed.canvases[0].image).toMatchObject({
+      staticUrl: 'https://example.test/image/full/max/90/default.jpg',
+      infoJsonUrl: null,
+    });
+  });
+
+  it('normalizes positioned composition layers and AV alternatives', () => {
+    const image = parseIIIFManifest({
+      type: 'Manifest',
+      items: [{
+        type: 'Canvas', id: 'canvas', width: 1000, height: 1000,
+        items: [{ items: [
+          { motivation: 'painting', body: { id: 'base.jpg', type: 'Image' }, target: 'canvas' },
+          { motivation: 'painting', body: { id: 'detail.jpg', type: 'Image' }, target: 'canvas#xywh=100,200,300,400' },
+        ] }],
+      }],
+    });
+
+    expect(image.canvases[0].compositeLayers[0]).toMatchObject({
+      staticUrl: 'detail.jpg', position: { xywh: [100, 200, 300, 400] },
+    });
+
+    const audio = parseIIIFManifest({
+      type: 'Manifest',
+      items: [{ type: 'Canvas', id: 'audio', items: [{ items: [{
+        motivation: 'painting',
+        body: { type: 'Choice', items: [
+          { id: 'audio.mp3', type: 'Sound', format: 'audio/mpeg', label: { en: ['MP3'] } },
+          { id: 'audio.ogg', type: 'Sound', format: 'audio/ogg', label: { en: ['OGG'] } },
+        ] },
+      }] }] }],
+    });
+
+    expect(audio.canvases[0].media.alternatives).toHaveLength(2);
+    expect(audio.canvases[0].media.alternatives[1]).toMatchObject({ url: 'audio.ogg', label: 'OGG' });
+  });
+
+  it('attaches image-layer annotations to the matching curtain layer', () => {
+    const parsed = parseIIIFManifest({
+      type: 'Manifest',
+      items: [{
+        type: 'Canvas', id: 'canvas', width: 100, height: 100,
+        items: [{ items: [{
+          motivation: 'painting',
+          body: { type: 'Choice', items: [
+            { id: 'natural.jpg', type: 'Image', label: { en: ['Natural'] } },
+            { id: 'xray.jpg', type: 'Image', label: { en: ['X-ray'] },
+              service: [{ id: 'xray-service', type: 'ImageService3' }],
+              annotations: [{
+              type: 'AnnotationPage', items: [{
+                type: 'Annotation', body: { type: 'TextualBody', value: 'A group of skulls.' },
+                target: { source: 'xray-service', selector: { type: 'ImageApiSelector', region: '10,20,30,40' } },
+              }],
+            }] },
+          ] },
+        }] }],
+      }],
+    });
+    const xray = parsed.canvases[0].layers.find((layer) => layer.label === 'X-ray');
+    expect(xray.id).toBe('xray-service');
+    expect(xray.annotations[0]).toMatchObject({
+      text: 'A group of skulls.', layerId: 'xray-service', xywh: [10, 20, 30, 40],
+    });
+  });
+
+  it('preserves timed painted text and images for mixed-media canvases', () => {
+    const parsed = parseIIIFManifest({
+      type: 'Manifest',
+      items: [{
+        type: 'Canvas', id: 'mixed', width: 1000, height: 500, duration: 30,
+        items: [{ items: [
+          { motivation: 'painting', target: 'mixed#xywh=0,0,1000,500&t=5,20',
+            body: { type: 'Image', id: 'image.jpg', format: 'image/jpeg' } },
+          { motivation: 'painting', target: 'mixed#xywh=100,100,400,100&t=0,5',
+            body: { type: 'TextualBody', value: '<p>Press Play</p>', format: 'text/html' } },
+          { motivation: 'painting', target: 'mixed',
+            body: { type: 'Video', id: 'video.mp4', format: 'video/mp4' } },
+        ] }],
+      }],
+    });
+    expect(parsed.canvases[0].media.paintedContent).toHaveLength(2);
+    expect(parsed.canvases[0].media.paintedContent[1]).toMatchObject({
+      type: 'text', value: '<p>Press Play</p>', temporal: { start: 0, end: 5 },
+    });
+  });
+
+  it('preserves visible painted text on an image canvas', () => {
+    const parsed = parseIIIFManifest({
+      type: 'Manifest',
+      items: [{
+        type: 'Canvas', id: 'canvas', width: 10000, height: 5000,
+        items: [{ items: [
+          { motivation: 'painting', body: { id: 'image.jpg', type: 'Image' } },
+          { motivation: 'painting', target: 'canvas#xywh=100,200,3000,1000',
+            body: {
+              type: 'TextualBody', language: 'en', format: 'text/html',
+              value: '<p style="font-size:500px;background-color:rgba(0,0,0,.5);padding:100px">Caption</p>',
+            } },
+        ] }],
+      }],
+    });
+    expect(parsed.canvases[0].paintedContent).toContainEqual(expect.objectContaining({
+      type: 'text',
+      value: expect.stringContaining('font-size:500px'),
+      xywh: [100, 200, 3000, 1000],
+      painted: true,
+    }));
+  });
+
   it('extracts geographic annotations and closes polygon rings without modifying the source', () => {
     const ring = [[-77.019853, 38.913101], [-77.110013, 38.843254], [-77.284698, 38.997574], [-77.188911, 39.062648]];
     const feature = { type: 'Feature', properties: { label: { en: ['Map'] } }, geometry: { type: 'Polygon', coordinates: [ring] } };
@@ -243,7 +521,17 @@ describe('IIIF parser', () => {
         items: [{ items: [{ motivation: 'painting', target: 'canvas#xywh=1,2,3,4', body: { type: 'Image', id: 'one.jpg' } }] }],
       }],
     });
+
     expect(parsed.canvases[0]).toMatchObject({ millimetersPerPixel: null, imageCoversCanvas: false, layers: [] });
+  });
+
+  it('provides an SVG thumbnail for canvases with no image source', () => {
+    const parsed = parseIIIFManifest({
+      type: 'Manifest',
+      items: [{ type: 'Canvas', id: 'missing', label: { en: ['Missing'] }, items: [] }],
+    });
+    expect(parsed.canvases[0].image.thumbnail).toMatch(/^data:image\/svg\+xml,/);
+    expect(decodeURIComponent(parsed.canvases[0].image.thumbnail)).toContain('Missing');
   });
 
   it('supports Presentation 2 image Choice layers', () => {
@@ -399,5 +687,86 @@ describe('IIIF parser', () => {
     ]);
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatchObject({ text: 'Detail', xywh: [4, 5, 6, 7] });
+    expect(parseAnnotationItems([{
+      body: { value: 'Point' }, target: { source: 'canvas', selector: { type: 'PointSelector', x: 12, y: 34 } },
+    }])[0]).toMatchObject({ xywh: [12, 34, 1, 1], point: true });
+  });
+
+  it('selects annotation Choice text by language and changes at runtime', () => {
+    const raw = {
+      type: 'Choice', items: [
+        { type: 'TextualBody', language: 'en', value: 'Koto carried in a bag' },
+        { type: 'TextualBody', language: 'ja', value: '袋に収められた琴' },
+      ],
+    };
+    expect(parseAnnotationItems([{ body: raw, target: 'canvas' }], true, 'en')[0].text)
+      .toBe('Koto carried in a bag');
+    expect(parseAnnotationItems([{ body: raw, target: 'canvas' }], true, 'ja')[0].text)
+      .toBe('袋に収められた琴');
+  });
+
+  it('gives full-canvas textual annotations a canvas-sized overlay', () => {
+    const parsed = parseIIIFManifest({
+      type: 'Manifest',
+      items: [{
+        type: 'Canvas', id: 'canvas', width: 4032, height: 3024,
+        items: [{ items: [{ motivation: 'painting', body: { id: 'base.jpg', type: 'Image' } }] }],
+        annotations: [{ items: [{
+          motivation: 'commenting', body: { type: 'TextualBody', value: '<p>Note</p>' }, target: 'canvas',
+        }] }],
+      }],
+    });
+    expect(parsed.canvases[0].annotations[0].xywh).toEqual([0, 0, 4032, 3024]);
+  });
+
+  it('preserves Image annotation bodies for Notes display', () => {
+    expect(parseAnnotationItems([{
+      body: { id: 'detail.jpg', type: 'Image', format: 'image/jpeg' }, target: 'canvas',
+    }])[0]).toMatchObject({ imageUrl: 'detail.jpg', text: '' });
+  });
+
+  it('retains hotspot canvas destinations', () => {
+    const [note] = parseAnnotationItems([{
+      body: [
+        { type: 'TextualBody', value: 'Fountain' },
+        { type: 'SpecificResource', source: { id: 'canvas-2', type: 'Canvas' } },
+      ],
+      target: 'canvas-1#xywh=1,2,3,4',
+    }]);
+    expect(note.linkTarget).toBe('canvas-2');
+  });
+
+  it('recognizes SpecificResource annotation text and style metadata', () => {
+    const [annotation] = parseAnnotationItems([{
+      stylesheet: 'https://example.test/style.css',
+      body: {
+        type: 'SpecificResource', styleClass: 'author1note',
+        source: { type: 'TextualBody', value: '<p>Styled note</p>' },
+      },
+      target: {
+        source: 'canvas',
+        styleClass: 'author1highlight',
+        selector: { type: 'FragmentSelector', value: 'xywh=1,2,3,4' },
+      },
+    }]);
+    expect(annotation).toMatchObject({
+      text: '<p>Styled note</p>',
+      stylesheet: 'https://example.test/style.css',
+      bodyStyleClass: 'author1note',
+      targetStyleClass: 'author1highlight',
+      xywh: [1, 2, 3, 4],
+    });
+
+  });
+
+  it('parses SVG path selectors as polygon boundaries', () => {
+    const [annotation] = parseAnnotationItems([{
+      body: { type: 'TextualBody', value: 'Fountain' },
+      target: { source: 'canvas', selector: {
+        type: 'SvgSelector',
+        value: `<svg><path d="M1,2 L10,2 L10,20 L1,2"/></svg>`,
+      } },
+    }]);
+    expect(annotation.polygon).toEqual([[1, 2], [10, 2], [10, 20], [1, 2]]);
   });
 });

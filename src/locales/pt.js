@@ -30,4 +30,5 @@ export const pt = { ...en,
   'curtain.waiting':'A aguardar a imagem.','curtain.loading':'A carregar imagens de comparação.',
   'curtain.show':'Mostrar','curtain.hide':'Ocultar','curtain.showLayer':'Mostrar {label}','curtain.hideLayer':'Ocultar {label}',
   'curtain.up':'Subir','curtain.moveUp':'Mover {label} para cima','curtain.reveal':'Revelar','curtain.revealLayer':'Revelar {label}',
+  'curtain.layerAnnotations':'Esta camada contém {count} anotações',
 };

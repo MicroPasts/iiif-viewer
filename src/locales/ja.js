@@ -33,4 +33,5 @@ export const ja = { ...en,
   'curtain.waiting':'画像を待っています。','curtain.loading':'比較画像を読み込んでいます。',
   'curtain.show':'表示','curtain.hide':'非表示','curtain.showLayer':'{label}を表示','curtain.hideLayer':'{label}を非表示',
   'curtain.up':'上へ','curtain.moveUp':'{label}を上へ','curtain.reveal':'表示範囲','curtain.revealLayer':'{label}の表示範囲',
+  'curtain.layerAnnotations':'このレイヤーには{count}件の注釈があります',
 };

@@ -29,4 +29,5 @@ export const nl = { ...en,
   'curtain.waiting':'Wachten op afbeelding.','curtain.loading':'Vergelijkingsafbeeldingen laden.',
   'curtain.show':'Tonen','curtain.hide':'Verbergen','curtain.showLayer':'{label} tonen','curtain.hideLayer':'{label} verbergen',
   'curtain.up':'Omhoog','curtain.moveUp':'{label} omhoog verplaatsen','curtain.reveal':'Onthullen','curtain.revealLayer':'{label} onthullen',
+  'curtain.layerAnnotations':'Deze laag bevat {count} annotaties',
 };

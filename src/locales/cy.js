@@ -31,4 +31,5 @@ export const cy = { ...en,
   'curtain.waiting':'Aros am y ddelwedd.','curtain.loading':'Wrthi’n llwytho delweddau cymharu.',
   'curtain.show':'Dangos','curtain.hide':'Cuddio','curtain.showLayer':'Dangos {label}','curtain.hideLayer':'Cuddio {label}',
   'curtain.up':'I fyny','curtain.moveUp':'Symud {label} i fyny','curtain.reveal':'Datgelu','curtain.revealLayer':'Datgelu {label}',
+  'curtain.layerAnnotations':'Mae {count} o anodiadau yn yr haen hon',
 };

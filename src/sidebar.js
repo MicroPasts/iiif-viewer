@@ -46,6 +46,9 @@ export class SidebarPanel {
     isOpen = true,
     summaryCollapseLength = 300,
     externalViewers = defaultExternalViewers,
+    htmlSanitization = 'medium',
+    showManifestThumbnail = false,
+    onSelectCollectionItem = () => {},
     translate = (key) => key,
     onTabChange = () => {},
     onSelectCanvas = () => {},
@@ -68,6 +71,9 @@ export class SidebarPanel {
         ? summaryCollapseLength
         : null;
     this.externalViewers = externalViewers;
+    this.htmlSanitization = htmlSanitization;
+    this.showManifestThumbnail = showManifestThumbnail;
+    this.onSelectCollectionItem = onSelectCollectionItem;
     this.t = translate;
     this.availableTabs = [...wrapper.querySelectorAll('[data-tab]')].map((tab) => tab.dataset.tab);
     this.activeTab = this.availableTabs[0];
@@ -190,6 +196,11 @@ export class SidebarPanel {
         this.onFocusAnnotation(parseInt(annoBtn.dataset.annoFocus, 10));
         return;
       }
+      const collectionItem = e.target.closest('[data-sidebar-collection-item]');
+      if (collectionItem) {
+        this.onSelectCollectionItem(Number(collectionItem.dataset.sidebarCollectionItem));
+        return;
+      }
 
       const toggleOverlayBtn = e.target.closest('[data-action="toggle-anno-overlays"]');
       if (toggleOverlayBtn) {
@@ -296,7 +307,7 @@ export class SidebarPanel {
     manifest,
     currentCanvas,
     { manifestUrl = '', modelStats = null, hasRemoteSearch = false, navFeatures = [], mapRaster = null,
-      georeferenceOverlays = [], temporal = null } = {}
+      georeferenceOverlays = [], temporal = null, collectionPath = [] } = {}
   ) {
     const container = this.wrapper.querySelector('[data-el="sidebar-content"]');
     if (!container || !manifest) return;
@@ -324,7 +335,7 @@ export class SidebarPanel {
     }
 
     if (this.activeTab === 'metadata') {
-      container.innerHTML = this.renderMetadataTab(manifest, currentCanvas, manifestUrl, modelStats);
+      container.innerHTML = this.renderMetadataTab(manifest, currentCanvas, manifestUrl, modelStats, collectionPath);
     } else if (this.activeTab === 'structures') {
       container.innerHTML = this.renderStructuresTab(manifest.structures, currentCanvas?.index ?? 0, temporal);
     } else if (this.activeTab === 'annotations') {
@@ -486,7 +497,7 @@ export class SidebarPanel {
 
   renderSummaryBlock(summary) {
     if (!summary) return '';
-    const sanitized = sanitizeHtml(summary);
+    const sanitized = sanitizeHtml(summary, this.htmlSanitization);
     const isCollapsible =
       this.summaryCollapseLength !== null &&
       getPlainTextLength(sanitized) > this.summaryCollapseLength;
@@ -512,7 +523,7 @@ export class SidebarPanel {
     `;
   }
 
-  renderMetadataTab(manifest, currentCanvas, manifestUrl, modelStats) {
+  renderMetadataTab(manifest, currentCanvas, manifestUrl, modelStats, collectionPath = []) {
     const t = this.t;
     const langSelector =
       manifest.availableLanguages?.length > 1
@@ -529,15 +540,27 @@ export class SidebarPanel {
           </label>`
         : '';
 
-    const metaRows = manifest.metadata
+    const metaRows = [...manifest.metadata, ...(currentCanvas?.metadata || [])]
       .map(
         (m) => `
         <div class="border-b border-slate-100 dark:border-slate-800/80 pb-2">
           <dt class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">${escapeHtml(m.label)}</dt>
-          <dd class="text-slate-800 dark:text-slate-200 mt-0.5 break-words whitespace-pre-line [&_p]:mb-1.5 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4">${sanitizeHtml(m.value)}</dd>
+          <dd class="text-slate-800 dark:text-slate-200 mt-0.5 break-words whitespace-pre-line [&_p]:mb-1.5 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4">${sanitizeHtml(m.value, this.htmlSanitization)}</dd>
         </div>`
       )
       .join('');
+    const collection = collectionPath.at(-1);
+    const collectionHtml = collection?.items?.length ? `
+      <details class="rounded-lg border border-slate-200 dark:border-slate-800" open>
+        <summary class="cursor-pointer px-2.5 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">${escapeHtml(collection.label)}</summary>
+        <div class="space-y-1 p-2">
+          ${collection.items.map((item, index) => `
+            <button type="button" data-sidebar-collection-item="${index}" class="w-full rounded px-2 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800">
+              <strong class="block truncate">${escapeHtml(item.label)}</strong>
+              <span class="text-[10px] text-slate-500">${item.kind === 'collection' ? 'Collection' : 'Manifest'}</span>
+            </button>`).join('')}
+        </div>
+      </details>` : '';
 
     const links = [...(manifest.homepage || []), ...(manifest.seeAlso || [])];
     const linksHtml = links.length
@@ -554,6 +577,31 @@ export class SidebarPanel {
               )
               .join('')}
           </div>
+        </div>`
+      : '';
+    const renderingsHtml = manifest.rendering?.length
+      ? `<div class="space-y-1.5">
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">Alternative representations</span>
+          ${manifest.rendering.map((resource) => `
+            <a href="${escapeHtml(resource.id)}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between gap-2 rounded border border-slate-200 dark:border-slate-800 px-2.5 py-1.5 text-cyan-700 dark:text-cyan-400">
+              <span class="truncate">${escapeHtml(resource.label)}</span>
+              ${resource.format ? `<span class="text-[10px] font-mono">${escapeHtml(resource.format)}</span>` : ''}
+            </a>`).join('')}
+        </div>`
+      : '';
+    const providersHtml = manifest.provider?.length
+      ? `<div class="space-y-2">
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">Provider</span>
+          ${manifest.provider.map((provider) => `
+            <div class="flex items-center gap-2 rounded border border-slate-200 dark:border-slate-800 p-2.5">
+              ${provider.logo ? `<img src="${escapeHtml(provider.logo)}" alt="" class="h-8 w-8 object-contain">` : ''}
+              <div class="min-w-0">
+                <strong class="block truncate">${escapeHtml(provider.label)}</strong>
+                ${provider.homepage.map((link) =>
+                  `<a href="${escapeHtml(link.id)}" target="_blank" rel="noopener noreferrer" class="text-cyan-700 dark:text-cyan-400 underline">${escapeHtml(link.label)}</a>`
+                ).join(' ')}
+              </div>
+            </div>`).join('')}
         </div>`
       : '';
 
@@ -613,6 +661,7 @@ export class SidebarPanel {
     return `
       <div class="space-y-3">
         ${langSelector}
+        ${this.showManifestThumbnail && manifest.thumbnail ? `<img src="${escapeHtml(manifest.thumbnail)}" alt="" class="max-h-48 w-full rounded object-contain">` : ''}
         <div>
           <h4 class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(manifest.label)}</h4>
           ${this.renderSummaryBlock(manifest.summary)}
@@ -644,14 +693,25 @@ export class SidebarPanel {
         }
 
         ${metaRows ? `<dl class="space-y-2.5">${metaRows}</dl>` : ''}
+        ${collectionHtml}
+        ${(currentCanvas?.transcripts || []).length ? `
+          <div class="space-y-2">
+            ${currentCanvas.transcripts.map((transcript) => `
+              <details class="iiif-sidebar-transcript">
+                <summary>${escapeHtml(transcript.label || 'Transcript')}</summary>
+                <div>${escapeHtml(transcript.text)}</div>
+              </details>`).join('')}
+          </div>` : ''}
         ${linksHtml}
+        ${renderingsHtml}
+        ${providersHtml}
         ${externalViewersHtml}
 
         ${
           manifest.attribution
             ? `<div class="p-2.5 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400">
                 <strong class="block text-slate-700 dark:text-slate-300 mb-0.5">${escapeHtml(this.t('sidebar.attribution'))}</strong>
-                <div>${sanitizeHtml(manifest.attribution)}</div>
+                <div>${sanitizeHtml(manifest.attribution, this.htmlSanitization)}</div>
               </div>`
             : ''
         }
@@ -678,6 +738,7 @@ export class SidebarPanel {
     const renderNodes = (nodes, depth = 0) =>
       nodes
         .map((s) => {
+          if (s.noNav) return '';
           const isCurrent = s.canvasIndex === activeCanvasIndex &&
             (!s.temporal || (temporal?.start === s.temporal.start && temporal?.end === s.temporal.end));
           const padLeft = 10 + depth * 14;
@@ -695,8 +756,11 @@ export class SidebarPanel {
                   : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
               }"
             >
-              <span class="truncate">${depth > 0 ? '&rdsh; ' : ''}${escapeHtml(s.label)}</span>
-              <span class="text-[10px] font-mono shrink-0">p.${s.canvasIndex + 1}${s.temporal ? ` &bull; ${formatTime(s.temporal.start)}` : ''}</span>
+              <span class="flex min-w-0 items-center gap-2">
+                ${s.thumbnail ? `<img src="${escapeHtml(s.thumbnail)}" alt="" class="h-10 w-16 shrink-0 rounded object-cover">` : ''}
+                <span class="truncate">${depth > 0 ? '&rdsh; ' : ''}${escapeHtml(s.label)}</span>
+              </span>
+              <span class="text-[10px] font-mono shrink-0">${s.thumbnail ? '' : `p.${s.canvasIndex + 1}`}${s.temporal ? ` ${s.thumbnail ? '' : '&bull; '}${formatTime(s.temporal.start)}` : ''}</span>
             </button>
             ${childHtml}`;
         })
@@ -712,7 +776,8 @@ export class SidebarPanel {
       return `<p class="text-slate-500 dark:text-slate-400 italic">${escapeHtml(this.t('sidebar.noNotes'))}</p>`;
     }
 
-    const hasBoxes = annos.some((a) => Array.isArray(a.xywh) && a.xywh.length === 4);
+    const hasBoxes = annos.some((a) =>
+      (Array.isArray(a.xywh) && a.xywh.length === 4) || Array.isArray(a.polygon));
     const toolbar = hasBoxes
       ? `<div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
           <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">${escapeHtml(this.t('sidebar.regionOverlays'))}</span>
@@ -722,31 +787,44 @@ export class SidebarPanel {
         </div>`
       : '';
 
+    const grouped = new Map();
+    for (const annotation of annos) {
+      const key = annotation.collectionId || '';
+      if (!grouped.has(key)) grouped.set(key, {
+        label: annotation.collectionLabel || '',
+        annotations: [],
+      });
+      grouped.get(key).annotations.push(annotation);
+    }
+    const renderAnnotation = (a) => {
+      const idx = annos.indexOf(a);
+      return `
+        <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1.5${a.bodyStyleClass ? ` ${escapeHtml(a.bodyStyleClass)}` : ''}">
+          <span class="iiif-annotation-flag${a.targetStyleClass ? ` ${escapeHtml(a.targetStyleClass)}` : ''}" aria-hidden="true"></span>
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20">${escapeHtml(a.motivation)}</span>
+            ${a.temporal ? `<button type="button" data-anno-focus="${idx}" class="text-[10px] font-mono text-purple-600 dark:text-purple-400 hover:underline">${escapeHtml(t('annotations.goToTime', { time: formatTime(a.temporal.start) }))}</button>`
+              : a.xywh || a.polygon ? `<button type="button" data-anno-focus="${idx}" class="text-[10px] font-mono text-purple-600 dark:text-purple-400 hover:underline">${escapeHtml(this.t('sidebar.zoomRegion'))} &rarr;</button>` : ''}
+          </div>
+          ${a.imageUrl ? `<img src="${escapeHtml(a.imageUrl)}" alt="${escapeHtml(a.text || 'Annotation image')}" class="max-h-64 w-full rounded object-contain">` : ''}
+          ${a.text ? `<div class="text-slate-800 dark:text-slate-200 leading-relaxed">${sanitizeHtml(a.text, this.htmlSanitization)}</div>` : ''}
+          ${a.linkTarget ? `<button type="button" data-anno-focus="${idx}" class="text-[10px] font-semibold text-purple-600 dark:text-purple-400 underline">Open linked canvas →</button>` : ''}
+        </div>`;
+    };
+
+    const groupedHtml = [...grouped.values()].map((group) =>
+      group.label
+        ? `<details class="rounded-lg border border-slate-200 p-2 dark:border-slate-700" open>
+            <summary class="cursor-pointer text-xs font-bold">${escapeHtml(group.label)} <span class="font-normal text-slate-500">(${group.annotations.length})</span></summary>
+            <div class="mt-2 space-y-2.5">${group.annotations.map(renderAnnotation).join('')}</div>
+          </details>`
+        : group.annotations.map(renderAnnotation).join('')
+    ).join('');
+
     return `
       <div class="space-y-2.5">
         ${toolbar}
-        ${annos
-          .map(
-            (a, idx) => `
-            <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20">
-                  ${escapeHtml(a.motivation)}
-                </span>
-                ${
-                  a.temporal
-                    ? `<button type="button" data-anno-focus="${idx}" ${temporal?.start === a.temporal.start && temporal?.end === a.temporal.end ? 'aria-current="true"' : ''} class="text-[10px] font-mono text-purple-600 dark:text-purple-400 hover:underline">${escapeHtml(t('annotations.goToTime', { time: `${formatTime(a.temporal.start)}${a.temporal.end === null ? '' : `–${formatTime(a.temporal.end)}`}` }))}</button>`
-                    : a.xywh
-                    ? `<button type="button" data-anno-focus="${idx}" title="Zoom to region on canvas" class="text-[10px] font-mono text-purple-600 dark:text-purple-400 hover:underline">
-                        ${escapeHtml(this.t('sidebar.zoomRegion'))} &rarr;
-                      </button>`
-                    : ''
-                }
-              </div>
-              <div class="text-slate-800 dark:text-slate-200 leading-relaxed [&_p]:mb-1.5 [&_p:last-child]:mb-0">${sanitizeHtml(a.text)}</div>
-            </div>`
-          )
-          .join('')}
+        ${groupedHtml}
       </div>
     `;
   }

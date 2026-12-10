@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UrlResolver } from '../src/url-resolver.js';
 import { ManifestSearchController } from '../src/search-controller.js';
-import { escapeHtml, sanitizeHtml } from '../src/sanitize.js';
+import { escapeHtml, sanitizeAnnotationCss, sanitizeHtml } from '../src/sanitize.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -117,5 +117,41 @@ describe('HTML sanitization', () => {
     expect(root.querySelectorAll('a')[1].getAttribute('rel')).toBe('noopener noreferrer');
     expect(root.querySelector('img')).toBeNull();
     expect(escapeHtml('"<&')).toBe('&quot;&lt;&amp;');
+  });
+
+  it('supports aggressive and relaxed policies while retaining a safe URL boundary', () => {
+    const dirty = '<p style="position:fixed" onclick="evil()">Text <strong>bold</strong><img src="https://example.test/image.png" onerror="evil()" alt="Image"><iframe src="https://evil.test"></iframe></p>';
+    const medium = sanitizeHtml(dirty, 'medium');
+    const relaxed = sanitizeHtml(dirty, 'relaxed');
+    const aggressive = sanitizeHtml(dirty, 'aggressive');
+    expect(medium).not.toContain('<img');
+    expect(relaxed).toContain('<img');
+    expect(relaxed).toContain('src="https://example.test/image.png"');
+    expect(relaxed).not.toMatch(/onerror|style=|<iframe/);
+    expect(aggressive).not.toContain('<strong');
+    expect(() => sanitizeHtml(dirty, 'unsafe')).toThrow(/aggressive/);
+  });
+
+  it('scopes external annotation CSS to safe declarations', () => {
+    const css = sanitizeAnnotationCss(`
+      .author1note { color: #f00; background-color: #fff; position: fixed; }
+      .danger { background-image: url(https://evil.test/x); }
+    `);
+    expect(css).toContain('.iiif-theme .author1note');
+    expect(css).toContain('.iiif-annotation-flag.author1note');
+    expect(css).toContain('color: #f00');
+    expect(css).not.toContain('position:');
+    expect(css).not.toContain('url(');
+  });
+
+  it('preserves the inline image used by the HTML annotation cookbook recipe', () => {
+    const html = sanitizeHtml(
+      `<p>Gänseliesel <a href="https://de.wikipedia.org/wiki/Test"><img src="https://en.wikipedia.org/static/images/project-logos/enwiki.png" alt="Wikipedia logo"></a></p>`,
+      'relaxed',
+    );
+    const root = document.createElement('div');
+    root.innerHTML = html;
+    expect(root.querySelector('img')?.getAttribute('src')).toContain('/enwiki.png');
+    expect(root.querySelector('img')?.getAttribute('alt')).toBe('Wikipedia logo');
   });
 });

@@ -103,6 +103,28 @@ describe('inspection tools', () => {
     tools.destroy();
   });
 
+  it('reports the currently visible image layers', () => {
+    const onVisibleLayersChange = vi.fn();
+    tools.onVisibleLayersChange = onVisibleLayersChange;
+    const layer = {
+      ...image('xray.jpg'), id: 'xray-service', label: 'X-ray',
+      annotations: [{ text: 'A group of skulls.', xywh: [10, 20, 30, 40] }],
+    };
+    tools.setCanvas({ canvases: [canvas('first', { layers: [layer] })] }, 0);
+    handlers.get('open')();
+    const extra = tiledImage();
+    items.push(extra);
+    pending[0].success({ item: extra });
+    const marker = wrapper.querySelector('.iiif-inspection-layer-annotations');
+    expect(marker).not.toBeNull();
+    expect(marker.getAttribute('aria-label')).toContain('1 annotations');
+    wrapper.querySelector('[data-layer-visibility="0"]').click();
+    expect(onVisibleLayersChange).toHaveBeenLastCalledWith([layer]);
+    wrapper.querySelector('[data-layer-visibility="0"]').click();
+    expect(onVisibleLayersChange).toHaveBeenLastCalledWith([]);
+    tools.destroy();
+  });
+
   it('removes a layer that finishes loading after changing canvas or destroying the tools', () => {
     const manifest = { canvases: [canvas('first', { layers: [{ ...image('extra.jpg'), label: 'Extra' }] }), canvas('second')] };
     tools.setCanvas(manifest, 0);

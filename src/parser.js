@@ -313,9 +313,26 @@ function normalizeImageSource(canvas, isV3) {
       if (painting && painting.body) {
         let rawBody = Array.isArray(painting.body) ? painting.body[0] : painting.body;
         if (rawBody?.type === 'Choice') rawBody = rawBody.items?.[0];
+        const selector = rawBody?.type === 'SpecificResource' ? rawBody.selector : null;
         paintingBody = rawBody?.type === 'SpecificResource' ? rawBody.source : rawBody;
         ({ serviceUrl, serviceProfile, serviceDetails, staticUrl, width, height } =
           extractImageFromPaintingBody(rawBody, width, height));
+        if (selector?.type === 'ImageApiSelector' && selector.region) {
+          const [regionX, regionY, regionWidth, regionHeight] = selector.region.split(',').map(Number);
+          if ([regionX, regionY, regionWidth, regionHeight].every(Number.isFinite) &&
+              regionWidth > 0 && regionHeight > 0 && serviceUrl) {
+            staticUrl = `${serviceUrl}/${selector.region}/max/0/default.jpg`;
+            serviceUrl = null;
+            serviceProfile = null;
+            width = regionWidth;
+            height = regionHeight;
+          }
+        }
+        if (selector?.type === 'ImageApiSelector' && selector.rotation && serviceUrl) {
+          staticUrl = `${serviceUrl}/full/max/${selector.rotation}/default.jpg`;
+          serviceUrl = null;
+          serviceProfile = null;
+        }
         break;
       }
     }
@@ -348,8 +365,13 @@ function normalizeImageSource(canvas, isV3) {
   }
 
   const explicitThumb = extractItemThumbnail(canvas);
+  const missing = !serviceUrl && !staticUrl;
+  const missingLabel = extractLangValue(canvas.label, 'en') || 'Image unavailable';
+  const missingSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90"><rect width="120" height="90" rx="8" fill="#e2e8f0"/><path d="M38 28h44v36H38z" fill="#f8fafc" stroke="#64748b" stroke-width="3"/><path d="m43 57 12-13 8 8 7-7 8 12" fill="none" stroke="#94a3b8" stroke-width="3"/><circle cx="72" cy="38" r="4" fill="#94a3b8"/><path d="M34 20 86 70" stroke="#b91c1c" stroke-width="4"/><title>${missingLabel}</title></svg>`;
+  const missingThumbnail = `data:image/svg+xml,${encodeURIComponent(missingSvg)}`;
   const thumbnail =
-    explicitThumb || (serviceUrl ? `${serviceUrl}/full/!200,200/0/default.jpg` : staticUrl);
+    explicitThumb || (serviceUrl ? `${serviceUrl}/full/!200,200/0/default.jpg` : staticUrl) ||
+    (missing ? missingThumbnail : null);
 
   return {
     serviceUrl,
@@ -388,6 +410,43 @@ function canvasPaintingAnnotations(canvas, isV3) {
     : canvas.images || [];
 }
 
+function normalizePaintedContent(canvas, preferredLang) {
+  const expand = (body) => {
+    if (!body) return [];
+    if (Array.isArray(body)) return body.flatMap(expand);
+    if (body.type === 'Choice') return (body.items || []).flatMap(expand);
+    if (body.type === 'SpecificResource') return expand(body.source);
+    return [body];
+  };
+  return canvasPaintingAnnotations(canvas, true).flatMap((annotation) => {
+    const target = typeof annotation.target === 'string' ? annotation.target : annotation.target?.id || '';
+    const fragment = annotation.target?.selector?.value || target.split('#')[1] || '';
+    const xywhMatch = fragment.match(/xywh=(?:pixel:)?([0-9eE+.,-]+)/);
+    const xywh = xywhMatch ? xywhMatch[1].split(',').map(Number) : null;
+    const temporal = parseTemporalFragment(fragment);
+    return expand(annotation.body).flatMap((entry) => {
+      if (entry.type === 'TextualBody') {
+        return [{
+          type: 'text',
+          value: extractLangValue(entry.value, preferredLang),
+          language: entry.language || null,
+          xywh,
+          temporal,
+          painted: true,
+        }];
+      }
+      if (entry.type === 'Image' || String(entry.format || '').startsWith('image/')) {
+        const image = extractImageFromPaintingBody(entry);
+        const url = image.serviceUrl ? `${image.serviceUrl}/full/max/0/default.jpg` : image.staticUrl;
+        return xywh && url
+          ? [{ type: 'image', url, label: extractLangValue(entry.label, preferredLang), xywh, temporal, painted: true }]
+          : [];
+      }
+      return [];
+    });
+  });
+}
+
 function normalizeMedia(canvas, preferredLang) {
   const expand = (body) => {
     if (!body) return [];
@@ -397,41 +456,104 @@ function normalizeMedia(canvas, preferredLang) {
     return [body];
   };
   const bodies = canvasPaintingAnnotations(canvas, true).flatMap((annotation) => expand(annotation.body));
-  const body = bodies.find((candidate) => candidate.type === 'Video' || candidate.type === 'Audio' ||
+  const body = bodies.find((candidate) => candidate.type === 'Video' || candidate.type === 'Audio' || candidate.type === 'Sound' ||
     /^(video|audio)\//i.test(candidate.format || ''));
   if (!body) return null;
-  const type = body.type === 'Audio' ? 'audio' : body.type === 'Video' ? 'video' :
+  const type = body.type === 'Audio' || body.type === 'Sound' ? 'audio' : body.type === 'Video' ? 'video' :
     /^audio\//i.test(body.format || '') ? 'audio' : 'video';
-  const tracks = (canvas.annotations || []).flatMap((page) => page.items || [])
-    .filter((annotation) => annotation.motivation === 'supplementing' || annotation.motivation?.includes?.('supplementing'))
-    .flatMap((annotation) => expand(annotation.body))
-    .filter((track) => track.id && /^(text\/vtt)(?:;|$)/i.test(track.format || ''))
-    .map((track) => ({
-      url: track.id,
-      label: extractLangValue(track.label, preferredLang) || 'Captions',
-      language: Array.isArray(track.language) ? track.language[0] : track.language || '',
+  const alternatives = bodies
+    .filter((candidate) => (candidate.type === 'Video' || candidate.type === 'Audio' || candidate.type === 'Sound' ||
+      /^(video|audio)\//i.test(candidate.format || '')) &&
+      (candidate.id || candidate['@id']))
+    .map((candidate) => ({
+      url: candidate.id || candidate['@id'],
+      format: candidate.format || '',
+      label: extractLangValue(candidate.label, preferredLang) || candidate.format || 'Alternative',
     }));
+  const canvasWidth = Number(canvas.width) || null;
+  const canvasHeight = Number(canvas.height) || null;
+  const paintedContent = normalizePaintedContent(canvas, preferredLang);
+  const tracks = parseCaptionTracks(canvas.annotations || [], preferredLang);
+  const placeholderCanvas = canvas.placeholderCanvas && typeof canvas.placeholderCanvas === 'object'
+    ? canvas.placeholderCanvas : null;
+  const accompanyingCanvas = canvas.accompanyingCanvas && typeof canvas.accompanyingCanvas === 'object'
+    ? canvas.accompanyingCanvas : null;
+  const placeholderImage = placeholderCanvas ? normalizeImageSource(placeholderCanvas, true) : null;
+  const accompanyingImage = accompanyingCanvas ? normalizeImageSource(accompanyingCanvas, true) : null;
+  const staticImageUrl = (image) => image?.serviceUrl
+    ? `${image.serviceUrl}/full/max/0/default.jpg`
+    : image?.staticUrl || null;
   return {
     type, url: body.id || body['@id'] || null, format: body.format || '',
+    alternatives,
+    renderings: (Array.isArray(canvas.rendering) ? canvas.rendering : canvas.rendering ? [canvas.rendering] : [])
+      .filter((resource) => resource?.id || resource?.['@id'])
+      .map((resource) => ({
+        id: resource.id || resource['@id'],
+        label: extractLangValue(resource.label, preferredLang) || resource.format || 'Related resource',
+        format: resource.format || '',
+      })),
+    paintedContent,
+    canvasWidth,
+    canvasHeight,
     duration: Number.isFinite(canvas.duration) ? canvas.duration : Number.isFinite(body.duration) ? body.duration : null,
-    poster: extractItemThumbnail(canvas) || extractItemThumbnail(body), tracks,
+    poster: staticImageUrl(placeholderImage) || extractItemThumbnail(canvas) || extractItemThumbnail(body),
+    accompanyingImage: accompanyingImage && (accompanyingImage.serviceUrl || accompanyingImage.staticUrl)
+      ? {
+          ...accompanyingImage,
+          url: staticImageUrl(accompanyingImage),
+          label: extractLangValue(accompanyingCanvas.label, preferredLang) || 'Accompanying image',
+        }
+
+      : null,
+    placeholderLabel: placeholderCanvas
+      ? extractLangValue(placeholderCanvas.label, preferredLang) || 'Media preview'
+      : null,
+    tracks,
     authServices: [...(Array.isArray(canvas.service) ? canvas.service : canvas.service ? [canvas.service] : []),
       ...(Array.isArray(body.service) ? body.service : body.service ? [body.service] : [])],
   };
 }
 
-function normalizeCanvasLayers(canvas, isV3, preferredLang) {
+export function parseCaptionTracks(pages = [], preferredLang = 'en') {
+  const expand = (body) => {
+    if (!body) return [];
+    if (Array.isArray(body)) return body.flatMap(expand);
+    if (body.type === 'Choice') return (body.items || []).flatMap(expand);
+    if (body.type === 'SpecificResource') return expand(body.source);
+    return [body];
+  };
+  return pages.flatMap((page) => page.items || page.resources || [])
+    .filter((annotation) => {
+      const motivations = Array.isArray(annotation.motivation) ? annotation.motivation : [annotation.motivation];
+      return motivations.includes('supplementing');
+    })
+    .flatMap((annotation) => expand(annotation.body || annotation.resource))
+    .filter((track) => (track.id || track['@id']) && /^text\/vtt(?:;|$)/i.test(track.format || ''))
+    .map((track) => ({
+      url: track.id || track['@id'],
+      label: extractLangValue(track.label, preferredLang) || 'Captions',
+      language: Array.isArray(track.language) ? track.language[0] : track.language || '',
+    }));
+}
+
+function normalizeCanvasLayers(canvas, isV3, preferredLang, positionedOnly = false) {
   const annotations = canvasPaintingAnnotations(canvas, isV3);
   const layers = [];
   for (const annotation of annotations) {
-    if (!paintingCoversCanvas(annotation, canvas)) continue;
+    const target = isV3 ? annotation.target : annotation.on;
+    const targetId = typeof target === 'string' ? target : target?.id || target?.full || '';
+    const fragment = target?.selector?.value || targetId.split('#')[1] || '';
+    const region = fragment.match(/xywh=(?:pixel:)?([0-9eE+.,-]+)/)?.[1]?.split(',').map(Number);
+    if (positionedOnly ? !region : region) continue;
+    if (!positionedOnly && !paintingCoversCanvas(annotation, canvas)) continue;
     const raw = isV3 ? annotation.body : annotation.resource;
     const bodies = Array.isArray(raw) ? raw : [raw];
     for (const body of bodies) {
       const choices = body?.type === 'Choice' ? body.items || [] :
         body?.['@type'] === 'oa:Choice' ? [body.default, ...(body.item ? (Array.isArray(body.item) ? body.item : [body.item]) : [])] : [body];
       for (const choice of choices) {
-        if (!choice || choice.selector || choice.transform) continue;
+        if (!choice || choice.transform) continue;
         const source = extractImageFromPaintingBody(choice);
         if (!isV3 && !source.serviceUrl && choice.service) {
           const candidates = Array.isArray(choice.service) ? choice.service : [choice.service];
@@ -443,11 +565,25 @@ function normalizeCanvasLayers(canvas, isV3, preferredLang) {
           source.serviceDetails = service || null;
         }
         if (!source.staticUrl && !source.serviceUrl) continue;
+        const annotations = (choice.annotations || []).flatMap((page) => parseAnnotationItems(
+          page.items || [], true, preferredLang
+        ));
+        const sourceId = annotations.find((annotation) => annotation.layerId)?.layerId ||
+          choice.id || choice['@id'] || source.serviceUrl || null;
+        const layerAnnotations = annotations.map((annotation) => ({
+          ...annotation,
+          layerId: sourceId,
+        }));
         layers.push({
           ...source,
+          id: sourceId,
           infoJsonUrl: source.serviceUrl ? `${source.serviceUrl}/info.json` : null,
           rawLabel: choice.label,
           label: extractLangValue(choice.label, preferredLang) || `Image ${layers.length + 1}`,
+          position: region?.length === 4 && region.every(Number.isFinite)
+            ? { xywh: region }
+            : null,
+          annotations: layerAnnotations,
         });
       }
     }
@@ -585,37 +721,77 @@ export function normalizeNavPlace(
   };
 }
 
+export function annotationTextForLanguage(rawBody, preferredLang = 'en') {
+  const bodies = Array.isArray(rawBody) ? rawBody : rawBody ? [rawBody] : [];
+  return bodies.flatMap((body) => {
+    const source = body?.type === 'SpecificResource' ? body.source : body;
+    if (source?.type !== 'Choice') return [source?.value || source?.label || ''];
+    const choices = source.items || [];
+    const localized = choices.filter((choice) => choice.language === preferredLang);
+    return (localized.length ? localized : choices).map((choice) => choice.value || choice.label || '');
+  }).map((value) => extractLangValue(value, preferredLang)).filter(Boolean).join(' ');
+}
+
 export function parseAnnotationItems(items = [], isV3 = true, preferredLang = 'en') {
   const results = [];
 
   if (isV3) {
     items.forEach((anno) => {
-      const bodies = Array.isArray(anno.body) ? anno.body : anno.body ? [anno.body] : [];
-      const rawText = bodies
-        .map((b) => (typeof b === 'string' ? b :
-          b?.type === 'Feature' || b?.type === 'FeatureCollection' ? '' : b?.value || b?.label || ''));
-      const text = rawText
-        .map((value) => extractLangValue(value, preferredLang))
-        .filter(Boolean)
-        .join(' ');
-      if (text) {
+      const rawBodies = Array.isArray(anno.body) ? anno.body : anno.body ? [anno.body] : [];
+      const bodies = rawBodies.flatMap((body) => {
+        if (body?.type !== 'Choice') return [body];
+        const choices = body.items || [];
+        const matching = choices.filter((choice) => choice.language === preferredLang);
+        return matching.length ? matching : choices;
+      });
+      const text = annotationTextForLanguage(anno.body, preferredLang);
+      const imageBody = bodies.find((body) => body?.type === 'Image' ||
+        String(body?.format || '').startsWith('image/'));
+      const imageUrl = imageBody?.id || imageBody?.['@id'] || null;
+      const linkedTarget = Array.isArray(anno.body)
+        ? anno.body.find((entry) => entry?.type === 'SpecificResource')
+        : anno.body?.type === 'SpecificResource' && anno.body?.source?.type === 'Canvas'
+          ? anno.body
+          : null;
+      const linkTarget = linkedTarget?.source?.id || linkedTarget?.source?.['@id'] || null;
+      if (text || imageUrl) {
         const source = anno.target?.source;
         const targetStr = typeof anno.target === 'string' ? anno.target :
           anno.target?.id || (typeof source === 'string' ? source : source?.id || source?.['@id']) || '';
         const selectorVal = anno.target?.selector?.value || targetStr;
         const xywhMatch = String(selectorVal).match(/xywh=(?:pixel:)?([0-9,.-]+)/);
+        const imageRegion = anno.target?.selector?.type === 'ImageApiSelector'
+          ? anno.target.selector.region?.split(',').map(Number)
+          : null;
+        const point = anno.target?.selector?.type === 'PointSelector'
+          ? [Number(anno.target.selector.x), Number(anno.target.selector.y)]
+          : null;
+        const svg = anno.target?.selector?.type === 'SvgSelector'
+          ? parseSvgPath(anno.target.selector.value)
+          : null;
         results.push({
           id: anno.id || '',
           motivation: Array.isArray(anno.motivation)
             ? anno.motivation.join(', ')
             : anno.motivation || 'commenting',
           text,
-          rawText: rawText.length === 1 ? rawText[0] : rawText,
+          rawText: anno.body,
+          imageUrl,
+          linkTarget,
+          stylesheet: typeof anno.stylesheet === 'string' ? anno.stylesheet : null,
+          bodyStyleClass: anno.body?.styleClass || null,
+          targetStyleClass: anno.target?.styleClass || null,
           target: targetStr,
-          xywh: xywhMatch ? xywhMatch[1].split(',').map(Number) : null,
+          xywh: xywhMatch ? xywhMatch[1].split(',').map(Number)
+            : imageRegion?.every(Number.isFinite) ? imageRegion
+            : point?.every(Number.isFinite) ? [...point, 1, 1] : null,
+          layerId: typeof anno.target?.source === 'string' ? anno.target.source : null,
+          point: point?.every(Number.isFinite) ? true : undefined,
+          polygon: svg,
           temporal: parseTemporalFragment(String(selectorVal)),
         });
       }
+
     });
   } else {
     items.forEach((res) => {
@@ -635,6 +811,16 @@ export function parseAnnotationItems(items = [], isV3 = true, preferredLang = 'e
   }
 
   return results;
+}
+
+export function parseSvgPath(value) {
+  const match = String(value || '').match(/<path\b[^>]*\bd=['"]([^'"]+)['"]/i);
+  if (!match) return null;
+  const commands = match[1].matchAll(/([ML])\s*([-+]?[\d.]+(?:e[-+]?\d+)?)\s*[, ]\s*([-+]?[\d.]+(?:e[-+]?\d+)?)/gi);
+  const points = [...commands].map((command) => [Number(command[2]), Number(command[3])]);
+  if (points.length < 3) return null;
+  if (points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))) return points;
+  return null;
 }
 
 function normalizeGeoGeometry(geometry) {
@@ -808,21 +994,43 @@ function extractAnnotations(canvas, isV3, preferredLang = 'en') {
   const geographicAnnotations = [];
   const georeferenceAnnotations = [];
   const externalAnnotationUrls = [];
+  const externalAnnotationGroups = [];
 
   if (isV3) {
     (canvas.annotations || []).forEach((page) => {
       if (Array.isArray(page.items) && page.items.length) {
-        annotations.push(...parseAnnotationItems(page.items, true, preferredLang));
+        const parsed = parseAnnotationItems(page.items, true, preferredLang);
+        for (const annotation of parsed) {
+          if (!annotation.xywh && canvas.width && canvas.height &&
+              annotation.target.split('#')[0] === (canvas.id || canvas['@id'])) {
+            annotation.xywh = [0, 0, canvas.width, canvas.height];
+          }
+        }
+        annotations.push(...parsed);
         geographicAnnotations.push(...parseGeographicAnnotations(page.items, true, page.id || ''));
         georeferenceAnnotations.push(...parseGeoreferenceAnnotations(page.items, true, page.id || ''));
       } else if (page.id) {
         externalAnnotationUrls.push(page.id);
+        const collectionRef = (Array.isArray(page.partOf) ? page.partOf : page.partOf ? [page.partOf] : [])
+          .find((entry) => entry?.type === 'AnnotationCollection');
+        if (collectionRef) externalAnnotationGroups.push({
+          url: page.id,
+          id: collectionRef.id || collectionRef['@id'] || '',
+          label: extractLangValue(collectionRef.label, preferredLang) || 'Annotation collection',
+        });
       }
     });
   } else {
     (canvas.otherContent || []).forEach((list) => {
       if (Array.isArray(list.resources) && list.resources.length) {
-        annotations.push(...parseAnnotationItems(list.resources, false, preferredLang));
+        const parsed = parseAnnotationItems(list.resources, false, preferredLang);
+        for (const annotation of parsed) {
+          if (!annotation.xywh && canvas.width && canvas.height &&
+              annotation.target.split('#')[0] === (canvas.id || canvas['@id'])) {
+            annotation.xywh = [0, 0, canvas.width, canvas.height];
+          }
+        }
+        annotations.push(...parsed);
         geographicAnnotations.push(...parseGeographicAnnotations(list.resources, false, list['@id'] || ''));
         georeferenceAnnotations.push(...parseGeoreferenceAnnotations(list.resources, false, list['@id'] || ''));
       } else if (list['@id']) {
@@ -831,7 +1039,7 @@ function extractAnnotations(canvas, isV3, preferredLang = 'en') {
     });
   }
 
-  return { annotations, geographicAnnotations, georeferenceAnnotations, externalAnnotationUrls };
+  return { annotations, geographicAnnotations, georeferenceAnnotations, externalAnnotationUrls, externalAnnotationGroups };
 }
 
 function buildStructureTree(rawStructures, isV3, canvasIndexById, preferredLang) {
@@ -904,6 +1112,8 @@ function buildStructureTree(rawStructures, isV3, canvasIndexById, preferredLang)
 
     const target = resolveCanvasTarget(range);
     if (target === null && children.length === 0) return null;
+    const behavior = Array.isArray(range.behavior) ? range.behavior : range.behavior ? [range.behavior] : [];
+    const thumbnail = extractItemThumbnail(range);
 
     return {
       id,
@@ -911,6 +1121,9 @@ function buildStructureTree(rawStructures, isV3, canvasIndexById, preferredLang)
       label: extractLangValue(range.label, preferredLang) || 'Section',
       canvasIndex: target?.canvasIndex ?? children[0]?.canvasIndex ?? 0,
       temporal: target?.temporal ?? children[0]?.temporal ?? null,
+      thumbnail,
+      noNav: behavior.includes('no-nav'),
+      thumbnailNav: behavior.includes('thumbnail-nav'),
       children,
     };
   };
@@ -976,6 +1189,12 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
   const rawLabel = manifest.label;
   const rawSummary = manifest.summary || manifest.description || '';
   const rawAttribution = manifest.requiredStatement?.value || manifest.attribution || '';
+  const viewingDirection = ['left-to-right', 'right-to-left', 'top-to-bottom', 'bottom-to-top']
+    .includes(manifest.viewingDirection) ? manifest.viewingDirection : 'left-to-right';
+  const behavior = Array.isArray(manifest.behavior)
+    ? manifest.behavior.filter((entry) => typeof entry === 'string')
+    : typeof manifest.behavior === 'string' ? [manifest.behavior]
+      : [];
 
   const rights =
     typeof manifest.rights === 'string'
@@ -990,6 +1209,29 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
     label: extractLangValue(entry.label, preferredLang),
     value: extractLangValue(entry.value, preferredLang),
   }));
+
+  const normalizeLinkedResources = (resources) => (Array.isArray(resources) ? resources : resources ? [resources] : [])
+    .filter((resource) => resource && (resource.id || resource['@id']))
+    .map((resource) => ({
+      id: resource.id || resource['@id'],
+      rawLabel: resource.label,
+      label: extractLangValue(resource.label, preferredLang) || resource.format || 'Related resource',
+      format: resource.format || '',
+    }));
+  const thumbnail = extractItemThumbnail(manifest);
+  const renderings = normalizeLinkedResources(manifest.rendering);
+  const providers = (Array.isArray(manifest.provider) ? manifest.provider : manifest.provider ? [manifest.provider] : [])
+    .map((provider) => ({
+      id: provider.id || provider['@id'] || '',
+      rawLabel: provider.label,
+      label: extractLangValue(provider.label, preferredLang) || 'Provider',
+      homepage: normalizeLinkedResources(provider.homepage),
+      logo: (() => {
+        const logos = Array.isArray(provider.logo) ? provider.logo : provider.logo ? [provider.logo] : [];
+        const logo = logos[0];
+        return typeof logo === 'string' ? logo : logo?.id || logo?.['@id'] || null;
+      })(),
+    }));
 
   const seeAlso = (
     Array.isArray(manifest.seeAlso)
@@ -1035,7 +1277,7 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
             const canvasLabel =
               extractLangValue(c.label, preferredLang) ||
               (isScene ? `3D Scene ${index + 1}` : `Canvas ${index + 1}`);
-            const { annotations, geographicAnnotations, georeferenceAnnotations, externalAnnotationUrls } = extractAnnotations(c, isV3, preferredLang);
+            const { annotations, geographicAnnotations, georeferenceAnnotations, externalAnnotationUrls, externalAnnotationGroups } = extractAnnotations(c, isV3, preferredLang);
             const canvasNav = normalizeNavPlace(c.navPlace, {
               scope: 'canvas',
               canvasIndex: index,
@@ -1073,6 +1315,7 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
                 geographicAnnotations,
                 georeferenceAnnotations,
                 externalAnnotationUrls,
+                externalAnnotationGroups,
                 externalAnnotationsLoaded: false,
                 navPlace: canvasNav.featureCollection,
                 navPlaceRefUrl: canvasNav.refUrl,
@@ -1088,6 +1331,7 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
                 navDate: typeof c.navDate === 'string' ? c.navDate : null, media,
                 image: { thumbnail: media.poster, width: c.width || null, height: c.height || null },
                 scene: null, annotations, geographicAnnotations, georeferenceAnnotations, externalAnnotationUrls, externalAnnotationsLoaded: false,
+                externalAnnotationGroups,
                 navPlace: canvasNav.featureCollection, navPlaceRefUrl: canvasNav.refUrl,
                 navPlaceLoaded: !canvasNav.refUrl, metadata: canvasMeta,
               };
@@ -1103,6 +1347,8 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
               navDate: typeof c.navDate === 'string' ? c.navDate : null,
               image,
               layers: normalizeCanvasLayers(c, isV3, preferredLang),
+              compositeLayers: normalizeCanvasLayers(c, isV3, preferredLang, true),
+              paintedContent: normalizePaintedContent(c, preferredLang),
               imageCoversCanvas: paintingCoversCanvas(canvasPaintingAnnotations(c, isV3)[0], c),
               canvasWidth: c.width || null,
               canvasHeight: c.height || null,
@@ -1112,6 +1358,7 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
               geographicAnnotations,
               georeferenceAnnotations,
               externalAnnotationUrls,
+              externalAnnotationGroups,
               externalAnnotationsLoaded: false,
               navPlace: canvasNav.featureCollection,
               navPlaceRefUrl: canvasNav.refUrl,
@@ -1124,6 +1371,23 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
   const canvasIndexById = new Map(canvases.map((c) => [c.id.split('#')[0], c.index]));
   const structures = buildStructureTree(manifest.structures || [], isV3, canvasIndexById, preferredLang);
   const hasScenes = canvases.some((c) => c.kind === 'scene');
+  const startResource = manifest.start || manifest.startCanvas || null;
+  const startTarget = typeof startResource === 'string'
+    ? startResource
+    : startResource?.type === 'SpecificResource'
+      ? startResource?.source?.id || startResource?.source?.['@id'] || startResource?.source || ''
+      : startResource?.id || startResource?.['@id'] || startResource?.source || '';
+  const startCanvasId = String(startTarget).split('#')[0];
+  const startCanvasIndex = canvases.findIndex((canvas) =>
+    canvas.id.split('#')[0] === startCanvasId || canvas.id === startTarget);
+  const startSelector = startResource?.selector;
+  const startTime = Number(
+    startSelector?.t ??
+    startSelector?.value?.match?.(/(?:^|[&#])t=([0-9.]+)/)?.[1]
+  );
+  const startTemporal = Number.isFinite(startTime)
+    ? { start: startTime, end: null }
+    : null;
 
   return {
     version: isV4 || hasScenes ? '4.0' : isV3 ? '3.0' : '2.1',
@@ -1143,10 +1407,18 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
     metadata: rawMetadata,
     seeAlso,
     homepage,
+    rendering: renderings,
+    provider: providers,
+    thumbnail,
     navPlace: manifestNav.featureCollection,
     navPlaceRefUrl: manifestNav.refUrl,
     navPlaceLoaded: !manifestNav.refUrl,
     canvases,
     structures,
+    viewingDirection,
+    behavior,
+    startCanvasIndex: startCanvasIndex >= 0 ? startCanvasIndex : null,
+    startTemporal,
+    start: startResource,
   };
 }

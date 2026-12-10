@@ -33,4 +33,5 @@ export const it = { ...en,
   'curtain.waiting':'In attesa dell’immagine.','curtain.loading':'Caricamento immagini di confronto.',
   'curtain.show':'Mostra','curtain.hide':'Nascondi','curtain.showLayer':'Mostra {label}','curtain.hideLayer':'Nascondi {label}',
   'curtain.up':'Su','curtain.moveUp':'Sposta {label} in alto','curtain.reveal':'Rivela','curtain.revealLayer':'Rivela {label}',
+  'curtain.layerAnnotations':'Questo livello contiene {count} annotazioni',
 };

@@ -141,6 +141,7 @@ export const en = {
   'curtain.moveUp': 'Move {label} up',
   'curtain.reveal': 'Reveal',
   'curtain.revealLayer': 'Reveal {label}',
+  'curtain.layerAnnotations': 'This layer has {count} annotations',
   'scene.loading': 'Loading 3D Model (.glb)...',
   'scene.controls': '3D controls',
   'scene.moveView': 'Move view',

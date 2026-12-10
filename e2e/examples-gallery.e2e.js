@@ -64,6 +64,29 @@ test('configuration playground combines options and updates its code', async ({ 
   await expect(page.locator('[data-el="viewer-root"]')).toHaveCount(1);
 });
 
+test('cookbook examples use an accessible grouped and filterable menu', async ({ page }) => {
+  await page.route('https://iiif.io/api/cookbook/recipe/0561-text-on-image/manifest.json', (route) =>
+    route.fulfill({ json: {
+      type: 'Manifest', id: 'https://example.test/manifest', label: { en: ['Visible text'] },
+      items: [{ type: 'Canvas', id: 'canvas', width: 100, height: 100,
+        items: [{ items: [{ motivation: 'painting', body: { type: 'Image', id: 'image.jpg' } }] }] }],
+    } }));
+  await page.goto('/examples.html?example=example-cookbook-0561-text-on-image&section=cookbook');
+
+  const navigation = page.getByRole('navigation', { name: 'Example selection' });
+  await expect(navigation.locator('[data-example-category]')).toHaveCount(7);
+  await expect(navigation.locator('[data-example-category][open]')).toHaveCount(1);
+  await expect(navigation.locator('summary').filter({ hasText: 'Content State, text & 3D' })).toBeVisible();
+  await expect(navigation.getByLabel('Compliance status legend')).toBeVisible();
+  await expect(navigation.getByRole('button', { name: /0561.*Compliant/ })).toContainText('Compliant');
+  await navigation.getByLabel('Filter examples').fill('0434');
+  await expect(navigation.getByRole('button', { name: /0434/ })).toBeVisible();
+  await expect(navigation.getByRole('button', { name: /0561/ })).toBeHidden();
+  await expect(navigation.getByRole('status')).toContainText('1 example match 0434');
+  await navigation.getByRole('button', { name: /0434/ }).click();
+  await expect(page).toHaveURL(/example=example-cookbook-0434-choice-av/);
+});
+
 for (const width of [1280, 375]) {
   test(`shows the supplied logo in the configuration playground at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -194,6 +217,7 @@ test('configuration playground exposes locale and manifest options', async ({ pa
   await page.locator('[data-configuration-select="timeline"]').selectOption('drawer');
   await expect(viewer.locator('[data-action="toggle-timeline"]')).toBeAttached();
   await page.locator('[data-configuration-select="height"]').selectOption('80vh');
+  await page.locator('[data-configuration-select="htmlSanitization"]').selectOption('relaxed');
   await expect(viewer.locator('[data-el="viewer-root"]')).toHaveCSS('height', `${Math.round((await page.viewportSize()).height * 0.8)}px`);
 
   await page.getByText('Show example code').click();
@@ -203,6 +227,72 @@ test('configuration playground exposes locale and manifest options', async ({ pa
   await expect(code).toContainText('language: "fr"');
   await expect(code).toContainText('timeline: true');
   await expect(code).toContainText('height: "80vh"');
+  await expect(code).toContainText('htmlSanitization: "relaxed"');
+});
+
+test('exposes an example entry for every IIIF Cookbook recipe', async ({ page }) => {
+  await page.route('https://iiif.io/api/cookbook/recipe/0001-mvm-image/manifest.json', (route) =>
+    route.fulfill({ json: {
+      type: 'Manifest', label: { en: ['Simplest image'] },
+      items: [{ type: 'Canvas', id: 'canvas', items: [{ items: [{
+        motivation: 'painting',
+        body: { type: 'Image', id: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' },
+      }] }] }],
+    } }));
+  await page.goto('/examples.html?section=cookbook&example=example-cookbook-0001-mvm-image');
+  await expect(page.getByRole('heading', { name: /Simplest Manifest — Single Image File/ })).toBeVisible();
+  await expect(page.locator('#example-cookbook-0001-mvm-image [data-el="viewer-root"]')).toBeVisible();
+  await expect(page.locator('#example-cookbook-0001-mvm-image').locator('..').locator('p', { hasText: 'Compliant' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Read the IIIF Cookbook recipe/ })).toHaveAttribute(
+    'href',
+    'https://iiif.io/api/cookbook/recipe/0001-mvm-image/',
+  );
+  expect(await page.locator('[data-example-id^="example-cookbook-"]').count()).toBe(76);
+  await expect(page.locator('[data-example-id="example-configuration"]')).toHaveCount(0);
+});
+
+test('keeps the basic examples navigation free of configurator and cookbook entries', async ({ page }) => {
+  await page.goto('/examples.html');
+  await expect(page.locator('[data-example-id="example-configuration"]')).toHaveCount(0);
+  await expect(page.locator('[data-example-id^="example-cookbook-"]')).toHaveCount(0);
+  await expect(page.locator('[data-example-id="example-collection"]')).toBeVisible();
+});
+
+test('renders the inline image in cookbook recipe 0019', async ({ page }) => {
+  await page.route('https://iiif.io/api/cookbook/recipe/0019-html-in-annotations/manifest.json', (route) =>
+    route.fulfill({ json: {
+      type: 'Manifest', items: [{
+        type: 'Canvas', id: 'canvas', width: 100, height: 100,
+        items: [{ items: [{ motivation: 'painting', body: { id: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', type: 'Image' } }] }],
+        annotations: [{ items: [{
+          motivation: 'commenting',
+          body: { type: 'TextualBody', value: `<p>Example <img src="https://example.test/logo.png" alt="Logo"></p>` },
+          target: 'canvas',
+        }] }],
+      }],
+    } }));
+  await page.goto('/examples.html?section=cookbook&example=example-cookbook-0019-html-in-annotations');
+  await page.getByRole('tab', { name: /Notes/ }).click();
+  await expect(page.locator('#example-cookbook-0019-html-in-annotations img[alt="Logo"]')).toBeVisible();
+});
+
+test('switches HLS cookbook recipe between Presentation 3 and 4', async ({ page }) => {
+  const requested = [];
+  await page.route(/0257-serving-hls-files\/.*manifest\.json/, (route) => {
+    requested.push(route.request().url());
+    return route.fulfill({ json: {
+      type: 'Manifest', items: [{ type: 'Canvas', id: 'canvas', duration: 10,
+        items: [{ items: [{ motivation: 'painting', body: {
+          id: 'stream.m3u8', type: 'Video', format: 'application/x-mpegURL',
+        } }] }],
+      }],
+    } });
+  });
+  await page.goto('/examples.html?section=cookbook&example=example-cookbook-0257-serving-hls-files');
+  await expect(page.locator('[data-hls-version]')).toHaveValue('3');
+  await expect.poll(() => requested.some((url) => url.endsWith('/manifest.json') && !url.includes('/v4/'))).toBe(true);
+  await page.locator('[data-hls-version]').selectOption('4');
+  await expect.poll(() => requested.some((url) => url.endsWith('/v4/manifest.json'))).toBe(true);
 });
 
 test('supports old example anchors and reports unknown examples', async ({ page }) => {

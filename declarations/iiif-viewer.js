@@ -79,7 +79,7 @@
  * @property {string | null} [infoJsonUrl]
  * @property {string | null} [staticUrl]
  */
-/** @typedef {{id: string, motivation: string, text: string, rawText?: unknown, target: string, xywh: number[] | null, temporal?: TemporalFragment | null}} NormalizedAnnotation */
+/** @typedef {{id: string, motivation: string, text: string, rawText?: unknown, imageUrl?: string | null, linkTarget?: string | null, collectionId?: string | null, collectionLabel?: string | null, stylesheet?: string | null, bodyStyleClass?: string | null, targetStyleClass?: string | null, target: string, xywh: number[] | null, point?: boolean, polygon?: number[][] | null, temporal?: TemporalFragment | null}} NormalizedAnnotation */
 /** @typedef {{id: string, target: string, pageId: string, xywh: number[] | null, feature: IIIFResource}} GeographicAnnotation */
 /** @typedef {{resourceCoords: number[], geoCoords: number[], featureId: string}} GroundControlPoint */
 /**
@@ -112,6 +112,13 @@
  * @property {string} format
  * @property {number | null} duration
  * @property {string | null} poster
+ * @property {{url: string, label: string} & NormalizedImage | null} accompanyingImage
+ * @property {string | null} placeholderLabel
+ * @property {Array<{url: string, format: string, label: string}>} alternatives
+ * @property {Array<{id: string, label: string, format: string}>} renderings
+ * @property {Array<{type: 'image' | 'text', url?: string, value?: string, label?: string, xywh: number[] | null, temporal: TemporalFragment | null}>} paintedContent
+ * @property {number | null} canvasWidth
+ * @property {number | null} canvasHeight
  * @property {Array<{url: string, label: string, language: string}>} tracks
  * @property {IIIFResource[]} authServices
  */
@@ -127,14 +134,16 @@
  * @property {GeographicAnnotation[]} geographicAnnotations
  * @property {GeoreferenceAnnotation[]} georeferenceAnnotations
  * @property {string[]} externalAnnotationUrls
+ * @property {Array<{url: string, id: string, label: string}>} externalAnnotationGroups
+ * @property {Array<{url: string, id: string, label: string}>} externalAnnotationGroups
  * @property {boolean} externalAnnotationsLoaded
  * @property {IIIFResource | null} navPlace
  * @property {string | null} navPlaceRefUrl
  * @property {boolean} navPlaceLoaded
  * @property {MetadataEntry[]} metadata
  */
-/** @typedef {CanvasBase & ({kind: 'canvas', scene: null, layers?: NormalizedImage[], imageCoversCanvas?: boolean, canvasWidth?: number | null, canvasHeight?: number | null, millimetersPerPixel?: number | null} | {kind: 'media', scene: null, media: NormalizedMedia} | {kind: 'scene', scene: NormalizedScene})} NormalizedCanvas */
-/** @typedef {{id: string, rawLabel: unknown, label: string, canvasIndex: number, temporal: TemporalFragment | null, children: StructureNode[]}} StructureNode */
+/** @typedef {CanvasBase & ({kind: 'canvas', scene: null, layers?: NormalizedImage[], compositeLayers?: Array<NormalizedImage & {position: {xywh: number[]}}>, imageCoversCanvas?: boolean, canvasWidth?: number | null, canvasHeight?: number | null, millimetersPerPixel?: number | null} | {kind: 'media', scene: null, media: NormalizedMedia} | {kind: 'scene', scene: NormalizedScene})} NormalizedCanvas */
+/** @typedef {{id: string, rawLabel: unknown, label: string, canvasIndex: number, temporal: TemporalFragment | null, thumbnail: string | null, noNav: boolean, thumbnailNav: boolean, children: StructureNode[]}} StructureNode */
 /**
  * @typedef {object} ParsedManifest
  * @property {'2.1' | '3.0' | '4.0'} version
@@ -152,11 +161,19 @@
  * @property {MetadataEntry[]} metadata
  * @property {Array<{id: string, label: string, format: string}>} seeAlso
  * @property {Array<{id: string, label: string}>} homepage
+ * @property {Array<{id: string, label: string, format: string}>} rendering
+ * @property {Array<{id: string, label: string, homepage: Array<{id: string, label: string, format: string}>, logo: string | null}>} provider
+ * @property {string | null} thumbnail
  * @property {IIIFResource | null} navPlace
  * @property {string | null} navPlaceRefUrl
  * @property {boolean} navPlaceLoaded
  * @property {NormalizedCanvas[]} canvases
  * @property {StructureNode[]} structures
+ * @property {'left-to-right' | 'right-to-left' | 'top-to-bottom' | 'bottom-to-top'} viewingDirection
+ * @property {string[]} behavior
+ * @property {number | null} startCanvasIndex
+ * @property {TemporalFragment | null} startTemporal
+ * @property {unknown} start
  */
 /**
  * @typedef {object} CompareChangeEvent
@@ -186,6 +203,7 @@
 /**
  * @typedef {object} IIIFViewerOptions
  * @property {string} [manifestUrl]
+ * @property {string | object} [contentState] IIIF Content State URL, encoded value, or annotation to load on mount.
  * @property {string} [url]
  * @property {IIIFResource | string | null} [manifest]
  * @property {IIIFResource | string | null} [data]
@@ -199,12 +217,14 @@
  * @property {ViewerTheme} [theme]
  * @property {ThemeVars} [themeVars]
  * @property {{src: string, alt?: string} | null} [logo]
+ * @property {boolean} [manifestThumbnail] Show the manifest-level thumbnail at the top of the Info panel.
  * @property {ViewerLocale} [locale] Controlled UI locale. Also becomes the content language unless `language` is set.
  * @property {Partial<ViewerMessages> | null} [messages] Per-instance translation overrides.
  * @property {boolean} [showLocaleSelector]
  * @property {boolean} [showLocaleToggle] Legacy alias for `showLocaleSelector`.
  * @property {string} [language]
  * @property {number} [summaryCollapseLength]
+ * @property {'aggressive' | 'medium' | 'relaxed'} [htmlSanitization] HTML sanitization policy for metadata, annotations, summaries, attribution, and painted text.
  * @property {boolean} [physicalRuler]
  * @property {boolean} [layersCurtain]
  * @property {boolean} [measurement]
@@ -214,6 +234,7 @@
  * @property {boolean} [inspector]
  * @property {boolean | 'scrubber'} [timeline]
  * @property {boolean | ImageDownloadOptions} [imageDownload]
+ * @property {boolean} [transcripts] Load plain-text media renderings into a collapsible Info-panel section.
  * @property {string} [height]
  * @property {boolean} [showUrlInput]
  * @property {boolean} [allowManifestDrop]
