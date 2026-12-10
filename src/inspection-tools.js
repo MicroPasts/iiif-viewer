@@ -5,7 +5,7 @@ import { preserveSecureTileUrls } from './iiif-tile-source.js';
 import { MeasurementTools } from './measurement-tools.js';
 import { viewerToImagePoint } from './image-coordinates.js';
 import { activeElement } from './focus.js';
-import { createTranslator, localizeDOM } from './i18n.js';
+import { createTranslator, localizeDOM } from './i18n/index.js';
 
 const REFERENCE_OBJECTS = {
   battery: { label: 'AA cell', width: 50.5, height: 14.5, shape: '<rect x="1" y="2" width="93" height="25" rx="3"/><rect x="94" y="9" width="6" height="11" rx="1"/><text x="58" y="20" text-anchor="middle" font-size="13">AA</text>', viewBox: '0 0 101 29' },

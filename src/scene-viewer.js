@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { escapeHtml } from './sanitize.js';
-import { localizeDOM } from './i18n.js';
+import { localizeDOM } from './i18n/index.js';
 
 let nextSceneControlsId = 0;
 

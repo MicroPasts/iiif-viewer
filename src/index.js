@@ -23,10 +23,12 @@ import { OsdController } from './osd-controller.js';
 import { SidebarPanel, configureExternalViewers } from './sidebar.js';
 import { Filmstrip } from './filmstrip.js';
 import { ManifestSearchController } from './search-controller.js';
-import { renderShell, translateShell } from './template.js';
+import { renderShell } from './template.js';
 import {
   BUILTIN_LOCALES,
+  BUILTIN_VIEWER_LOCALES,
   IIIF_VIEWER_LOCALE_STORAGE_KEY,
+  IIIF_LOCALE_STORAGE_KEY,
   IIIF_VIEWER_LOCALE_CHANGE_EVENT,
   registerLocale,
   getRegisteredLocales,
@@ -37,6 +39,7 @@ import {
   resolveMessages,
   formatMessage,
   createTranslator,
+  localizeDOM,
 } from './i18n/index.js';
 import { InspectionTools } from './inspection-tools.js';
 import { ImageDownload, configureImageDownload } from './image-download.js';
@@ -55,28 +58,6 @@ import { CollectionBrowser } from './collection-browser.js';
 import { Timeline } from './timeline.js';
 import { TimelineScrubber } from './timeline-scrubber.js';
 import { configureKiosk, KioskController } from './kiosk-controller.js';
-import {
-  createTranslator,
-  detectBrowserLocale,
-  getLocaleDirection,
-  getRegisteredLocales,
-  IIIF_LOCALE_STORAGE_KEY,
-  localizeDOM,
-  normalizeLocaleCode,
-} from './i18n.js';
-
-export {
-  BUILTIN_VIEWER_LOCALES,
-  IIIF_LOCALE_STORAGE_KEY,
-  detectBrowserLocale,
-  formatMessage,
-  getLocaleDirection,
-  getLocaleInfo,
-  getRegisteredLocales,
-  normalizeLocaleCode,
-  registerLocale,
-  resolveMessages,
-} from './i18n.js';
 
 function extractDroppedManifestUrl(dataTransfer) {
   if (!dataTransfer) return null;
@@ -178,12 +159,12 @@ export class IIIFViewer {
 
     const defaultSidebarOpen =
       typeof window !== 'undefined' ? window.innerWidth >= 768 : true;
-    const initialLocale = options.locale === 'auto'
+    const initialLocale = options.locale === 'auto' || options.locale == null
       ? detectBrowserLocale()
       : (normalizeLocaleCode(options.locale) ?? 'en');
     const initialDir = getLocaleDirection(initialLocale);
 
-    const locale = normalizeLocaleCode(options.locale) ?? detectBrowserLocale();
+    const locale = initialLocale;
     this.options = {
       manifestUrl: options.manifestUrl || options.url || '',
       manifest: options.manifest || options.data || null,
@@ -200,7 +181,7 @@ export class IIIFViewer {
       language: options.language || locale,
       locale,
       messages: options.messages ?? {},
-      showLocaleToggle: options.showLocaleToggle ?? true,
+      showLocaleToggle: options.showLocaleSelector ?? options.showLocaleToggle ?? true,
       showUrlInput: options.showUrlInput ?? true,
       allowManifestDrop: options.allowManifestDrop ?? true,
       showSidebar: options.showSidebar ?? defaultSidebarOpen,
@@ -237,6 +218,7 @@ export class IIIFViewer {
     this.state = {
       theme: this.options.theme,
       locale: this.options.locale,
+      dir: initialDir,
       language: this.options.language,
       currentUrl: this.options.manifestUrl,
       manifest: null,
@@ -321,7 +303,7 @@ export class IIIFViewer {
     this.wrapper.className = this.state.theme === 'dark' ? 'iiif-theme dark' : 'iiif-theme';
     this.wrapper.lang = this.state.locale;
     this.wrapper.dir = getLocaleDirection(this.state.locale);
-    this.translate = createTranslator(this.state.locale, this.options.messages);
+    this.translate = (key, params) => this.t(key, params);
     this.wrapper.innerHTML = renderShell({
       showUrlInput: this.options.showUrlInput,
       logo: this.options.logo,
@@ -338,7 +320,7 @@ export class IIIFViewer {
       locale: this.state.locale,
       locales: getRegisteredLocales(),
       showLocaleToggle: this.options.showLocaleToggle,
-      translate: (key, params) => this.translate(key, params),
+      translate: this.translate,
     });
     localizeDOM(this.wrapper, this.translate);
 
@@ -384,7 +366,7 @@ export class IIIFViewer {
       isOpen: this.options.showSidebar,
       summaryCollapseLength: this.options.summaryCollapseLength,
       externalViewers: this.options.externalViewers,
-      translate: (key, params) => this.translate(key, params),
+      translate: this.translate,
       onTabChange: () => {
         if (this.sidebar.activeTab !== 'map') {
           this.destroyNavMap();
@@ -482,7 +464,7 @@ export class IIIFViewer {
       curtain: this.options.layersCurtain,
       measurement: this.options.measurement,
       resolveUrl: (url, type) => this.resolveUrl(url, type),
-      translate: (key, params) => this.translate(key, params),
+      translate: this.translate,
     });
   }
 
@@ -808,15 +790,17 @@ export class IIIFViewer {
     this._translator = createTranslator(next, this.options.messages);
 
     const translator = (key, params) => this.t(key, params);
-    translateShell(this.wrapper, translator, {
-      locale: next,
-      dir,
-      showUrlInput: this.options.showUrlInput,
-      allowManifestDrop: this.options.allowManifestDrop,
-    });
+    this.wrapper.lang = next;
+    this.wrapper.dir = dir;
+    localizeDOM(this.wrapper, translator);
+    const localeSelect = this.wrapper.querySelector('[data-el="locale-select"]');
+    if (localeSelect) localeSelect.value = next;
 
     this.sidebar?.setTranslator(translator);
     this.collectionBrowser?.setTranslator(translator);
+    this.inspectionTools?.setTranslator(translator);
+    this.activeModelViewer?.setLocale?.(next);
+    this.comparison?.model?.setLocale?.(next);
     this.canvasTimeline?.setTranslator?.(translator);
     this.collectionTimeline?.setTranslator?.(translator);
     this.authPrompt?.updateAriaLabel?.();
@@ -909,31 +893,6 @@ export class IIIFViewer {
     this.renderSidebar();
   }
 
-  setLocale(locale) {
-    const normalized = normalizeLocaleCode(locale);
-    if (!normalized) return;
-    this.state.locale = normalized;
-    this.options.locale = normalized;
-    this.translate = createTranslator(normalized, this.options.messages);
-    this.wrapper.lang = normalized;
-    this.wrapper.dir = getLocaleDirection(normalized);
-    this.sidebar.setTranslator(this.translate);
-    this.collectionBrowser.setTranslator(this.translate);
-    this.inspectionTools?.setTranslator(this.translate);
-    localizeDOM(this.wrapper, this.translate);
-    const selector = this.wrapper.querySelector('[data-el="locale-select"]');
-    if (selector) selector.value = normalized;
-    this.setLanguage(normalized);
-    this.activeModelViewer?.setLocale?.(normalized);
-    this.comparison?.model?.setLocale?.(normalized);
-    try {
-      window.localStorage.setItem(IIIF_LOCALE_STORAGE_KEY, normalized);
-    } catch {
-      // Storage can be unavailable in sandboxed iframes.
-    }
-    this.options.onLocaleChange?.(normalized);
-  }
-
   getPermalink() {
     if (!this.options.permalink) throw new Error('Permalinks are not enabled for this viewer.');
     const canvas = this.state.manifest?.canvases[this.state.canvasIndex];
@@ -954,9 +913,9 @@ export class IIIFViewer {
     try {
       const link = this.getPermalink();
       await navigator.clipboard.writeText(link);
-      status.textContent = this.translate('viewer.linkCopied');
+      status.textContent = this.t('permalink.copied');
     } catch (error) {
-      status.textContent = this.translate('viewer.copyFailed', { error: error.message });
+      status.textContent = this.t('permalink.copyFailed', { error: error.message });
     }
   }
 
@@ -1867,7 +1826,7 @@ export class IIIFViewer {
       theme: this.state.theme,
       title: item.label,
       resolvedModelUrl,
-      translate: (key, params) => this.translate(key, params),
+      translate: this.translate,
       dracoDecoderPath: this.options.dracoDecoderPath,
       onModelLoaded: (stats) => {
         this.state.modelStats = stats;

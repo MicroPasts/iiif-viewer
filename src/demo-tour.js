@@ -53,7 +53,7 @@ export function setupDemoTour(button) {
         element: '#demo-theme',
         popover: {
           title: 'Change the theme',
-          description: 'Switch the playground and examples between light and dark mode.',
+          description: 'Switch the demo and examples between light and dark mode.',
         },
       },
       {

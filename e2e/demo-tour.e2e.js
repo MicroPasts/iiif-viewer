@@ -91,7 +91,12 @@ test('adapts the tour to the light theme and supports keyboard navigation', asyn
 
 test('switches viewer controls and direction with the locale selector', async ({ page }) => {
   const selector = page.locator('#iiif-viewer [data-el="locale-select"]');
+  await expect(selector).toHaveAccessibleName('Select interface language');
+  await expect(selector).toHaveAccessibleDescription(/ISO language codes/);
+  await expect(selector.locator('option[value="fr"]')).toHaveText('FR');
+  await expect(selector.locator('option[value="fr"]')).toHaveAccessibleName('FR — French (Français)');
   await selector.selectOption('fr');
+  await expect(page.locator('#iiif-viewer [data-el="url-form"] button[type="submit"]')).toHaveText('Charger');
   await expect(page.locator('#iiif-viewer [data-action="zoom-in"]')).toHaveAttribute('aria-label', 'Zoomer');
   await expect(page.locator('#iiif-viewer [data-action="toggle-sidebar"]').first()).toContainText('Infos');
   await expect(page.locator('#iiif-viewer [data-action="copy-permalink"]')).toHaveText('Copier le lien vers la vue actuelle');
@@ -101,6 +106,12 @@ test('switches viewer controls and direction with the locale selector', async ({
   await selector.selectOption('ar');
   await expect(page.locator('#iiif-viewer [data-el="viewer-root"]').locator('..')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('#iiif-viewer [data-action="zoom-in"]')).toHaveAttribute('aria-label', 'تكبير');
+
+  await selector.selectOption('ja');
+  await expect(page.locator('#iiif-viewer [data-el="url-form"] button[type="submit"]')).toHaveText('読み込み');
+  await expect(page.locator('#iiif-viewer [data-action="zoom-in"]')).toHaveAttribute('aria-label', '拡大');
+  await expect(page.locator('#iiif-viewer [data-action="copy-permalink"]')).toHaveText('現在の表示へのリンクをコピー');
+  await expect(page.locator('#iiif-viewer [data-tab="metadata"]')).toHaveText('メタデータ');
 });
 
 test('works when the current example is a 3D scene', async ({ page }) => {

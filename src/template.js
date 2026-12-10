@@ -1,7 +1,5 @@
 import { escapeHtml } from './sanitize.js';
 import { SIDEBAR_TABS } from './sidebar-tabs.js';
-import { createTranslator, getRegisteredLocales } from './i18n/index.js';
-
 let nextViewerId = 0;
 
 const FILTER_SLIDERS = {
@@ -48,9 +46,7 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
           placeholder="https://media.getty.edu/iiif/manifest/3/..."
           class="w-full px-2.5 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 placeholder-slate-600 dark:placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-purple-500"
         />
-        <button type="submit" class="px-2.5 py-1 text-xs font-medium rounded bg-purple-600 hover:bg-purple-700 text-white transition shrink-0">
-          ${t('viewer.load')}
-        </button>
+        <button type="submit" data-i18n="viewer.load" class="px-2.5 py-1 text-xs font-medium rounded bg-purple-600 hover:bg-purple-700 text-white transition shrink-0">${t('viewer.load')}</button>
       </form>
     `
     : '';
@@ -74,9 +70,10 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
         ${urlBar}
 
         <div class="flex flex-wrap items-center gap-1.5">
-          ${showLocaleToggle && locales.length > 1 ? `<label class="sr-only" for="${id}-locale" data-i18n="viewer.language"></label>
-            <select id="${id}-locale" data-el="locale-select" aria-label="${t('viewer.selectLanguage')}" data-i18n-label="viewer.selectLanguage" class="px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
-              ${locales.map((item) => `<option value="${escapeHtml(item.code)}" ${item.code === locale ? 'selected' : ''}>${escapeHtml(item.nativeLabel)}</option>`).join('')}
+          ${showLocaleToggle && locales.length > 1 ? `<label class="sr-only" for="${id}-locale" data-i18n="toolbar.language">Language</label>
+            <span id="${id}-locale-description" class="sr-only" data-i18n="toolbar.localeDescription">Choose the interface language. Options display ISO language codes; each option includes its full language name for assistive technology.</span>
+            <select id="${id}-locale" data-el="locale-select" aria-label="${t('viewer.selectLanguage')}" aria-describedby="${id}-locale-description" data-i18n-label="viewer.selectLanguage" class="w-14 px-1.5 py-1 text-xs font-mono font-semibold text-center rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+              ${locales.map((item) => `<option value="${escapeHtml(item.code)}" aria-label="${escapeHtml(`${item.code.toUpperCase()} — ${item.label} (${item.nativeLabel})`)}" title="${escapeHtml(item.nativeLabel)}" ${item.code === locale ? 'selected' : ''}>${escapeHtml(item.code.toUpperCase())}</option>`).join('')}
             </select>` : ''}
           <!-- Zoom & Image Controls (2D Canvas) -->
           <div data-el="zoom-controls" class="inline-flex rounded-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-700">
@@ -103,8 +100,6 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
           <button type="button" data-action="toggle-sidebar" title="Toggle Info Panel (I)" aria-expanded="false" aria-controls="${id}-sidebar" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:hover:bg-purple-700 aria-expanded:border-purple-600 aria-expanded:text-white transition">
             <span data-i18n="viewer.info"></span>
           </button>
-
-          ${showLocaleSelector ? localeSelectorHtml(locale, locales, t) : ''}
 
           <button type="button" data-action="toggle-fullscreen" data-i18n-title="toolbar.fullscreenTitle" data-i18n-aria-label="toolbar.fullscreen" title="${escapeHtml(t('toolbar.fullscreenTitle'))}" aria-label="${escapeHtml(t('toolbar.fullscreen'))}" aria-pressed="false" class="p-1.5 rounded text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 transition">
             <svg data-icon="enter-fullscreen" aria-hidden="true" class="w-4 h-4 block" fill="none" viewBox="0 0 24 24" stroke="currentColor">

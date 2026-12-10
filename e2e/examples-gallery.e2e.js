@@ -171,6 +171,40 @@ test('configuration controls remain usable on a narrow screen', async ({ page })
   expect(widths.content).toBeLessThanOrEqual(widths.viewport);
 });
 
+test('configuration playground exposes locale and manifest options', async ({ page }) => {
+  await page.route('https://iiif.io/api/cookbook/recipe/0006-text-language/manifest.json', (route) =>
+    route.fulfill({ json: {
+      id: 'https://iiif.io/api/cookbook/recipe/0006-text-language/manifest.json',
+      type: 'Manifest',
+      label: { en: ["Whistler's Mother"], fr: ['La Mère de Whistler'] },
+      summary: { en: ['English summary'], fr: ['Résumé français'] },
+      metadata: [],
+      items: [{ id: 'canvas', type: 'Canvas', label: { en: ['Portrait'], fr: ['Portrait'] }, items: [] }],
+    } }));
+  await page.goto('/examples.html?example=example-configuration');
+  const viewer = page.locator('#example-configuration');
+
+  await page.getByLabel('Sample manifest').selectOption('multilingual');
+  await page.locator('[data-configuration-select="locale"]').selectOption('fr');
+  await page.locator('[data-configuration-select="language"]').selectOption('fr');
+  await expect(viewer.locator('[data-el="manifest-title"]')).toHaveText('La Mère de Whistler');
+  await expect(viewer.locator('[data-el="locale-select"]')).toHaveValue('fr');
+  await page.locator('[data-option="showLocaleSelector"]').uncheck();
+  await expect(viewer.locator('[data-el="locale-select"]')).toHaveCount(0);
+  await page.locator('[data-configuration-select="timeline"]').selectOption('drawer');
+  await expect(viewer.locator('[data-action="toggle-timeline"]')).toBeAttached();
+  await page.locator('[data-configuration-select="height"]').selectOption('80vh');
+  await expect(viewer.locator('[data-el="viewer-root"]')).toHaveCSS('height', `${Math.round((await page.viewportSize()).height * 0.8)}px`);
+
+  await page.getByText('Show example code').click();
+  const code = viewer.locator('..').locator('pre');
+  await expect(code).toContainText('0006-text-language');
+  await expect(code).toContainText('locale: "fr"');
+  await expect(code).toContainText('language: "fr"');
+  await expect(code).toContainText('timeline: true');
+  await expect(code).toContainText('height: "80vh"');
+});
+
 test('supports old example anchors and reports unknown examples', async ({ page }) => {
   await page.goto('/#example-inspector');
   await expect(page).toHaveURL(/examples\.html\?example=example-inspector/);
