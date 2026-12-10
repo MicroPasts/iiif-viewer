@@ -12,6 +12,25 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const viewport of [{ width: 1280, height: 720 }, { width: 375, height: 667 }]) {
+  test(`landing page connects visitors to the demo and integration guide at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const brand = page.getByRole('link', { name: 'Visit MicroPasts' });
+    await expect(brand).toBeVisible();
+    expect(await brand.locator('img').evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
+
+    await page.getByRole('link', { name: 'Try the viewer', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Try the IIIF Viewer' })).toBeInViewport();
+    await expect(page.locator('#iiif-viewer [data-el="url-form"]')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+
+    await page.locator('#demo-theme').click();
+    await expect(page.locator('html')).not.toHaveClass(/dark/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    await page.getByRole('link', { name: 'Use it in your project' }).click();
+    await expect(page).toHaveURL(/\/documentation\.html#quick-start$/);
+    await expect(page.locator('#quick-start')).toBeInViewport();
+  });
+
   test(`walks through the demo and supports dismissal at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     const launch = page.getByRole('button', { name: 'Take a tour' });
@@ -68,6 +87,20 @@ test('adapts the tour to the light theme and supports keyboard navigation', asyn
   await expect(popover.locator('.driver-popover-title')).toHaveText('Choose a manifest');
   await popover.getByRole('button', { name: 'Close tour' }).click();
   await expect(launch).toBeFocused();
+});
+
+test('switches viewer controls and direction with the locale selector', async ({ page }) => {
+  const selector = page.locator('#iiif-viewer [data-el="locale-select"]');
+  await selector.selectOption('fr');
+  await expect(page.locator('#iiif-viewer [data-action="zoom-in"]')).toHaveAttribute('aria-label', 'Zoomer');
+  await expect(page.locator('#iiif-viewer [data-action="toggle-sidebar"]').first()).toContainText('Infos');
+  await expect(page.locator('#iiif-viewer [data-action="copy-permalink"]')).toHaveText('Copier le lien vers la vue actuelle');
+  await page.locator('#iiif-viewer [data-action="toggle-filters"]').click();
+  await expect(page.locator('#iiif-viewer [data-filter="brightness"]')).toHaveAttribute('aria-label', 'Luminosité');
+
+  await selector.selectOption('ar');
+  await expect(page.locator('#iiif-viewer [data-el="viewer-root"]').locator('..')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('#iiif-viewer [data-action="zoom-in"]')).toHaveAttribute('aria-label', 'تكبير');
 });
 
 test('works when the current example is a 3D scene', async ({ page }) => {

@@ -6,10 +6,17 @@ export function extractLangValue(val, preferredLang = 'en') {
   if (typeof val === 'number') return String(val);
 
   if (Array.isArray(val)) {
-    const langMatch = val.find(
+    const localized = val.filter(
       (v) => v && typeof v === 'object' && v['@language'] === preferredLang
     );
-    if (langMatch) return extractLangValue(langMatch['@value'], preferredLang);
+    const languageEntries = val.filter(
+      (v) => v && typeof v === 'object' && Object.hasOwn(v, '@language')
+    );
+    if (localized.length) return localized.map((v) => extractLangValue(v['@value'], preferredLang)).filter(Boolean).join('; ');
+    if (languageEntries.length) {
+      const fallback = languageEntries.find((v) => v['@language'] === 'none') || languageEntries[0];
+      return extractLangValue(fallback['@value'], preferredLang);
+    }
     return val
       .map((v) => extractLangValue(v, preferredLang))
       .filter(Boolean)
@@ -578,15 +585,17 @@ export function normalizeNavPlace(
   };
 }
 
-export function parseAnnotationItems(items = [], isV3 = true) {
+export function parseAnnotationItems(items = [], isV3 = true, preferredLang = 'en') {
   const results = [];
 
   if (isV3) {
     items.forEach((anno) => {
       const bodies = Array.isArray(anno.body) ? anno.body : anno.body ? [anno.body] : [];
-      const text = bodies
+      const rawText = bodies
         .map((b) => (typeof b === 'string' ? b :
-          b?.type === 'Feature' || b?.type === 'FeatureCollection' ? '' : extractLangValue(b?.value || b?.label || '')))
+          b?.type === 'Feature' || b?.type === 'FeatureCollection' ? '' : b?.value || b?.label || ''));
+      const text = rawText
+        .map((value) => extractLangValue(value, preferredLang))
         .filter(Boolean)
         .join(' ');
       if (text) {
@@ -601,6 +610,7 @@ export function parseAnnotationItems(items = [], isV3 = true) {
             ? anno.motivation.join(', ')
             : anno.motivation || 'commenting',
           text,
+          rawText: rawText.length === 1 ? rawText[0] : rawText,
           target: targetStr,
           xywh: xywhMatch ? xywhMatch[1].split(',').map(Number) : null,
           temporal: parseTemporalFragment(String(selectorVal)),
@@ -793,7 +803,7 @@ export function parseGeoreferenceAnnotations(items = [], isV3 = true, pageId = '
   });
 }
 
-function extractAnnotations(canvas, isV3) {
+function extractAnnotations(canvas, isV3, preferredLang = 'en') {
   const annotations = [];
   const geographicAnnotations = [];
   const georeferenceAnnotations = [];
@@ -802,7 +812,7 @@ function extractAnnotations(canvas, isV3) {
   if (isV3) {
     (canvas.annotations || []).forEach((page) => {
       if (Array.isArray(page.items) && page.items.length) {
-        annotations.push(...parseAnnotationItems(page.items, true));
+        annotations.push(...parseAnnotationItems(page.items, true, preferredLang));
         geographicAnnotations.push(...parseGeographicAnnotations(page.items, true, page.id || ''));
         georeferenceAnnotations.push(...parseGeoreferenceAnnotations(page.items, true, page.id || ''));
       } else if (page.id) {
@@ -812,7 +822,7 @@ function extractAnnotations(canvas, isV3) {
   } else {
     (canvas.otherContent || []).forEach((list) => {
       if (Array.isArray(list.resources) && list.resources.length) {
-        annotations.push(...parseAnnotationItems(list.resources, false));
+        annotations.push(...parseAnnotationItems(list.resources, false, preferredLang));
         geographicAnnotations.push(...parseGeographicAnnotations(list.resources, false, list['@id'] || ''));
         georeferenceAnnotations.push(...parseGeoreferenceAnnotations(list.resources, false, list['@id'] || ''));
       } else if (list['@id']) {
@@ -945,6 +955,22 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
     collectLanguagesFromValue(m.label, langSet);
     collectLanguagesFromValue(m.value, langSet);
   });
+  const manifestCanvases = isV3 ? manifest.items || [] : manifest.sequences?.[0]?.canvases || [];
+  manifestCanvases.forEach((canvas) => {
+    collectLanguagesFromValue(canvas.label, langSet);
+    collectLanguagesFromValue(canvas.summary, langSet);
+    (canvas.metadata || []).forEach((m) => {
+      collectLanguagesFromValue(m.label, langSet);
+      collectLanguagesFromValue(m.value, langSet);
+    });
+    (canvas.annotations || []).forEach((page) => {
+      (page.items || []).forEach((annotation) => {
+        collectLanguagesFromValue(annotation.body?.value, langSet);
+        collectLanguagesFromValue(annotation.body?.label, langSet);
+      });
+    });
+  });
+  (manifest.structures || []).forEach((range) => collectLanguagesFromValue(range.label, langSet));
 
   const id = manifest.id || manifest['@id'] || '';
   const rawLabel = manifest.label;
@@ -1009,7 +1035,7 @@ export function parseIIIFManifest(manifest, preferredLang = 'en') {
             const canvasLabel =
               extractLangValue(c.label, preferredLang) ||
               (isScene ? `3D Scene ${index + 1}` : `Canvas ${index + 1}`);
-            const { annotations, geographicAnnotations, georeferenceAnnotations, externalAnnotationUrls } = extractAnnotations(c, isV3);
+            const { annotations, geographicAnnotations, georeferenceAnnotations, externalAnnotationUrls } = extractAnnotations(c, isV3, preferredLang);
             const canvasNav = normalizeNavPlace(c.navPlace, {
               scope: 'canvas',
               canvasIndex: index,

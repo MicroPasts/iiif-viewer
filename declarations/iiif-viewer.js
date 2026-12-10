@@ -1,6 +1,9 @@
 // Declaration-only public API. The runtime implementation is src/index.js.
 
 /** @typedef {'light' | 'dark'} ViewerTheme */
+/** @typedef {'ltr' | 'rtl'} ViewerDirection */
+/** @typedef {'en' | 'fr' | 'de' | 'es' | 'it' | 'cy' | 'ar' | 'nl' | 'pt' | 'el' | 'ja' | (string & {})} ViewerLocale */
+/** @typedef {{code: string, label: string, nativeLabel: string, dir: ViewerDirection}} ViewerLocaleInfo */
 /** @typedef {'brightness' | 'contrast' | 'saturation' | 'hue' | 'sepia' | 'blur' | 'opacity' | 'gamma' | 'sharpen' | 'grayscale' | 'invert'} ImageFilterControl */
 /** @typedef {'manifest' | 'image' | 'media' | 'model' | 'thumbnail' | 'annotation' | 'search' | 'navplace' | 'asset'} ResourceType */
 /** @typedef {'metadata' | 'structures' | 'annotations' | 'search' | 'map'} SidebarTab */
@@ -74,7 +77,7 @@
  * @property {string | null} [infoJsonUrl]
  * @property {string | null} [staticUrl]
  */
-/** @typedef {{id: string, motivation: string, text: string, target: string, xywh: number[] | null, temporal?: TemporalFragment | null}} NormalizedAnnotation */
+/** @typedef {{id: string, motivation: string, text: string, rawText?: unknown, target: string, xywh: number[] | null, temporal?: TemporalFragment | null}} NormalizedAnnotation */
 /** @typedef {{id: string, target: string, pageId: string, xywh: number[] | null, feature: IIIFResource}} GeographicAnnotation */
 /** @typedef {{resourceCoords: number[], geoCoords: number[], featureId: string}} GroundControlPoint */
 /**
@@ -162,7 +165,7 @@
  * @property {number | null} secondaryCanvasIndex
  * @property {NormalizedCanvas | null | undefined} secondaryCanvas
  */
-/** @typedef {{destroy?: () => void, setTheme?: (theme: ViewerTheme) => void, handleResize?: () => void}} SceneViewer */
+/** @typedef {{destroy?: () => void, setTheme?: (theme: ViewerTheme) => void, setLocale?: (locale: ViewerLocale) => void, handleResize?: () => void}} SceneViewer */
 /**
  * @typedef {object} AuthChangeEvent
  * @property {'unauthorized' | 'forbidden' | 'authorized' | 'error'} status
@@ -195,6 +198,9 @@
  * @property {ThemeVars} [themeVars]
  * @property {{src: string, alt?: string} | null} [logo]
  * @property {string} [language]
+ * @property {ViewerLocale} [locale] Controlled UI locale. Also becomes the content language unless `language` is set.
+ * @property {Record<string, string>} [messages] Per-instance translation overrides.
+ * @property {boolean} [showLocaleToggle]
  * @property {number} [summaryCollapseLength]
  * @property {boolean} [physicalRuler]
  * @property {boolean} [layersCurtain]
@@ -215,12 +221,13 @@
  * @property {number} [initialCanvas]
  * @property {boolean | KioskOptions} [kiosk]
  * @property {RequestInit} [fetchOptions]
- * @property {(container: HTMLElement, scene: NormalizedScene, meta: {theme: ViewerTheme, title: string}) => SceneViewer | void} [onSelectScene]
+ * @property {(container: HTMLElement, scene: NormalizedScene, meta: {theme: ViewerTheme, title: string, locale: ViewerLocale}) => SceneViewer | void} [onSelectScene]
  * @property {(manifest: ParsedManifest, rawManifest: IIIFResource) => void} [onManifestLoad]
  * @property {(canvas: NormalizedCanvas, index: number) => void} [onCanvasChange]
  * @property {(feature: IIIFResource, meta: {canvasIndex?: number | null}) => void} [onSelectLocation]
  * @property {(change: CompareChangeEvent) => void} [onCompareChange]
  * @property {(change: AuthChangeEvent) => void} [onAuthChange]
+ * @property {(locale: ViewerLocale) => void} [onLocaleChange]
  */
 
 /** Public viewer API. Implementation: {@link ../src/index.js}. */
@@ -257,6 +264,8 @@ export class IIIFViewer {
   toggleTheme() {}
   /** @param {string} language @returns {void} */
   setLanguage(language) {}
+  /** @param {ViewerLocale} locale @returns {void} */
+  setLocale(locale) {}
   /** @returns {void} */
   toggleSidebar() {}
   /** @returns {Promise<void>} */
@@ -268,3 +277,24 @@ export class IIIFViewer {
   /** @returns {void} */
   destroy() {}
 }
+
+/** @type {readonly ViewerLocale[]} */
+export const BUILTIN_VIEWER_LOCALES = [];
+/** @type {string} */
+export const IIIF_LOCALE_STORAGE_KEY = '';
+/** @param {string} code @param {Record<string, string>} [messages] @param {{label?: string, nativeLabel?: string, dir?: ViewerDirection}} [options] */
+export function registerLocale(code, messages, options) {}
+/** @returns {ViewerLocaleInfo[]} */
+export function getRegisteredLocales() {}
+/** @param {string | null | undefined} locale @returns {string | null} */
+export function normalizeLocaleCode(locale) {}
+/** @returns {ViewerLocale} */
+export function detectBrowserLocale() {}
+/** @param {ViewerLocale} locale @returns {ViewerLocaleInfo} */
+export function getLocaleInfo(locale) {}
+/** @param {ViewerLocale} locale @returns {ViewerDirection} */
+export function getLocaleDirection(locale) {}
+/** @param {ViewerLocale} locale @param {Record<string, string>} [overrides] @returns {Record<string, string>} */
+export function resolveMessages(locale, overrides) {}
+/** @param {string} template @param {Record<string, string | number>} [params] @returns {string} */
+export function formatMessage(template, params) {}

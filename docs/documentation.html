@@ -491,7 +491,7 @@
           <a class="pill" href="https://github.com/micropasts/iiif-viewer" target="_blank" rel="noopener">GitHub Repository ↗</a>
           <a class="pill" href="https://doi.org/10.6084/m9.figshare.35145877" target="_blank" rel="noopener">DOI: 10.6084/m9.figshare.35145877</a>
           <a class="pill" href="http://orcid.org/0000-0002-0246-2335" target="_blank" rel="noopener">ORCiD: 0000-0002-0246-2335</a>
-          <span class="pill" data-pkg-version>v1.0.23</span>
+          <span class="pill" data-pkg-version>v1.0.24</span>
           <span class="pill">License: MPL-2.0</span>
         </div>
 
@@ -662,7 +662,8 @@ const viewer = new IIIFViewer('#iiif-viewer', {
   showUrlInput: false,
   allowManifestDrop: false,
   theme: 'light',
-  language: 'en',
+  locale: 'en',
+  showLocaleToggle: false,
   showSidebar: true,
   initialCanvas: 0,
 });</code></pre>
@@ -670,7 +671,7 @@ const viewer = new IIIFViewer('#iiif-viewer', {
         <h3>Inline Manifest Object &amp; Callbacks</h3>
         <pre><code>const viewer = new IIIFViewer('#iiif-viewer', {
   manifest: myManifestJsonObject, // takes precedence over manifestUrl
-  language: 'en',
+  locale: 'fr',
   externalViewers: {
     mode: 'append', // 'append' | 'replace', or set externalViewers: false to hide
     viewers: [
@@ -681,6 +682,20 @@ const viewer = new IIIFViewer('#iiif-viewer', {
   onCanvasChange(canvas, index) { console.log('Canvas:', index, canvas.label); },
   onSelectLocation(feature, { canvasIndex }) { console.log('Location:', feature.properties); },
 });</code></pre>
+
+        <h3>Internationalisation</h3>
+        <p>Use the controlled <code>locale</code> option to localize viewer controls and synchronize the preferred language for IIIF labels and metadata. The built-in locales are English, French, German, Spanish, Italian, Welsh, Arabic, Dutch, Portuguese, Greek, and Japanese. Regional tags such as <code>fr-CA</code> are normalized, and Arabic applies RTL direction.</p>
+        <pre><code>const viewer = new IIIFViewer('#iiif-viewer', {
+  locale: appLocale,
+  showLocaleToggle: false,
+  onLocaleChange(nextLocale) {
+    setAppLocale(nextLocale);
+  },
+});
+
+// Keep the viewer in sync with the host application's language selector.
+viewer.setLocale(nextAppLocale);</code></pre>
+        <p>Register custom dictionaries with <code>registerLocale(code, messages, metadata)</code>, or supply per-instance <code>messages</code>. Missing strings fall back to English. Use <code>language</code> separately only when manifest content should differ from the control locale.</p>
       </section>
 
       <!-- FRAMEWORKS -->
@@ -882,35 +897,6 @@ const viewer = new IIIFViewer('#viewer', options);</code></pre>
             <tbody>
               <tr><td><code>manifestUrl</code> (or <code>url</code>)</td><td><code>string</code></td><td><code>''</code></td><td>URL of a IIIF Presentation manifest or Presentation 2.x/3.0 collection to fetch on mount.</td></tr>
               <tr><td><code>manifest</code> (or <code>data</code>)</td><td><code>object | string</code></td><td><code>null</code></td><td>Pre-loaded IIIF manifest or collection JSON object or JSON string.</td></tr>
-              <tr><td><code>proxyRoutes</code></td><td><code>object | array | function</code></td><td><code>null</code></td><td>Rewrites URLs of type <code>'manifest'</code>, <code>'image'</code>, <code>'media'</code>, <code>'model'</code>, <code>'thumbnail'</code>, <code>'annotation'</code>, <code>'search'</code>, or <code>'navplace'</code>. Accepts <code>{ prefix: replacement }</code>, <code>[{ match, replace, types }]</code> with string or <code>RegExp</code> matches, or <code>(url, resourceType) =&gt; string</code>. Array rule <code>types</code> is optional.</td></tr>
-              <tr><td><code>proxyUrl</code></td><td><code>string</code></td><td><code>''</code></td><td>Prefix URL prepended to <code>encodeURIComponent(url)</code> when fetching manifests and collections.</td></tr>
-              <tr><td><code>assetProxyUrl</code></td><td><code>string</code></td><td><code>''</code></td><td>Prefix URL prepended to <code>encodeURIComponent(url)</code> for downstream resources when no <code>proxyRoutes</code> rule matches.</td></tr>
-              <tr><td><code>dracoDecoderPath</code></td><td><code>string</code></td><td>Google CDN 1.5.7</td><td>Path/URL to Draco WASM/JS decoders for Draco-compressed <code>.glb</code> models.</td></tr>
-              <tr><td><code>mapStyle</code></td><td><code>string | object</code></td><td>OpenFreeMap Liberty</td><td>MapLibre style URL or style object for the <code>navPlace</code> map.</td></tr>
-              <tr><td><code>baseMaps</code></td><td><code>Array&lt;{label, style}&gt;</code></td><td><code>[]</code></td><td>Optional named basemap styles shown in a Map control; each style is a MapLibre URL or style object.</td></tr>
-              <tr><td><code>mapRaster</code></td><td><code>object | null</code></td><td><code>null</code></td><td>Optional canvas-scoped raster URL, four image-corner coordinates, opacity and attribution; shown only when enabled in the Map tab.</td></tr>
-              <tr><td><code>theme</code></td><td><code>'dark' | 'light'</code></td><td><code>'dark'</code></td><td>Initial scoped theme for the viewer container.</td></tr>
-              <tr><td><code>themeVars</code></td><td><code>object</code></td><td><code>{}</code></td><td>CSS custom properties (<code>--iiif-*</code>) applied inline to the host. See <a href="#customising-colours--styles">Customising Colours &amp; Styles</a>.</td></tr>
-              <tr><td><code>logo</code></td><td><code>{ src: string, alt?: string } | null</code></td><td><code>null</code></td><td>Optional toolbar image before the IIIF Viewer badge. Its aspect ratio is preserved within 120 × 32 CSS pixels. <code>src</code> can be a relative or absolute image URL; <code>alt</code> defaults to an empty string for a decorative logo.</td></tr>
-              <tr><td><code>language</code></td><td><code>string</code></td><td><code>'en'</code></td><td>Preferred language code for manifest labels and metadata.</td></tr>
-              <tr><td><code>summaryCollapseLength</code></td><td><code>number</code></td><td><code>300</code></td><td>Plain-text summary length above which a Show more control appears; set to <code>0</code> or a negative number to disable collapsing.</td></tr>
-              <tr><td><code>physicalRuler</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the floating zebra scale, reference-object comparison and manual calibration controls for 2D images.</td></tr>
-              <tr><td><code>layersCurtain</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the image-layer curtain and comparison canvas controls for 2D images.</td></tr>
-              <tr><td><code>sideBySide</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the Compare button and programmatic split-pane comparison.</td></tr>
-              <tr><td><code>measurement</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable point-to-point, polyline and area measurement for 2D images.</td></tr>
-              <tr><td><code>imageFilters</code></td><td><code>boolean | {controls: string[]}</code></td><td><code>true</code></td><td>Enable the image filter toolbar; set <code>false</code> to hide it, or choose controls from <code>brightness</code>, <code>contrast</code>, <code>saturation</code>, <code>hue</code>, <code>sepia</code>, <code>blur</code>, <code>opacity</code>, <code>gamma</code>, <code>sharpen</code>, <code>grayscale</code>, and <code>invert</code>.</td></tr>
-              <tr><td><code>persistCanvasTransform</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Keep 2D rotation and horizontal/vertical flips when navigating within a manifest.</td></tr>
-              <tr><td><code>permalink</code></td><td><code>boolean | object</code></td><td><code>false</code></td><td>Enable copyable view links and URL restoration; use <code>{ prefix: 'name' }</code> to isolate multiple viewers.</td></tr>
-              <tr><td><code>inspector</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the IIIF JSON inspector drawer for manifests and the current canvas or scene.</td></tr>
-              <tr><td><code>timeline</code></td><td><code>boolean | 'scrubber'</code></td><td><code>false</code></td><td>Enable chronological collection-member navigation and a primary-canvas timeline; <code>true</code> uses a drawer, <code>'scrubber'</code> a bottom pane.</td></tr>
-              <tr><td><code>imageDownload</code></td><td><code>boolean | object</code></td><td><code>false</code></td><td>Enable full-canvas image downloads; optionally configure sizes, limits and full-resolution access.</td></tr>
-              <tr><td><code>height</code></td><td><code>string</code></td><td><code>'680px'</code></td><td>CSS height of the viewer container when not in fullscreen; the viewer has a 540px minimum height.</td></tr>
-              <tr><td><code>showUrlInput</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Shows or hides the manifest URL input bar in the top toolbar.</td></tr>
-              <tr><td><code>allowManifestDrop</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Allows manifest URLs or IIIF links to be dropped onto the viewer for loading.</td></tr>
-              <tr><td><code>showSidebar</code></td><td><code>boolean</code></td><td><code>true</code> at widths ≥ 768px; otherwise <code>false</code></td><td>Initial visibility of the Metadata / Index / Notes / Search / Map sidebar.</td></tr>
-              <tr><td><code>resizableSidebar</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable desktop information-panel resizing; the mobile overlay remains unchanged.</td></tr>
-              <tr><td><code>sidebarTabs</code></td><td><code>string[]</code></td><td>All five tabs</td><td>Select one or more Info tabs using <code>metadata</code>, <code>structures</code> (Index), <code>annotations</code> (Notes), <code>search</code>, and <code>map</code>. Tabs retain their standard order; the first enabled tab is selected initially.</td></tr>
-              <tr><td><code>externalViewers</code></td><td><code>false | object</code></td><td>Universal Viewer and Tify</td><td>Hide, append to, or replace links in the Metadata tab. See <a href="#configure-external-viewer-links">Configure external viewer links</a>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -931,9 +917,9 @@ const viewer = new IIIFViewer('#viewer', options);</code></pre>
             <tbody>
               <tr><td><code>loadManifest</code></td><td><code>async loadManifest(url)</code></td><td>Fetches a IIIF manifest or collection from the given URL (applying <code>proxyRoutes</code> / <code>proxyUrl</code>).</td></tr>
               <tr><td><code>setManifest</code></td><td><code>async setManifest(jsonOrString)</code></td><td>Parses a manifest or collection JSON object or string directly.</td></tr>
-              <tr><td><code>goToCanvas</code></td><td><code>async goToCanvas(index)</code></td><td>Navigates to the specified zero-based canvas or 3D scene index.</td></tr>
+              <tr><td><code>goToCanvas</code></td><td><code>async goToCanvas(index)</code></td><td>Navigates to the specified zero-based canvas or 3D scene index (<code>goToCanvas</code> ignores out-of-range indices).</td></tr>
               <tr><td><code>setProxyRoutes</code></td><td><code>setProxyRoutes(routes)</code></td><td>Updates <code>proxyRoutes</code> at runtime and reloads the active canvas/scene.</td></tr>
-              <tr><td><code>setInspectionTools</code></td><td><code>setInspectionTools({ physicalRuler, layersCurtain, measurement })</code></td><td>Enables or disables 2D inspection tools at runtime; omitted options retain their current values. Changing the options resets manual calibration, measurements and layer controls.</td></tr>
+              <tr><td><code>setInspectionTools</code></td><td><code>setInspectionTools({ physicalRuler, layersCurtain, measurement })</code></td><td>Enables or disables 2D inspection tools at runtime; omitted options retain their current values.</td></tr>
               <tr><td><code>enterSideBySide</code></td><td><code>enterSideBySide()</code></td><td>Opens comparison when enabled and a manifest is loaded; otherwise throws.</td></tr>
               <tr><td><code>exitSideBySide</code></td><td><code>exitSideBySide()</code></td><td>Closes comparison and disposes secondary resources.</td></tr>
               <tr><td><code>toggleSideBySide</code></td><td><code>toggleSideBySide()</code></td><td>Opens or closes comparison.</td></tr>
@@ -942,6 +928,7 @@ const viewer = new IIIFViewer('#viewer', options);</code></pre>
               <tr><td><code>setTheme</code></td><td><code>setTheme('dark' | 'light')</code></td><td>Switches the viewer theme between dark and light mode.</td></tr>
               <tr><td><code>setThemeVars</code></td><td><code>setThemeVars(vars)</code></td><td>Updates <code>--iiif-*</code> host properties; use <code>null</code> to remove an inline value.</td></tr>
               <tr><td><code>setLanguage</code></td><td><code>setLanguage(language)</code></td><td>Updates manifest, canvas, and range labels and metadata for the selected language.</td></tr>
+              <tr><td><code>setLocale</code></td><td><code>setLocale(locale)</code></td><td>Updates controls and direction, normalizes the locale, and synchronizes the preferred manifest content language.</td></tr>
               <tr><td><code>toggleTheme</code></td><td><code>toggleTheme()</code></td><td>Toggles between dark and light mode.</td></tr>
               <tr><td><code>toggleSidebar</code></td><td><code>toggleSidebar()</code></td><td>Shows or hides the sidebar.</td></tr>
               <tr><td><code>enterFullscreen</code></td><td><code>async enterFullscreen()</code></td><td>Expands the viewer to fullscreen (with fixed-viewport fallback).</td></tr>
@@ -1092,6 +1079,6 @@ npm run test:e2e     # Run Playwright browser tests</code></pre>
     sections.forEach((sec) => observer.observe(sec));
   </script>
   <script type="module" src="./documentation-mermaid.js"></script>
-  <!-- Synced from README.md on 2026-12-02T08:43:13.379Z -->
+  <!-- Synced from README.md on 2026-12-10T09:31:48.967Z -->
 </body>
 </html>

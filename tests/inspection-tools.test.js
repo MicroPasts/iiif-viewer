@@ -9,6 +9,7 @@ vi.mock('openseadragon', () => ({
 }));
 
 import { InspectionTools } from '../src/inspection-tools.js';
+import { createTranslator } from '../src/i18n.js';
 
 describe('inspection tools', () => {
   let wrapper;
@@ -69,6 +70,13 @@ describe('inspection tools', () => {
     expect(tools.millimetersPerPixel).toBe(0.2);
     tools.destroy();
     expect(handlers.size).toBe(0);
+  });
+
+  it('translates curtain controls when the viewer locale changes', () => {
+    tools.setTranslator(createTranslator('fr'));
+    expect(wrapper.querySelector('[data-inspect="curtain"]').textContent).toContain('Rideau');
+    expect(wrapper.querySelector('[data-inspect="orientation"]').textContent).toContain('Vertical');
+    expect(wrapper.querySelector('[data-inspect-panel="curtain"]').textContent).toContain('Comparer les couches d’image');
   });
 
   it('rejects mismatched geometry and continues loading subsequent layers', () => {

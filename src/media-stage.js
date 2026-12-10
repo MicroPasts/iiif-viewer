@@ -1,11 +1,14 @@
 import { formatTime } from './temporal.js';
+import { escapeHtml } from './sanitize.js';
 
 export class MediaStage {
-  constructor(container, item, resolveUrl, { credentials = false, onError = null } = {}) {
+  constructor(container, item, resolveUrl, { credentials = false, onError = null, translate = (key) => key } = {}) {
     this.container = container;
     this.abort = new AbortController();
     const { media } = item;
     this.isVideo = media.type === 'video';
+    this.t = translate;
+    const tHtml = (key) => escapeHtml(this.t(key));
     const player = document.createElement(media.type);
     this.player = player;
     player.preload = 'metadata';
@@ -47,41 +50,41 @@ export class MediaStage {
     const controls = document.createElement('div');
     controls.className = 'iiif-media-controls';
     controls.setAttribute('role', 'group');
-    controls.setAttribute('aria-label', 'Playback controls');
+    controls.setAttribute('aria-label', this.t('media.playback'));
     controls.innerHTML = `
       <div class="iiif-media-bar">
-        <button type="button" class="iiif-media-play" data-media="play" aria-label="Play"></button>
-        <input data-media="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="Seek" disabled>
+        <button type="button" class="iiif-media-play" data-media="play" aria-label="${tHtml('media.play')}"></button>
+        <input data-media="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="${tHtml('media.seek')}" disabled>
         <span class="iiif-media-time"><span data-media="elapsed">0:00</span> / <span data-media="duration">--:--</span></span>
         <button type="button" data-media="mute" aria-label="Mute"></button>
         <details class="iiif-media-options">
-          <summary aria-label="Playback options" title="Playback options">
+          <summary aria-label="${tHtml('media.options')}" title="${tHtml('media.options')}">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="3"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>
             </svg>
           </summary>
           <div class="iiif-media-options-panel">
-            <label>Volume <input data-media="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume"></label>
-            <label>Speed <select data-media="speed" aria-label="Playback speed">
+            <label>${tHtml('media.volume')} <input data-media="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="${tHtml('media.volume')}"></label>
+            <label>${tHtml('media.speed')} <select data-media="speed" aria-label="${tHtml('media.speed')}">
               <option value="0.5">0.5×</option><option value="0.75">0.75×</option>
               <option value="1" selected>1×</option><option value="1.25">1.25×</option>
               <option value="1.5">1.5×</option><option value="2">2×</option>
             </select></label>
           </div>
         </details>
-        ${this.isVideo ? `<button type="button" data-media="fullscreen" aria-label="Video fullscreen" title="Video fullscreen">
+        ${this.isVideo ? `<button type="button" data-media="fullscreen" aria-label="${tHtml('media.fullscreen')}" title="${tHtml('media.fullscreen')}">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5m6 0h5v5M20 15v5h-5M9 20H4v-5"></path></svg>
         </button>` : ''}
       </div>`;
     const options = controls.querySelector('.iiif-media-options-panel');
     if (tracks.length) {
       const label = document.createElement('label');
-      label.append('Captions ');
+      label.append(`${this.t('media.captions')} `);
       const select = document.createElement('select');
-      select.setAttribute('aria-label', 'Captions');
+      select.setAttribute('aria-label', this.t('media.captions'));
       const off = document.createElement('option');
       off.value = '';
-      off.textContent = 'Off';
+      off.textContent = this.t('media.off');
       select.append(off);
       tracks.forEach((track, index) => {
         const option = document.createElement('option');
@@ -126,7 +129,7 @@ export class MediaStage {
       duration.textContent = canSeek ? formatTime(total) : '--:--';
     };
     const updatePlay = () => {
-      const label = player.paused ? 'Play' : 'Pause';
+      const label = this.t(player.paused ? 'media.play' : 'media.pause');
       play.setAttribute('aria-label', label);
       play.title = label;
       play.innerHTML = player.paused
@@ -134,10 +137,10 @@ export class MediaStage {
         : '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"></path></svg>';
     };
     const updateVolume = () => {
-      const label = player.muted || player.volume === 0 ? 'Unmute' : 'Mute';
+      const label = this.t(player.muted || player.volume === 0 ? 'media.unmute' : 'media.mute');
       mute.setAttribute('aria-label', label);
       mute.title = label;
-      mute.innerHTML = label === 'Mute'
+      mute.innerHTML = label === this.t('media.mute')
         ? '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4zM15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"></path></svg>'
         : '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4zM16 9l5 6m0-6-5 6"></path></svg>';
       volume.value = String(player.muted ? 0 : player.volume);
@@ -204,7 +207,7 @@ export class MediaStage {
       const isFullscreen = () => root.fullscreenElement === surface;
       const updateFullscreen = () => {
         const active = isFullscreen();
-        const label = active ? 'Exit video fullscreen' : 'Video fullscreen';
+        const label = active ? this.t('media.fullscreen') : this.t('media.fullscreen');
         button.setAttribute('aria-label', label);
         button.setAttribute('aria-pressed', String(active));
         button.title = button.disabled ? 'Video fullscreen is unavailable in this browser or frame' : label;

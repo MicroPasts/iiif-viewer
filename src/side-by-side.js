@@ -294,7 +294,7 @@ export class SideBySide {
             const json = await response.json();
             const list = manifest.isV3 ? json.items || [] : json.resources || [];
             return {
-              annotations: parseAnnotationItems(list, manifest.isV3),
+              annotations: parseAnnotationItems(list, manifest.isV3, this.viewer.state.language),
               geographic: parseGeographicAnnotations(list, manifest.isV3, pageUrl),
               georeferences: parseGeoreferenceAnnotations(list, manifest.isV3, pageUrl),
             };

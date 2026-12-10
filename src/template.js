@@ -15,45 +15,47 @@ const FILTER_SLIDERS = {
   sharpen: { label: 'Sharpen', min: 0, max: 100, value: 0, step: 1, unit: '%' },
 };
 
-function filterControlsHtml(controls) {
+function filterControlsHtml(controls, translate) {
   const sliders = controls.filter((control) => FILTER_SLIDERS[control]).map((control) => {
-    const { label, min, max, value, step, unit } = FILTER_SLIDERS[control];
+    const { min, max, value, step, unit } = FILTER_SLIDERS[control];
+    const label = escapeHtml(translate(`filter.${control}`));
     const formatted = control === 'gamma' ? Number(value).toFixed(2) : `${value}${unit}`;
     return `<label class="block space-y-1">
       <div class="flex justify-between text-[11px] text-slate-600 dark:text-slate-300">
-        <span>${label}</span><span data-el="${control}-val" class="font-mono">${formatted}</span>
+        <span data-i18n="filter.${control}">${label}</span><span data-el="${control}-val" class="font-mono">${formatted}</span>
       </div>
-      <input type="range" data-filter="${control}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${label}" aria-valuetext="${formatted}" class="w-full accent-purple-600" />
+      <input type="range" data-filter="${control}" data-i18n-label="filter.${control}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${label}" aria-valuetext="${formatted}" class="w-full accent-purple-600" />
     </label>`;
   }).join('');
   const toggles = controls.filter((control) => ['grayscale', 'invert'].includes(control))
-    .map((control) => `<button type="button" data-filter-toggle="${control}" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600 transition">${control[0].toUpperCase()}${control.slice(1)}</button>`)
+    .map((control) => `<button type="button" data-filter-toggle="${control}" data-i18n="filter.${control}" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600 transition"></button>`)
     .join('');
   return `${sliders}${toggles ? `<div class="flex items-center gap-2 pt-1">${toggles}</div>` : ''}`;
 }
 
-export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl, height, logo = null, inspector = false, permalink = false, resizableSidebar = false, sidebarTabs = SIDEBAR_TABS.map(({ id }) => id), sideBySide = false, timeline = false, imageFilters = [] }) {
+export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl, height, logo = null, inspector = false, permalink = false, resizableSidebar = false, sidebarTabs = SIDEBAR_TABS.map(({ id }) => id), sideBySide = false, timeline = false, imageFilters = [], locale = 'en', locales = [], showLocaleToggle = true, translate = (key) => key }) {
   const id = `iiif-viewer-${++nextViewerId}`;
+  const t = (key) => escapeHtml(translate(key));
   const urlBar = showUrlInput
     ? `
       <form data-el="url-form" class="flex items-center gap-1.5 flex-1 max-w-md mx-2">
         <input
           type="url"
           data-el="url-input"
-          aria-label="IIIF manifest URL"
+          aria-label="${t('viewer.manifestUrl')}"
           value="${escapeHtml(currentUrl)}"
           placeholder="https://media.getty.edu/iiif/manifest/3/..."
           class="w-full px-2.5 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 placeholder-slate-600 dark:placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-purple-500"
         />
         <button type="submit" class="px-2.5 py-1 text-xs font-medium rounded bg-purple-600 hover:bg-purple-700 text-white transition shrink-0">
-          Load
+          ${t('viewer.load')}
         </button>
       </form>
     `
     : '';
 
   return `
-    <div data-el="viewer-root" role="region" aria-label="IIIF viewer" aria-describedby="${id}-shortcuts" tabindex="0" style="height: ${escapeHtml(height)}; min-height: 540px;" class="w-full rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-lg flex flex-col overflow-hidden text-slate-800 dark:text-slate-200 focus:outline-hidden">
+    <div data-el="viewer-root" role="region" aria-label="${t('viewer.region')}" aria-describedby="${id}-shortcuts" tabindex="0" style="height: ${escapeHtml(height)}; min-height: 540px;" class="w-full rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-lg flex flex-col overflow-hidden text-slate-800 dark:text-slate-200 focus:outline-hidden">
       <span id="${id}-shortcuts" class="sr-only">When the viewer itself has focus, use left and right arrows to change canvas, plus or minus to zoom, zero to reset, I for the information panel, and F for fullscreen.</span>
       <div data-el="status-message" role="status" class="sr-only"></div>
       <div data-el="error-message" role="alert" class="sr-only"></div>
@@ -62,7 +64,7 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
         <div class="flex items-center gap-2 min-w-0">
           ${logo ? `<img data-el="toolbar-logo" class="iiif-toolbar-logo" src="${escapeHtml(logo.src)}" alt="${escapeHtml(logo.alt)}" />` : ''}
           <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/30 shrink-0">
-            IIIF Viewer
+            ${t('viewer.brand')}
           </span>
           <span data-el="version-badge" class="hidden px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 shrink-0"></span>
           <span data-el="manifest-title" class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[220px] hidden md:inline"></span>
@@ -71,30 +73,34 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
         ${urlBar}
 
         <div class="flex flex-wrap items-center gap-1.5">
+          ${showLocaleToggle && locales.length > 1 ? `<label class="sr-only" for="${id}-locale" data-i18n="viewer.language"></label>
+            <select id="${id}-locale" data-el="locale-select" aria-label="${t('viewer.selectLanguage')}" data-i18n-label="viewer.selectLanguage" class="px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+              ${locales.map((item) => `<option value="${escapeHtml(item.code)}" ${item.code === locale ? 'selected' : ''}>${escapeHtml(item.nativeLabel)}</option>`).join('')}
+            </select>` : ''}
           <!-- Zoom & Image Controls (2D Canvas) -->
           <div data-el="zoom-controls" class="inline-flex rounded-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-700">
-            <button type="button" data-action="zoom-in" title="Zoom In (+)" aria-label="Zoom in" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">+</button>
-            <button type="button" data-action="zoom-out" title="Zoom Out (-)" aria-label="Zoom out" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">&minus;</button>
-            <button type="button" data-action="zoom-home" title="Reset View (0)" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">Reset</button>
-            <button type="button" data-action="rotate" title="Rotate 90°" aria-label="Rotate image 90 degrees" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">&#8635;</button>
-            ${imageFilters.length ? `<button type="button" data-action="toggle-filters" title="Image Inspection Filters" aria-expanded="false" aria-controls="${id}-filters" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 aria-expanded:bg-purple-600 aria-expanded:text-white transition">Filters</button>` : ''}
+            <button type="button" data-action="zoom-in" title="${t('viewer.zoomIn')} (+)" aria-label="${t('viewer.zoomIn')}" data-i18n-label="viewer.zoomIn" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">+</button>
+            <button type="button" data-action="zoom-out" title="${t('viewer.zoomOut')} (-)" aria-label="${t('viewer.zoomOut')}" data-i18n-label="viewer.zoomOut" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">&minus;</button>
+            <button type="button" data-action="zoom-home" title="${t('viewer.reset')} (0)" data-i18n="viewer.reset" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition"></button>
+            <button type="button" data-action="rotate" title="${t('viewer.rotate')}" aria-label="${t('viewer.rotate')}" data-i18n-label="viewer.rotate" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">&#8635;</button>
+            ${imageFilters.length ? `<button type="button" data-action="toggle-filters" title="${t('filter.title')}" data-i18n-title="filter.title" data-i18n="viewer.filters" aria-expanded="false" aria-controls="${id}-filters" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 aria-expanded:bg-purple-600 aria-expanded:text-white transition"></button>` : ''}
           </div>
           <div data-el="georeference-view-controls" class="hidden inline-flex rounded-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-700" role="group" aria-label="Georeferenced resource view">
-            <button type="button" data-action="georeference-image-view" aria-pressed="true" class="px-2 py-1 text-xs aria-pressed:bg-purple-600 aria-pressed:text-white transition">Image</button>
-            <button type="button" data-action="georeference-map-view" aria-pressed="false" class="px-2 py-1 text-xs aria-pressed:bg-purple-600 aria-pressed:text-white transition">Map</button>
+            <button type="button" data-action="georeference-image-view" data-i18n="viewer.image" aria-pressed="true" class="px-2 py-1 text-xs aria-pressed:bg-purple-600 aria-pressed:text-white transition"></button>
+            <button type="button" data-action="georeference-map-view" data-i18n="viewer.map" aria-pressed="false" class="px-2 py-1 text-xs aria-pressed:bg-purple-600 aria-pressed:text-white transition"></button>
           </div>
 
           <div data-el="inspection-buttons" class="iiif-inspection-buttons" role="group" aria-label="Image inspection tools" hidden></div>
           <div data-el="download-button" class="iiif-inspection-buttons" hidden></div>
-          ${sideBySide ? `<button type="button" data-action="toggle-compare" aria-expanded="false" aria-controls="${id}-compare" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:text-white">Compare</button>` : ''}
+          ${sideBySide ? `<button type="button" data-action="toggle-compare" data-i18n="viewer.compare" aria-expanded="false" aria-controls="${id}-compare" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:text-white"></button>` : ''}
 
           ${inspector ? `<button type="button" data-action="toggle-json-inspector" aria-expanded="false" aria-controls="${id}-json-inspector" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:text-white transition">Inspector</button>` : ''}
-          ${permalink ? `<button type="button" data-action="copy-permalink" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Copy link to current view</button>` : ''}
+          ${permalink ? `<button type="button" data-action="copy-permalink" data-i18n="viewer.copyLink" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"></button>` : ''}
 
-          <button type="button" data-action="toggle-collection" aria-expanded="false" aria-controls="${id}-collections" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700" hidden>Collections</button>
+          <button type="button" data-action="toggle-collection" data-i18n="viewer.collections" aria-expanded="false" aria-controls="${id}-collections" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700" hidden></button>
           ${timeline ? `<button type="button" data-action="toggle-timeline" aria-expanded="false" aria-controls="${id}-timeline" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700" hidden>Timeline</button>` : ''}
           <button type="button" data-action="toggle-sidebar" title="Toggle Info Panel (I)" aria-expanded="false" aria-controls="${id}-sidebar" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:hover:bg-purple-700 aria-expanded:border-purple-600 aria-expanded:text-white transition">
-            Info
+            <span data-i18n="viewer.info"></span>
           </button>
 
           <button type="button" data-action="toggle-fullscreen" title="Toggle Fullscreen (F)" aria-label="Fullscreen" aria-pressed="false" class="p-1.5 rounded text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 transition">
@@ -135,26 +141,26 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
           <!-- 2D Image Filters Bar -->
           ${imageFilters.length ? `<div id="${id}-filters" data-el="filter-bar" class="hidden absolute top-3 right-3 z-20 max-h-[calc(100%-2rem)] overflow-y-auto p-3 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 shadow-lg backdrop-blur-xs text-xs space-y-2.5 w-64">
             <div class="flex items-center justify-between">
-              <span class="font-semibold text-slate-700 dark:text-slate-200">Image Inspection</span>
-              <button type="button" data-action="reset-filters" class="text-[11px] text-purple-600 dark:text-purple-400 hover:underline">Reset</button>
+              <span class="font-semibold text-slate-700 dark:text-slate-200" data-i18n="filter.heading"></span>
+              <button type="button" data-action="reset-filters" data-i18n="viewer.reset" class="text-[11px] text-purple-600 dark:text-purple-400 hover:underline"></button>
             </div>
-            <div role="group" aria-label="Move image view" class="flex items-center gap-1">
-              <span class="mr-1">Pan</span>
-              <button type="button" data-action="pan-left" aria-label="Move image view left" class="px-2 rounded border border-slate-300 dark:border-slate-700">&larr;</button>
-              <button type="button" data-action="pan-up" aria-label="Move image view up" class="px-2 rounded border border-slate-300 dark:border-slate-700">&uarr;</button>
-              <button type="button" data-action="pan-down" aria-label="Move image view down" class="px-2 rounded border border-slate-300 dark:border-slate-700">&darr;</button>
-              <button type="button" data-action="pan-right" aria-label="Move image view right" class="px-2 rounded border border-slate-300 dark:border-slate-700">&rarr;</button>
+            <div role="group" aria-label="${t('filter.moveView')}" data-i18n-label="filter.moveView" class="flex items-center gap-1">
+              <span class="mr-1" data-i18n="viewer.pan"></span>
+              <button type="button" data-action="pan-left" aria-label="${t('filter.moveLeft')}" data-i18n-label="filter.moveLeft" class="px-2 rounded border border-slate-300 dark:border-slate-700">&larr;</button>
+              <button type="button" data-action="pan-up" aria-label="${t('filter.moveUp')}" data-i18n-label="filter.moveUp" class="px-2 rounded border border-slate-300 dark:border-slate-700">&uarr;</button>
+              <button type="button" data-action="pan-down" aria-label="${t('filter.moveDown')}" data-i18n-label="filter.moveDown" class="px-2 rounded border border-slate-300 dark:border-slate-700">&darr;</button>
+              <button type="button" data-action="pan-right" aria-label="${t('filter.moveRight')}" data-i18n-label="filter.moveRight" class="px-2 rounded border border-slate-300 dark:border-slate-700">&rarr;</button>
             </div>
-            <div role="group" aria-label="Flip image" class="flex items-center gap-2">
-              <button type="button" data-action="flip-horizontal" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white">Flip horizontal</button>
-              <button type="button" data-action="flip-vertical" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white">Flip vertical</button>
+            <div role="group" aria-label="${t('filter.flipImage')}" data-i18n-label="filter.flipImage" class="flex items-center gap-2">
+              <button type="button" data-action="flip-horizontal" data-i18n="filter.flipHorizontal" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white"></button>
+              <button type="button" data-action="flip-vertical" data-i18n="filter.flipVertical" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white"></button>
             </div>
-            ${filterControlsHtml(imageFilters)}
+            ${filterControlsHtml(imageFilters, translate)}
           </div>` : ''}
 
           <!-- Loading Overlay -->
           <div data-el="loading-box" class="hidden absolute inset-0 z-20 flex items-center justify-center bg-white/85 dark:bg-slate-950/85 backdrop-blur-xs text-sm font-medium text-slate-600 dark:text-slate-300">
-            Loading IIIF Manifest...
+            <span data-i18n="viewer.loading"></span>
           </div>
 
           <!-- Error Box -->
@@ -163,15 +169,15 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
 
           <!-- Empty State -->
           <div data-el="empty-state" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-sm text-slate-500 dark:text-slate-400">
-            <p class="font-medium">No IIIF Manifest loaded</p>
+            <p class="font-medium" data-i18n="viewer.empty"></p>
             <p class="text-xs mt-1">${showUrlInput ? 'Enter a IIIF Presentation 2.0, 3.0, or 4.0 manifest URL above. ' : ''}${allowManifestDrop ? 'Drag a IIIF link here. ' : ''}${showUrlInput || allowManifestDrop ? 'Or call' : 'Call'} <code class="px-1 py-0.5 rounded bg-slate-200 dark:bg-slate-800">loadManifest()</code>.</p>
           </div>
 
           <!-- Prev / Next Canvas Floating Controls -->
           <div data-el="pager-controls" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-10 items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 shadow-md backdrop-blur-xs text-xs">
-            <button type="button" data-action="prev-canvas" title="Previous Canvas (Left Arrow)" class="font-semibold hover:text-purple-600 dark:hover:text-purple-400 px-1">&larr; Prev</button>
+            <button type="button" data-action="prev-canvas" title="${t('viewer.previousCanvas')} (Left Arrow)" class="font-semibold hover:text-purple-600 dark:hover:text-purple-400 px-1">&larr; <span data-i18n="viewer.previous"></span></button>
             <span data-el="canvas-counter" class="font-mono text-[11px] text-slate-500 dark:text-slate-400">1 / 1</span>
-            <button type="button" data-action="next-canvas" title="Next Canvas (Right Arrow)" class="font-semibold hover:text-purple-600 dark:hover:text-purple-400 px-1">Next &rarr;</button>
+            <button type="button" data-action="next-canvas" title="${t('viewer.nextCanvas')} (Right Arrow)" class="font-semibold hover:text-purple-600 dark:hover:text-purple-400 px-1"><span data-i18n="viewer.next"></span> &rarr;</button>
           </div>
           ${timeline === 'scrubber' ? `<section id="${id}-timeline" data-el="timeline-overlay" class="iiif-timeline-overlay" aria-label="Timeline" hidden>
             <button type="button" data-action="close-timeline" class="iiif-timeline-close" aria-label="Close timeline">Close</button>
@@ -188,7 +194,7 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
           ${resizableSidebar ? `<div data-el="sidebar-resizer" class="iiif-sidebar-resizer" role="separator" aria-label="Information panel width" aria-orientation="vertical" aria-controls="${id}-sidebar" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" tabindex="0" title="Drag to resize the information panel"></div>` : ''}
           <div class="shrink-0 flex items-center border-b border-slate-200 dark:border-slate-800 text-xs font-medium">
             <div role="tablist" aria-label="Information sections" class="iiif-sidebar-tabs flex flex-1">
-              ${SIDEBAR_TABS.filter((tab) => sidebarTabs.includes(tab.id)).map((tab) => `<button type="button" role="tab" id="${id}-tab-${tab.id}" aria-controls="${id}-panel" data-tab="${tab.id}" class="flex-1 py-2.5 text-center border-b-2 transition">${tab.label}</button>`).join('')}
+              ${SIDEBAR_TABS.filter((tab) => sidebarTabs.includes(tab.id)).map((tab) => `<button type="button" role="tab" id="${id}-tab-${tab.id}" aria-controls="${id}-panel" data-tab="${tab.id}" data-i18n="sidebar.${tab.id === 'structures' ? 'index' : tab.id === 'annotations' ? 'notes' : tab.id}" class="flex-1 py-2.5 text-center border-b-2 transition"></button>`).join('')}
             </div>
             <button type="button" data-action="toggle-sidebar" title="Close Info Panel" aria-label="Close Info Panel" class="md:hidden px-3 py-2.5 text-slate-600 dark:text-slate-300 hover:text-slate-700 dark:hover:text-slate-200 transition">&times;</button>
           </div>
