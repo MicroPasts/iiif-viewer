@@ -21,13 +21,14 @@ function sourceFor(image, resolveUrl) {
 }
 
 export class InspectionTools {
-  constructor(wrapper, osd, { ruler, curtain, measurement, resolveUrl, translate = createTranslator('en') }) {
+  constructor(wrapper, osd, { ruler, curtain, measurement, resolveUrl, translate = createTranslator('en'), onVisibleLayersChange = () => {} }) {
     this.wrapper = wrapper;
     this.osd = osd;
     this.rulerEnabled = ruler;
     this.curtainEnabled = curtain;
     this.measurementEnabled = measurement;
     this.resolveUrl = resolveUrl;
+    this.onVisibleLayersChange = onVisibleLayersChange;
     this.t = translate;
     this.generation = 0;
     this.layers = [];
@@ -144,6 +145,7 @@ export class InspectionTools {
     this.toolbar.hidden = this.host.hidden;
     this.millimetersPerPixel = this.calibrations.get(this.canvas) ?? null;
     this.measurement?.setCanvas(this.canvas);
+    this.onVisibleLayersChange([]);
     if (this.host.hidden && restoreFocus) {
       this.wrapper.querySelector('[data-el="viewer-root"]')?.focus();
     }
@@ -200,6 +202,7 @@ export class InspectionTools {
     const status = this.host.querySelector('[data-inspect="layer-status"]');
     const size = this.base.getContentSize();
     const errors = [];
+    this.onVisibleLayersChange([]);
     const next = (index) => {
       if (generation !== this.generation) return;
       if (index >= candidates.length) {
@@ -207,6 +210,7 @@ export class InspectionTools {
         status.textContent = errors.length ? errors.join(' ') :
           candidates.length ? '' : this.t('curtain.noLayers');
         this.renderLayers();
+        this.onVisibleLayersChange([]);
         return;
       }
       const candidate = candidates[index];
@@ -232,7 +236,8 @@ export class InspectionTools {
           item.setWidth(bounds.width, true);
           item.setOpacity(0);
           this.layers.push({ item, label: candidate.comparisonCanvas?.label || candidate.label,
-            image: candidate, rawLabel: candidate.rawLabel, comparisonCanvas: candidate.comparisonCanvas, clip: 1, visible: false });
+            image: candidate, rawLabel: candidate.rawLabel, comparisonCanvas: candidate.comparisonCanvas, clip: 1, visible: false,
+            annotations: candidate.annotations || [] });
           next(index + 1);
         },
         error: () => {
@@ -251,7 +256,10 @@ export class InspectionTools {
     this.host.querySelector('[data-inspect="layers"]').innerHTML = this.layers.map((layer, i) => `
       <div class="iiif-inspection-layer">
         <div class="iiif-inspection-layer-header">
-          <span class="iiif-inspection-layer-name">${escapeHtml(layer.label)}</span>
+          <span class="iiif-inspection-layer-name">
+            ${escapeHtml(layer.label)}
+            ${layer.annotations.length ? `<span class="iiif-inspection-layer-annotations" title="${escapeHtml(this.t('curtain.layerAnnotations', { count: layer.annotations.length }))}" aria-label="${escapeHtml(this.t('curtain.layerAnnotations', { count: layer.annotations.length }))}">●</span>` : ''}
+          </span>
           <button type="button" data-layer-visibility="${i}" aria-pressed="${layer.visible}" aria-label="${escapeHtml(this.t(layer.visible ? 'curtain.hideLayer' : 'curtain.showLayer', { label: layer.label }))}">${escapeHtml(this.t(layer.visible ? 'curtain.hide' : 'curtain.show'))}</button>
           <button type="button" data-layer-up="${i}" ${i === this.layers.length - 1 ? 'disabled' : ''} aria-label="${escapeHtml(this.t('curtain.moveUp', { label: layer.label }))}">${escapeHtml(this.t('curtain.up'))}</button>
         </div>
@@ -346,6 +354,7 @@ export class InspectionTools {
       layer.visible = !layer.visible;
       layer.item.setOpacity(layer.visible ? 1 : 0);
       this.renderLayers();
+      this.onVisibleLayersChange(this.layers.filter((entry) => entry.visible).map((entry) => entry.image));
       this.host.querySelector(`[data-layer-visibility="${button.dataset.layerVisibility}"]`)?.focus();
     } else if (button.dataset.layerUp !== undefined) {
       const i = Number(button.dataset.layerUp);
@@ -355,6 +364,7 @@ export class InspectionTools {
         this.renderLayers();
         this.host.querySelector(`[data-layer-visibility="${i + 1}"]`)?.focus();
       }
+      this.onVisibleLayersChange(this.layers.filter((layer) => layer.visible).map((layer) => layer.image));
     }
   }
 

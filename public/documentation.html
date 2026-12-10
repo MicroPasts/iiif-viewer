@@ -505,7 +505,9 @@
     <div class="topbar-actions">
       <input type="search" id="docSearch" class="search-box" placeholder="Filter docs &amp; options…" aria-label="Filter documentation" />
       <a class="btn" href="./index.html">Demo</a>
-      <a class="btn" href="./examples.html">Examples</a>
+      <a class="btn" href="./examples.html">Basic examples</a>
+      <a class="btn" href="./examples.html?example=example-configuration">Configurator</a>
+      <a class="btn" href="./examples.html?section=cookbook">Cookbook</a>
       <a class="btn btn-primary" href="./documentation.html" aria-current="page">Documentation</a>
       <a class="btn icon-btn" href="https://github.com/MicroPasts/iiif-viewer" aria-label="View source on GitHub" title="View source on GitHub"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2.14c-3.22.7-3.89-1.37-3.89-1.37-.53-1.34-1.29-1.69-1.29-1.69-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.74-1.55-2.57-.29-5.27-1.29-5.27-5.69 0-1.25.45-2.27 1.18-3.07-.12-.29-.51-1.46.11-3.03 0 0 .96-.31 3.16 1.17a10.94 10.94 0 0 1 5.76 0c2.2-1.48 3.15-1.17 3.15-1.17.63 1.57.24 2.74.12 3.03.74.8 1.18 1.82 1.18 3.07 0 4.41-2.7 5.39-5.28 5.68.42.36.79 1.06.79 2.13v3.19c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg></a>
       <button class="btn icon-btn" id="themeToggle" type="button" aria-label="Switch to light mode" title="Switch to light mode" aria-pressed="true"><svg class="theme-sun" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364-.707-.707M6.343 6.343l-.707-.707m12.728 0-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg><svg class="theme-moon" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg></button>
@@ -543,6 +545,7 @@
           <li><a href="#side-by-side">Side-by-Side Comparison</a></li>
           <li><a href="#sharing-export">Permalinks, Inspector &amp; Export</a></li>
           <li><a href="#proxy-auth">Proxy Routing &amp; IIIF Auth</a></li>
+          <li><a href="#cookbook-audit">IIIF Cookbook Audit</a></li>
         </ul>
       </div>
       <div class="nav-group">
@@ -1001,6 +1004,57 @@ registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' 
       </section>
 
       <!-- CONFIGURATION TABLE -->
+      <section id="cookbook-audit" data-searchable>
+        <h2>IIIF Cookbook Compatibility Audit</h2>
+        <p><a class="pill" href="./examples.html?section=cookbook">Open all 76 IIIF Cookbook examples →</a></p>
+        <p>This implementation-oriented audit tracks every recipe on the <a href="https://iiif.io/api/cookbook/recipe/all/">IIIF Cookbook full recipe list</a>. Every recipe is classified as Compliant, Partial, or Missing. “Partial” means the content is usable but a prescribed layout or interaction is incomplete. Snapshot files are available in the repository for the <a href="https://github.com/MicroPasts/iiif-viewer/blob/main/audits/cookbook-2026-12-10-previous.md">previous audit</a> and the <a href="https://github.com/MicroPasts/iiif-viewer/blob/main/audits/cookbook-2026-12-10-current.md">current recipe-by-recipe audit</a>.</p>
+        <p><strong>Current result:</strong> 64 Compliant, 11 Partial, and 1 Missing.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Recipe</th><th>Status</th><th>Viewer assessment</th></tr></thead>
+            <tbody>
+              <tr><td>1–5. Image, audio, video, canvas dimensions, Image API</td><td>Compliant</td><td>Static images, media, differing canvas/image dimensions, and deep zoom through IIIF Image API are supported.</td></tr>
+              <tr><td>6–9. Languages, HTML, rights, books</td><td>Compliant</td><td>Language maps, sanitised descriptive HTML, rights links, filmstrip navigation, and multi-canvas books are supported.</td></tr>
+              <tr><td>10. Viewing direction</td><td>Compliant</td><td>Previous/next and both horizontal and vertical arrow navigation follow manifest <code>viewingDirection</code>, including RTL and bottom-to-top.</td></tr>
+              <tr><td>11. Book behavior</td><td>Partial</td><td>The continuous manifest loads and its behavior is retained, but true continuous, paged, and individuals composition is not yet rendered.</td></tr>
+              <tr><td>13–14. Placeholder and accompanying canvases</td><td>Compliant</td><td>Placeholder canvas images become AV posters. Accompanying canvas images are rendered alongside audio content, including IIIF Image API-backed score pages.</td></tr>
+              <tr><td>15. AV start point</td><td>Compliant</td><td>Manifest-level <code>start</code> SpecificResources with a temporal <code>PointSelector</code> open the source canvas and seek to its starting time.</td></tr>
+              <tr><td>0135. Point annotation</td><td>Compliant</td><td>Point selectors render point markers and matching Notes entries.</td></tr>
+              <tr><td>17. A/V transcripts</td><td>Compliant</td><td>Plain-text <code>rendering</code> resources can be enabled with <code>transcripts: true</code> and appear as collapsible Info-panel sections.</td></tr>
+              <tr><td>19–22. Annotation HTML, tagging, hotspot linking</td><td>Compliant</td><td>HTML, textual tags, point markers, and linking annotations work. Linking annotations navigate directly to the referenced canvas without drawing an annotation box.</td></tr>
+              <tr><td>24–27. Ranges and alternative sequences</td><td>Partial</td><td>Nested Index navigation and timed A/V ranges work; multi-span ranges and sequence behaviors are incomplete.</td></tr>
+              <tr><td>29. Metadata on resources</td><td>Compliant</td><td>Manifest and current-canvas metadata are displayed together in the information panel.</td></tr>
+              <tr><td>30–32. Volumes and collections</td><td>Compliant</td><td>Nested Presentation 2/3 collections and volume manifests are browsable. Multi-part collections open their first manifest automatically and retain a Collections section in Info.</td></tr>
+              <tr><td>33–36. Choices, foldouts, and composition</td><td>Partial</td><td>Full-canvas Choice layers and positioned multi-image compositions render; non-paged foldout behavior and a dedicated choice selector remain incomplete.</td></tr>
+              <tr><td>40–45. Rotation and annotation CSS</td><td>Compliant</td><td>Image API rotation selectors generate rotated service requests, and external annotation CSS is loaded through a scoped sanitiser.</td></tr>
+              <tr><td>46–47. Rendering and homepage</td><td>Compliant</td><td>Homepage links and alternative <code>rendering</code> resources are displayed, including format labels.</td></tr>
+              <tr><td>53. Structured metadata link</td><td>Compliant</td><td><code>seeAlso</code> resources are linked from metadata.</td></tr>
+              <tr><td>57. Presentation 2 and 3 at one URL</td><td>Compliant</td><td>The viewer parses Presentation 2 and 3; the publisher remains responsible for content negotiation.</td></tr>
+              <tr><td>64–68. A/V tables of contents and newspapers</td><td>Partial</td><td>Timed ranges work; multi-media canvases, transcript resources, and layout behaviors remain incomplete.</td></tr>
+              <tr><td>74. Multilingual captions</td><td>Compliant</td><td>Embedded, Choice, and referenced supplementing VTT captions with language labels are selectable.</td></tr>
+              <tr><td>103. Timed poetry annotations</td><td>Compliant</td><td>Temporal annotation targets seek the player.</td></tr>
+              <tr><td>117–118. Thumbnails and multi-value language maps</td><td>Compliant</td><td>Manifest and canvas thumbnails, plus multi-value language arrays, are parsed and supported.</td></tr>
+              <tr><td>139–154. Geographic resources</td><td>Compliant</td><td>Geographic annotations and manifest-level <code>navPlace</code> are displayed on maps.</td></tr>
+              <tr><td>202. Start at a specific canvas</td><td>Compliant</td><td>Manifest Presentation 3 <code>start</code> and Presentation 2 <code>startCanvas</code> select the initial canvas unless the host explicitly supplies <code>initialCanvas</code>, a permalink, or navigation state.</td></tr>
+              <tr><td>219. Video captions</td><td>Compliant</td><td>Embedded VTT caption files are supported.</td></tr>
+              <tr><td>229–230. Video navigation and chronology</td><td>Compliant</td><td><code>navDate</code> timelines, range thumbnails, and <code>no-nav</code> suppression are supported.</td></tr>
+              <tr><td>231–234. Captions guidance, thumbnails, provider</td><td>Compliant</td><td>Captions, transcripts, canvas thumbnails, provider labels, logos, and provider homepages are exposed.</td></tr>
+              <tr><td>240. Canvas-level <code>navPlace</code></td><td>Compliant</td><td>Canvas locations and navigation are supported.</td></tr>
+              <tr><td>253–257. Transcript and HLS</td><td>Compliant</td><td>Transcript files render in the Info panel, and HLS plays through native support or an Hls.js fallback.</td></tr>
+              <tr><td>258–269. Annotation variants</td><td>Partial</td><td>Text, points, polygons, embedded pages, referenced pages, full-canvas regions, and image bodies work. External-target interactions remain incomplete.</td></tr>
+              <tr><td>283. Missing image</td><td>Compliant</td><td>Canvases without an image receive an accessible generated SVG placeholder thumbnail in filmstrip navigation.</td></tr>
+              <tr><td>299. Addressing a spatial region</td><td>Compliant</td><td>Painting-body <code>ImageApiSelector</code> regions request a cropped IIIF image derivative and use the region dimensions.</td></tr>
+              <tr><td>306–326. External pages, collections, place/time, layers</td><td>Partial</td><td>External pages, paginated Annotation Collections, grouping, navPlace/navDate, and visible-layer annotations work. Linked-manifest traversal remains incomplete.</td></tr>
+              <tr><td>346–377. Multilingual and image annotation bodies</td><td>Compliant</td><td>Annotation Choice bodies follow the active locale; point markers, textual notes, and image annotation bodies are rendered.</td></tr>
+              <tr><td>434. Choice of audio formats</td><td>Compliant</td><td>All compatible A/V Choice alternatives are exposed in the playback format selector.</td></tr>
+              <tr><td>466–485. Manifest links and Content State regions</td><td>Compliant</td><td>The viewer accepts <code>iiif-content</code> URLs, raw/encoded Content State annotations, canvas targets, and spatial regions, including multi-canvas comparison state.</td></tr>
+              <tr><td>489–599. Multimedia, visible text, and drag/drop</td><td>Partial</td><td>Positioned mixed-media painting, timed content, visible canvas text, Content State comparison, and drag-in work. Full cross-canvas sequencing and general drag-out remain incomplete.</td></tr>
+              <tr><td>608. Single 3D model</td><td>Compliant</td><td>Presentation 4 Scene/Model resources render through the Three.js model viewer.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section id="configuration" data-searchable>
         <h2>Configuration Options</h2>
         <div class="table-wrap">
@@ -1015,6 +1069,7 @@ registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' 
             </thead>
             <tbody>
               <tr><td><code>manifestUrl</code> (or <code>url</code>)</td><td><code>string</code></td><td><code>''</code></td><td>URL of a IIIF Presentation manifest or Presentation 2.x/3.0 collection to fetch on mount.</td></tr>
+              <tr><td><code>contentState</code></td><td><code>string | object</code></td><td><code>null</code></td><td>IIIF Content State URL, encoded value, or annotation to resolve on mount.</td></tr>
               <tr><td><code>manifest</code> (or <code>data</code>)</td><td><code>object | string</code></td><td><code>null</code></td><td>Pre-loaded IIIF manifest or collection JSON object or JSON string.</td></tr>
               <tr><td><code>initialCanvas</code></td><td><code>number</code></td><td><code>0</code></td><td>Zero-based index of the initial canvas or 3D scene to display.</td></tr>
               <tr><td><code>proxyRoutes</code></td><td><code>object | array | function</code></td><td><code>null</code></td><td>Rewrites URLs of type <code>'manifest'</code>, <code>'image'</code>, <code>'media'</code>, <code>'model'</code>, <code>'thumbnail'</code>, <code>'annotation'</code>, <code>'search'</code>, or <code>'navplace'</code>. Accepts <code>{ prefix: replacement }</code>, <code>[{ match, replace, types }]</code> with string or <code>RegExp</code> matches, or <code>(url, resourceType) =&gt; string</code>. Array rule <code>types</code> is optional.</td></tr>
@@ -1029,11 +1084,13 @@ registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' 
               <tr><td><code>themeVars</code></td><td><code>object</code></td><td><code>{}</code></td><td>CSS custom properties (<code>--iiif-*</code>) applied inline to the host. See <a href="#customising-colours--styles">Customising Colours &amp; Styles</a>.</td></tr>
               <tr><td><code>height</code></td><td><code>string</code></td><td><code>'680px'</code></td><td>CSS height of the viewer container when not in fullscreen; the viewer has a <code>540px</code> minimum height.</td></tr>
               <tr><td><code>logo</code></td><td><code>{ src: string, alt?: string } | null</code></td><td><code>null</code></td><td>Optional toolbar image before the IIIF Viewer badge (aspect ratio preserved within <code>120 × 32</code> CSS pixels). Loaded directly by the browser, independent of IIIF proxy settings. Omit <code>alt</code> or use <code>''</code> for decorative logos.</td></tr>
+              <tr><td><code>manifestThumbnail</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Show the manifest-level <code>thumbnail</code> at the top of the Info metadata panel.</td></tr>
               <tr><td><code>locale</code></td><td><code>string</code></td><td>Saved/browser locale or <code>'en'</code></td><td>UI locale for labels, buttons, messages, and direction. <code>setLocale()</code> normalizes BCP-47 tags and also updates manifest content language.</td></tr>
               <tr><td><code>language</code></td><td><code>string</code></td><td><code>locale</code></td><td>Preferred language code for manifest labels and metadata when it differs from the UI locale.</td></tr>
               <tr><td><code>messages</code></td><td><code>object</code></td><td><code>{}</code></td><td>Per-instance translation overrides; omitted keys fall back to the registered locale and English.</td></tr>
               <tr><td><code>showLocaleToggle</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Shows the toolbar locale selector when more than one locale is registered. Embedders with a global language control can hide it.</td></tr>
               <tr><td><code>summaryCollapseLength</code></td><td><code>number</code></td><td><code>300</code></td><td>Plain-text summary length above which a <strong>Show more</strong> control appears; set to <code>0</code> or a negative number to disable collapsing.</td></tr>
+              <tr><td><code>htmlSanitization</code></td><td><code>'aggressive' | 'medium' | 'relaxed'</code></td><td><code>'medium'</code></td><td>Controls rich HTML in metadata, summaries, attribution, annotations, and painted text. All modes block scripts, events, forms, frames, SVG, styles, and unsafe URLs. <code>relaxed</code> additionally permits common semantic HTML and safe <code>&lt;img&gt;</code> elements.</td></tr>
               <tr><td><code>showUrlInput</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Shows or hides the manifest URL input bar in the top toolbar.</td></tr>
               <tr><td><code>allowManifestDrop</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Allows manifest URLs or IIIF links to be dropped onto the viewer for loading.</td></tr>
               <tr><td><code>showSidebar</code></td><td><code>boolean</code></td><td><code>true</code> at widths ≥ <code>768px</code>; otherwise <code>false</code></td><td>Initial visibility of the Metadata / Index / Notes / Search / Map sidebar.</td></tr>
@@ -1051,6 +1108,7 @@ registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' 
               <tr><td><code>inspector</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the IIIF JSON inspector drawer for manifests and the current canvas or scene.</td></tr>
               <tr><td><code>timeline</code></td><td><code>boolean | 'scrubber'</code></td><td><code>false</code></td><td>Enable chronological collection-member navigation and a primary-canvas timeline; <code>true</code> uses a drawer, <code>'scrubber'</code> a bottom pane.</td></tr>
               <tr><td><code>imageDownload</code></td><td><code>boolean | object</code></td><td><code>false</code></td><td>Enable full-canvas image downloads; optionally configure sizes, limits, and full-resolution access.</td></tr>
+              <tr><td><code>transcripts</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Fetch plain-text media <code>rendering</code> resources and show them as collapsible sections in the Info panel.</td></tr>
               <tr><td><code>onAuthChange</code></td><td><code>function</code></td><td><code>null</code></td><td>Called with <code>{ status, resourceType, service, error }</code> for manifest, image, and media access changes in either pane. <code>status</code> is <code>'unauthorized'</code>, <code>'forbidden'</code>, <code>'authorized'</code>, or <code>'error'</code>; tokens are not included.</td></tr>
               <tr><td><code>onLocaleChange</code></td><td><code>function</code></td><td><code>null</code></td><td>Called with the normalized locale after <code>setLocale()</code> or a toolbar language selection.</td></tr>
               <tr><td><code>onSelectScene</code></td><td><code>function</code></td><td><code>null</code></td><td>Optional callback <code>(container, sceneData, meta) =&gt; instance</code> for custom 3D scene rendering. Receives normalized <code>sceneData</code> (<code>modelUrl</code> resolved through proxy routing, <code>format</code>, <code>transforms</code>, <code>thumbnail</code>) and <code>{ theme, title, locale }</code>. Returned instance may implement <code>destroy()</code>, <code>setTheme(theme)</code>, <code>setLocale(locale)</code>, and <code>handleResize()</code>.</td></tr>
@@ -1258,6 +1316,6 @@ npm run test:e2e     # Run Playwright browser tests</code></pre>
     sections.forEach((sec) => observer.observe(sec));
   </script>
   <script type="module" src="./documentation-mermaid.js"></script>
-  <!-- Synced from README.md on 2026-12-10T10:43:25.775Z -->
+  <!-- Synced from README.md on 2026-12-10T21:06:52.752Z -->
 </body>
 </html>

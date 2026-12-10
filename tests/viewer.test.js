@@ -115,9 +115,175 @@ describe('IIIF viewer', () => {
     expect(viewer.state.manifest.metadata[0]).toMatchObject({ label: 'Sujet', value: 'Mère de Whistler' });
   });
 
+  it('honors manifest start unless an explicit canvas is configured and reverses RTL navigation', async () => {
+    viewer = new IIIFViewer(container);
+    await viewer.setManifest({
+      type: 'Manifest', id: 'rtl', viewingDirection: 'right-to-left',
+      start: { id: 'canvas-2', type: 'Canvas' },
+      items: [
+        { type: 'Canvas', id: 'canvas-1', items: [] },
+        { type: 'Canvas', id: 'canvas-2', items: [] },
+        { type: 'Canvas', id: 'canvas-3', items: [] },
+      ],
+    });
+
+    expect(viewer.state.canvasIndex).toBe(1);
+    viewer.wrapper.querySelector('[data-action="next-canvas"]').click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(viewer.state.canvasIndex).toBe(0);
+    viewer.destroy();
+
+    viewer = new IIIFViewer(container, { initialCanvas: 2 });
+    await viewer.setManifest({
+      type: 'Manifest', id: 'explicit-start',
+      start: { id: 'canvas-1', type: 'Canvas' },
+      items: [
+        { type: 'Canvas', id: 'canvas-1', items: [] },
+        { type: 'Canvas', id: 'canvas-2', items: [] },
+        { type: 'Canvas', id: 'canvas-3', items: [] },
+      ],
+    });
+    expect(viewer.state.canvasIndex).toBe(2);
+  });
+
+  it('exposes alternative renderings and providers in metadata', async () => {
+    viewer = new IIIFViewer(container);
+    await viewer.setManifest({
+      type: 'Manifest',
+      rendering: [{ id: 'transcript.txt', label: { en: ['Transcript'] }, format: 'text/plain' }],
+      provider: [{ label: { en: ['Museum'] }, homepage: [{ id: 'https://museum.test', label: { en: ['Website'] } }] }],
+      items: [{ type: 'Canvas', id: 'canvas', items: [] }],
+    });
+
+    const sidebar = viewer.wrapper.querySelector('[data-el="sidebar-content"]');
+    expect(sidebar.textContent).toContain('Alternative representations');
+    expect(sidebar.textContent).toContain('Transcript');
+    expect(sidebar.textContent).toContain('Museum');
+  });
+
+  it('optionally shows the manifest thumbnail in Info', async () => {
+    viewer = new IIIFViewer(container, { manifestThumbnail: true, showSidebar: true });
+    await viewer.setManifest({
+      type: 'Manifest', thumbnail: [{ id: 'thumb.jpg', type: 'Image' }],
+      items: [{ type: 'Canvas', id: 'canvas', items: [] }],
+    });
+    const image = viewer.wrapper.querySelector('[data-el="sidebar-content"] img[src="thumb.jpg"]');
+    expect(image).not.toBeNull();
+  });
+
+  it('follows Annotation Collection first and next pages', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ type: 'AnnotationCollection', first: 'page-1' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ type: 'AnnotationPage', items: [
+        { id: 'a1', body: { value: 'First' } },
+      ], next: 'page-2' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ type: 'AnnotationPage', items: [
+        { id: 'a2', body: { value: 'Second' } },
+      ] }) }));
+    viewer = new IIIFViewer(container);
+    const result = await viewer.fetchAnnotationCollection('https://example.test/collection.json');
+    expect(result.list).toHaveLength(2);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('opens the first manifest in a collection and exposes collection members in metadata', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url) => ({
+      ok: true,
+      json: async () => String(url).includes('volume-1')
+        ? { type: 'Manifest', id: 'volume-1', label: { en: ['Volume 1'] }, items: [
+            { type: 'Canvas', id: 'canvas-1', items: [] },
+          ] }
+        : {
+            type: 'Collection', id: 'collection', label: { en: ['Volumes'] }, behavior: ['multi-part'],
+            items: [
+              { id: 'https://example.test/volume-1', type: 'Manifest', label: { en: ['Volume 1'] } },
+              { id: 'https://example.test/volume-2', type: 'Manifest', label: { en: ['Volume 2'] } },
+            ],
+          },
+    })));
+    viewer = new IIIFViewer(container, { showSidebar: true });
+    await viewer.loadManifest('https://example.test/collection.json');
+    await vi.waitFor(() => expect(viewer.state.manifest?.label).toBe('Volume 1'));
+    viewer.renderSidebar();
+    expect(viewer.wrapper.querySelectorAll('[data-sidebar-collection-item]')).toHaveLength(2);
+  });
+
+  it('loads media transcripts into the Info panel only when enabled', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true, text: async () => 'Transcript body',
+    }));
+    viewer = new IIIFViewer(container, { transcripts: true, showSidebar: true });
+    await viewer.setManifest({
+      type: 'Manifest',
+      items: [{
+        type: 'Canvas', id: 'media', duration: 10,
+        items: [{ items: [{ motivation: 'painting', body: { id: 'video.mp4', type: 'Video' } }] }],
+        rendering: [{ id: 'transcript.txt', label: { en: ['Transcript'] }, format: 'text/plain' }],
+      }],
+    });
+
+    await vi.waitFor(() => expect(viewer.wrapper.querySelector('.iiif-sidebar-transcript')).not.toBeNull());
+    expect(viewer.wrapper.querySelector('.iiif-sidebar-transcript').textContent).toContain('Transcript body');
+  });
+
+  it('keeps linking annotations off the image overlay while retaining direct navigation', async () => {
+    viewer = new IIIFViewer(container);
+    await viewer.setManifest({
+      type: 'Manifest',
+      items: [
+        {
+          type: 'Canvas', id: 'canvas-1', items: [{ items: [{
+            motivation: 'painting', body: { id: 'base.jpg', type: 'Image' },
+          }] }],
+          annotations: [{ items: [{
+            motivation: 'linking',
+            body: [
+              { type: 'TextualBody', value: 'Close-up' },
+              { type: 'SpecificResource', source: { id: 'canvas-2', type: 'Canvas' } },
+            ],
+            target: 'canvas-1#xywh=1,2,3,4',
+          }] }],
+        },
+        { type: 'Canvas', id: 'canvas-2', items: [{ items: [{
+          motivation: 'painting', body: { id: 'detail.jpg', type: 'Image' },
+        }] }] },
+      ],
+    });
+
+    const link = viewer.state.manifest.canvases[0].annotations[0];
+    expect(link.linkTarget).toBe('canvas-2');
+    expect(link.xywh).toEqual([1, 2, 3, 4]);
+    viewer.osdController.onAnnotationClick(link, 0);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(viewer.state.canvasIndex).toBe(1);
+  });
+
+  it('groups Notes by referenced Annotation Collection', async () => {
+    viewer = new IIIFViewer(container);
+    await viewer.setManifest({
+      type: 'Manifest',
+      items: [{
+        type: 'Canvas', id: 'canvas',
+        items: [{ items: [{ motivation: 'painting', body: { id: 'base.jpg', type: 'Image' } }] }],
+        annotations: [{
+          id: 'page.json', type: 'AnnotationPage',
+          partOf: [{ id: 'collection.json', type: 'AnnotationCollection', label: { en: ['Layout markup'] } }],
+        }],
+      }],
+    });
+    viewer.state.manifest.canvases[0].annotations.push({
+      text: 'Column heading', motivation: 'tagging', collectionId: 'collection.json',
+      collectionLabel: 'Layout markup',
+    });
+    viewer.sidebar.setTab('annotations');
+    viewer.renderSidebar();
+    expect(viewer.wrapper.querySelector('[data-el="sidebar-content"] summary').textContent).toContain('Layout markup');
+  });
+
   it('validates raster corner configuration and scopes it to the active canvas', async () => {
     expect(() => new IIIFViewer(container, { baseMaps: [{ label: 'Broken' }] })).toThrow(/baseMaps/);
     expect(() => new IIIFViewer(container, { imageFilters: { controls: ['brightness', 'unknown'] } })).toThrow(/imageFilters/);
+    expect(() => new IIIFViewer(container, { htmlSanitization: 'unsafe' })).toThrow(/htmlSanitization/);
     expect(() => new IIIFViewer(container, { mapRaster: { canvasId: 'canvas', url: 'image', coordinates: [[0, 1]] } })).toThrow(/mapRaster/);
     expect(() => new IIIFViewer(container, { mapRaster: { canvasId: 'canvas', url: 'image',
       coordinates: [[0, 1], [1, 1], [1, 0], [0, 0]], opacity: 2 } })).toThrow(/mapRaster/);
@@ -512,7 +678,7 @@ describe('IIIF viewer', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
-  it('browses remote and embedded collections using proxy and fetch options', async () => {
+  it('auto-opens the first manifest while retaining collection members in Info', async () => {
     const root = { type: 'Collection', id: 'https://example.test/root/', label: { en: ['Series'] }, items: [
       { type: 'Collection', id: 'sub', label: { en: ['Volumes'] } },
       { type: 'Manifest', id: 'embedded', label: { en: ['Embedded'] }, items: manifest.items },
@@ -871,6 +1037,20 @@ describe('IIIF viewer', () => {
     resolveFetch({ ok: true, json: async () => ({ items: [] }) });
     await navigation;
     expect(mocks.osd.focusAnnotation).not.toHaveBeenCalled();
+  });
+
+  it('draws a bounding box for an exact Content State region', async () => {
+    viewer = new IIIFViewer(container, { manifest });
+    await viewer.goToCanvas(1, { exactRegion: [10, 20, 30, 40] });
+    expect(mocks.osd.open).toHaveBeenLastCalledWith(
+      { type: 'image', url: 'https://example.test/image/1.jpg' },
+      [expect.objectContaining({
+        id: 'iiif-content-state-region',
+        text: 'Content State region',
+        xywh: [10, 20, 30, 40],
+      })],
+      { xywh: [10, 20, 30, 40], exactView: true },
+    );
   });
 
   it.each([

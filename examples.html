@@ -19,7 +19,9 @@
         </div>
         <nav class="flex flex-wrap items-center gap-2 text-sm font-semibold" aria-label="Demo navigation">
           <a class="rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900" href="./index.html">Demo</a>
-          <a class="rounded-lg border border-amber-500 bg-amber-50 px-3 py-2 text-amber-800 dark:border-amber-600 dark:bg-amber-500/10 dark:text-amber-300" href="./examples.html" aria-current="page">Examples</a>
+          <a class="rounded-lg border border-amber-500 bg-amber-50 px-3 py-2 text-amber-800 dark:border-amber-600 dark:bg-amber-500/10 dark:text-amber-300" href="./examples.html">Basic examples</a>
+          <a class="rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900" href="./examples.html?example=example-configuration">Configurator</a>
+          <a class="rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900" href="./examples.html?section=cookbook">Cookbook compliance</a>
           <a class="rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900" href="./documentation.html">Documentation</a>
           <a class="rounded-lg border border-slate-300 bg-white p-2 dark:border-slate-700 dark:bg-slate-900" href="https://github.com/MicroPasts/iiif-viewer" aria-label="View source on GitHub" title="View source on GitHub"><svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2.14c-3.22.7-3.89-1.37-3.89-1.37-.53-1.34-1.29-1.69-1.29-1.69-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.74-1.55-2.57-.29-5.27-1.29-5.27-5.69 0-1.25.45-2.27 1.18-3.07-.12-.29-.51-1.46.11-3.03 0 0 .96-.31 3.16 1.17a10.94 10.94 0 0 1 5.76 0c2.2-1.48 3.15-1.17 3.15-1.17.63 1.57.24 2.74.12 3.03.74.8 1.18 1.82 1.18 3.07 0 4.41-2.7 5.39-5.28 5.68.42.36.79 1.06.79 2.13v3.19c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg></a>
           <button id="demo-theme" type="button" aria-label="Dark mode" aria-pressed="true" title="Switch to light mode" class="rounded-lg border border-slate-300 bg-white p-2 dark:border-slate-700 dark:bg-slate-900"><svg data-theme-icon="sun" aria-hidden="true" class="hidden h-5 w-5 dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364-.707-.707M6.343 6.343l-.707-.707m12.728 0-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg><svg data-theme-icon="moon" aria-hidden="true" class="block h-5 w-5 dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg></button>
@@ -49,6 +51,7 @@
               <label><input type="checkbox" data-option="resizableSidebar" /> Resizable Info panel</label>
               <label><input type="checkbox" data-option="externalViewers" checked /> External viewer links</label>
               <label><input type="checkbox" data-option="showLocaleSelector" checked /> Locale selector</label>
+              <label><input type="checkbox" data-option="manifestThumbnail" /> Manifest thumbnail in Info</label>
               <label><input type="checkbox" data-option="permalink" checked /> Share current view</label>
               <label><input type="checkbox" data-option="persistCanvasTransform" /> Keep view between canvases</label>
               <label><input type="checkbox" data-configuration-logo /> Show example toolbar logo</label>
@@ -58,6 +61,7 @@
               <label><input type="checkbox" data-option="inspector" /> JSON inspector</label>
               <label><input type="checkbox" data-option="sideBySide" /> Side-by-side comparison</label>
               <label><input type="checkbox" data-option="imageDownload" /> Image download</label>
+              <label><input type="checkbox" data-option="transcripts" /> Show transcripts in Info</label>
               <label><input type="checkbox" data-option="physicalRuler" data-live /> Physical ruler and reference objects</label>
               <label><input type="checkbox" data-option="measurement" data-live /> Measurement</label>
             </fieldset>
@@ -125,6 +129,13 @@
                   <option value="default">Default</option>
                   <option value="amber">Amber</option>
                   <option value="teal">Teal</option>
+                </select>
+              </label>
+              <label>HTML sanitization
+                <select data-configuration-select="htmlSanitization" class="ml-1 rounded border border-slate-400 bg-white p-1 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white">
+                  <option value="medium">Medium — formatting and links</option>
+                  <option value="aggressive">Aggressive — paragraphs only</option>
+                  <option value="relaxed">Relaxed — safe semantic HTML and images</option>
                 </select>
               </label>
             </div>
@@ -682,6 +693,102 @@ new IIIFViewer('#example-scale', {
         teal: { '--iiif-accent': '#0f766e', '--iiif-accent-hover': '#115e59' },
         default: { '--iiif-accent': null, '--iiif-accent-hover': null },
       };
+      const cookbookRecipes = [
+        ['0001-mvm-image', 'Simplest Manifest — Single Image File', 'Compliant'],
+        ['0002-mvm-audio', 'Simplest Manifest — Audio', 'Compliant'],
+        ['0003-mvm-video', 'Simplest Manifest — Video', 'Compliant'],
+        ['0004-canvas-size', 'Image and Canvas with Differing Dimensions', 'Compliant'],
+        ['0005-image-service', 'Basic Use of a IIIF Image Service', 'Compliant'],
+        ['0006-text-language', 'Internationalization and Multi-language Values', 'Compliant'],
+        ['0007-string-formats', 'Embedding HTML in Descriptive Properties', 'Compliant'],
+        ['0008-rights', 'Rights Statement', 'Compliant'],
+        ['0009-book-1', 'Simple Manifest — Book', 'Compliant'],
+        ['0010-book-2-viewing-direction', 'Viewing Direction and Navigation', 'Compliant'],
+        ['0011-book-3-behavior', 'Book Behavior Variations', 'Partial'],
+        ['0013-placeholderCanvas', 'Load a Preview Image Before Main Content', 'Compliant'],
+        ['0014-accompanyingcanvas', 'Audio with Accompanying Image', 'Compliant'],
+        ['0015-start', 'Begin Playback at a Specific Point', 'Compliant'],
+        ['0135-annotating-point-in-canvas', 'Annotate a Point of an Image', 'Compliant'],
+        ['0017-transcription-av', 'Transcript Files of A/V Content', 'Compliant'],
+        ['0019-html-in-annotations', 'HTML in Annotations', 'Compliant'],
+        ['0021-tagging', 'Simple Annotation — Tagging', 'Compliant'],
+        ['0022-linking-with-a-hotspot', 'Hotspot Linking', 'Compliant'],
+        ['0024-book-4-toc', 'Table of Contents for Book Chapters', 'Compliant'],
+        ['0025-newspaper-article-index', 'Navigation by Newspaper Article', 'Partial'],
+        ['0026-toc-opera', 'Table of Contents for A/V Content', 'Compliant'],
+        ['0027-alternative-page-order', 'Alternative Page Sequences', 'Partial'],
+        ['0029-metadata-anywhere', 'Metadata on Any Resource', 'Compliant'],
+        ['0030-multi-volume', 'Multi-volume Work', 'Compliant'],
+        ['0031-bound-multivolume', 'Multiple Volumes in One Bound Volume', 'Partial'],
+        ['0032-collection', 'Simple Collection', 'Compliant'],
+        ['0033-choice', 'Multiple Choice of Images', 'Partial'],
+        ['0035-foldouts', 'Foldouts, Flaps, and Maps', 'Partial'],
+        ['0036-composition-from-multiple-images', 'Composition from Multiple Images', 'Compliant'],
+        ['0040-image-rotation-service', 'Image Rotation Two Ways', 'Compliant'],
+        ['0045-css', 'CSS in an Annotation', 'Compliant'],
+        ['0046-rendering', 'Alternative Representations', 'Compliant'],
+        ['0047-homepage', 'Linking to an Object Web Page', 'Compliant'],
+        ['0053-seeAlso', 'Linking to Structured Metadata', 'Compliant'],
+        ['0057-publishing-v2-and-v3', 'Publishing Presentation 2 and 3', 'Compliant'],
+        ['0064-opera-one-canvas', 'A/V Table of Contents on One Canvas', 'Partial'],
+        ['0065-opera-multiple-canvases', 'A/V Table of Contents on Multiple Canvases', 'Compliant'],
+        ['0068-newspaper', 'Basic Newspaper', 'Partial'],
+        ['0074-multiple-language-captions', 'Multilingual Captions', 'Compliant'],
+        ['0103-poetry-reading-annotations', 'Annotated Poetry Reading', 'Compliant'],
+        ['0117-add-image-thumbnail', 'Image Thumbnail for Manifest', 'Compliant'],
+        ['0118-multivalue', 'Multiple Values in Language Maps', 'Compliant'],
+        ['0139-geolocate-canvas-fragment', 'Geographic Canvas Fragment', 'Compliant'],
+        ['0154-geo-extension', 'Locate a Manifest on a Map', 'Compliant'],
+        ['0202-start-canvas', 'Begin with a Specific Canvas', 'Compliant'],
+        ['0219-using-caption-file', 'Video Caption File', 'Compliant'],
+        ['0229-behavior-ranges', 'Thumbnail Navigation and no-nav', 'Compliant'],
+        ['0230-navdate', 'Navigation by Chronology', 'Compliant'],
+        ['0231-transcript-meta-recipe', 'Transcript, Caption, and Subtitle Guidance', 'Compliant'],
+        ['0232-image-thumbnail-canvas', 'Canvas Thumbnail Discussion', 'Compliant'],
+        ['0234-provider', 'Acknowledge Content Contributors', 'Compliant'],
+        ['0240-navPlace-on-canvases', 'Canvas Locations on a Web Map', 'Compliant'],
+        ['0253-using-transcript-file', 'Video with Accompanying Transcript', 'Compliant'],
+        ['0257-serving-hls-files', 'Serving HLS Video', 'Compliant'],
+        ['0258-tagging-external-resource', 'Tagging with an External Resource', 'Partial'],
+        ['0261-non-rectangular-commenting', 'Non-rectangular Annotation', 'Compliant'],
+        ['0266-full-canvas-annotation', 'Simplest Annotation', 'Compliant'],
+        ['0269-embedded-or-referenced-annotations', 'Embedded or Referenced Annotations', 'Compliant'],
+        ['0283-missing-image', 'Missing Images in a Sequence', 'Compliant'],
+        ['0299-region', 'Addressing a Spatial Region', 'Compliant'],
+        ['0306-linking-annotations-to-manifests', 'External Annotation Pages', 'Partial'],
+        ['0309-annotation-collection', 'Annotation Collections', 'Compliant'],
+        ['0318-navPlace-navDate', 'Locate an Item in Place and Time', 'Compliant'],
+        ['0326-annotating-image-layer', 'Annotate Specific Images or Layers', 'Compliant'],
+        ['0346-multilingual-annotation-body', 'Multilingual Annotation Bodies', 'Compliant'],
+        ['0377-image-in-annotation', 'Image in Annotations', 'Compliant'],
+        ['0434-choice-av', 'Choice of Audio Formats', 'Compliant'],
+        ['0466-link-for-loading-manifest', 'Viewer Loading Link', 'Compliant'],
+        ['0485-contentstate-canvas-region', 'Content State Canvas Region', 'Compliant'],
+        ['0489-multimedia-canvas', 'Multiple Media Types on a Timeline', 'Partial'],
+        ['0540-link-for-opening-multiple-canvases', 'Multiple Canvas Content State', 'Compliant'],
+        ['0560-resources-on-a-timeline', 'Resources Sequenced on a Timeline', 'Missing'],
+        ['0561-text-on-image', 'Visible Text Resource on a Canvas', 'Compliant'],
+        ['0599-drag-and-drop', 'Drag and Drop', 'Compliant'],
+        ['0608-mvm-3d', 'Simplest Manifest — 3D Model', 'Compliant'],
+      ];
+      const cookbookManifestOverrides = {
+        '0561-text-on-image': 'https://iiif.io/api/cookbook/recipe/0561-text-on-image/manifest.json',
+        '0485-contentstate-canvas-region': 'https://iiif.io/api/cookbook/recipe/0485-contentstate-canvas-region/annotation.json',
+        '0434-choice-av': 'https://iiif.io/api/cookbook/recipe/0434-choice-av/manifest.json',
+        '0318-navPlace-navDate': 'https://iiif.io/api/cookbook/recipe/0318-navPlace-navDate/collection.json',
+        '0257-serving-hls-files': 'https://iiif.io/api/cookbook/recipe/0257-serving-hls-files/manifest.json',
+        '0068-newspaper': 'https://iiif.io/api/cookbook/recipe/0068-newspaper/newspaper_title-collection.json',
+        '0040-image-rotation-service': 'https://iiif.io/api/cookbook/recipe/0040-image-rotation-service/manifest-service.json',
+        '0030-multi-volume': 'https://iiif.io/api/cookbook/recipe/0030-multi-volume/collection.json',
+        '0032-collection': 'https://iiif.io/api/cookbook/recipe/0032-collection/collection.json',
+        '0010-book-2-viewing-direction': 'https://iiif.io/api/cookbook/recipe/0010-book-2-viewing-direction/manifest-rtl.json',
+        '0011-book-3-behavior': 'https://iiif.io/api/cookbook/recipe/0011-book-3-behavior/manifest-continuous.json',
+        '0230-navdate': 'https://iiif.io/api/cookbook/recipe/0230-navdate/navdate-collection.json',
+        '0608-mvm-3d': 'https://iiif.io/api/cookbook/recipe/0608-mvm-3d/v4/manifest.json',
+      };
+      const cookbookNonRunnable = new Set([
+        '0057-publishing-v2-and-v3', '0231-transcript-meta-recipe', '0232-image-thumbnail-canvas',
+      ]);
       const exampleOptions = {
         'example-configuration': {},
         'example-kiosk': { manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/rosetta-stone-manifest.json', showSidebar: false, kiosk: { shortcut: 'Ctrl+Alt+K', inactivityMs: 120000 } },
@@ -747,13 +854,120 @@ new IIIFViewer('#example-scale', {
         'example-measurement': { showUrlInput: false, allowManifestDrop: false, showSidebar: false, physicalRuler: true, measurement: true },
         'example-download': { showUrlInput: false, allowManifestDrop: false, physicalRuler: true, imageDownload: { widths: [300, 600], maxPixels: 4000000 }, showSidebar: false},
       };
+      const cookbookIds = [];
+      for (const [slug, title, status] of cookbookRecipes) {
+        const id = `example-cookbook-${slug}`;
+        const details = document.createElement('details');
+        details.hidden = true;
+        details.className = 'rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4';
+        details.dataset.complianceStatus = status;
+        const summary = document.createElement('summary');
+        summary.className = 'cursor-pointer font-semibold';
+        summary.textContent = `${slug.slice(0, 4)} · ${title}`;
+        const body = document.createElement('div');
+        body.className = 'space-y-3 pt-3';
+        const statusLabel = document.createElement('p');
+        statusLabel.className = 'text-sm';
+        statusLabel.innerHTML = `<strong>Status:</strong> ${status}. <a class="underline" href="https://iiif.io/api/cookbook/recipe/${slug}/" target="_blank" rel="noreferrer">Read the IIIF Cookbook recipe ↗</a>`;
+        body.append(statusLabel);
+        if (slug === '0599-drag-and-drop') {
+          const dragHint = document.createElement('div');
+          dragHint.className = 'flex items-center gap-3 rounded-lg border border-slate-300 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-950';
+          dragHint.innerHTML = `
+            <a data-iiif-drag-source draggable="true"
+              href="https://iiif.io/api/cookbook/recipe/0599-drag-and-drop/manifest.json"
+              class="inline-flex shrink-0 items-center gap-2 rounded border border-slate-300 bg-white px-3 py-2 font-semibold shadow-sm dark:border-slate-600 dark:bg-slate-800"
+              aria-label="Drag this IIIF Content State onto the viewer">
+              <img src="https://iiif.io/assets/uploads/logos/logo-iiif-34x30.png" alt="IIIF logo" width="34" height="30">
+              <span>IIIF</span>
+            </a>
+            <span>Drag the IIIF icon onto the viewer to load its Content State.</span>`;
+          body.append(dragHint);
+        }
+        if (slug === '0257-serving-hls-files') {
+          const variant = document.createElement('label');
+          variant.className = 'text-sm';
+          variant.innerHTML = `Presentation API
+            <select data-hls-version class="ml-2 rounded border border-slate-400 bg-white p-1 dark:bg-slate-800">
+              <option value="3" selected>3.0</option>
+              <option value="4">4.0</option>
+            </select>`;
+          body.append(variant);
+        }
+        const viewerHost = document.createElement('div');
+        viewerHost.id = id;
+        body.append(viewerHost);
+        if (cookbookNonRunnable.has(slug)) {
+          body.insertAdjacentHTML('afterbegin',
+            `<p class="rounded-lg border border-slate-300 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-950">This recipe is guidance or a publisher/server implementation note rather than a self-contained manifest. Follow the official recipe link for the canonical example.</p>`);
+        }
+        details.append(summary, body);
+        document.getElementById('configuration-examples').append(details);
+        cookbookIds.push(id);
+        const manifestSource = cookbookManifestOverrides[slug] ||
+          `https://iiif.io/api/cookbook/recipe/${slug}/manifest.json`;
+        exampleOptions[id] = cookbookNonRunnable.has(slug)
+          ? { cookbookOnly: true }
+          : {
+              ...(slug === '0485-contentstate-canvas-region'
+                ? { contentState: manifestSource }
+                : slug === '0599-drag-and-drop'
+                  ? { cookbookDragDrop: true, dragSourceUrl: manifestSource }
+                  : { manifestUrl: manifestSource }),
+              showUrlInput: false,
+              showSidebar: true,
+              timeline: slug === '0230-navdate' || slug === '0318-navPlace-navDate' ? true : false,
+              layersCurtain: slug === '0033-choice' || slug === '0326-annotating-image-layer',
+              sideBySide: slug === '0540-link-for-opening-multiple-canvases',
+              transcripts: slug === '0017-transcription-av' || slug === '0253-using-transcript-file',
+              manifestThumbnail: slug === '0117-add-image-thumbnail',
+              htmlSanitization: slug === '0019-html-in-annotations' ? 'relaxed' : 'medium',
+            };
+      }
 
-      const groups = [
-        { title: 'Explore content', ids: ['example-collection', 'example-geographic-annotation', 'example-georeference-annotation', 'example-georeferenced-london', 'example-map-raster', 'example-timeline', 'example-wellcome-timeline', 'example-timeline-scrubber', 'example-media'] },
-        { title: 'Inspect and compare', ids: ['example-side-by-side', 'example-orientation', 'example-inspector', 'example-scale', 'example-rosetta-scale', 'example-measurement', 'example-download'] },
-        { title: 'Configure the viewer', ids: ['example-configuration', 'example-i18n', 'example-image-filters', 'example-kiosk', 'example-colours', 'example-no-url', 'example-no-drop', 'example-minimal', 'example-resizable-sidebar', 'example-sidebar-tabs', 'example-no-external-viewers'] },
+
+
+      const params = new URLSearchParams(location.search);
+      const section = params.get('section') || (params.get('example')?.startsWith('example-cookbook-') ? 'cookbook'
+        : params.get('example') === 'example-configuration' ? 'configuration' : 'examples');
+      const basicIds = [
+        'example-collection', 'example-geographic-annotation', 'example-georeference-annotation',
+        'example-georeferenced-london', 'example-map-raster', 'example-timeline',
+        'example-wellcome-timeline', 'example-timeline-scrubber', 'example-media',
+        'example-side-by-side', 'example-orientation', 'example-inspector', 'example-scale',
+        'example-rosetta-scale', 'example-measurement', 'example-download', 'example-i18n',
+        'example-image-filters', 'example-colours', 'example-no-url', 'example-no-drop',
+        'example-minimal', 'example-resizable-sidebar', 'example-sidebar-tabs',
+        'example-no-external-viewers', 'example-kiosk',
       ];
-      const requested = new URLSearchParams(location.search).get('example');
+      const cookbookGroupDefinitions = [
+        ['Image, audio, video & start points', (number) => number <= 17],
+        ['Annotations & navigation', (number) => number >= 19 && number <= 36 || number === 135],
+        ['Images, services & publishing', (number) => number >= 40 && number <= 68],
+        ['Captions, language & geography', (number) => number >= 74 && number <= 154],
+        ['Start, navigation & AV delivery', (number) => number >= 202 && number <= 257],
+        ['Annotations, collections & places', (number) => number >= 258 && number <= 377],
+        ['Content State, text & 3D', (number) => number >= 434],
+      ];
+      const cookbookGroups = cookbookGroupDefinitions.map(([title, matches]) => ({
+        title,
+        ids: cookbookIds.filter((id) => {
+          const number = Number(id.replace('example-cookbook-', '').slice(0, 4));
+          return matches(number);
+        }),
+      })).filter((group) => group.ids.length);
+      const groups = section === 'cookbook'
+        ? cookbookGroups
+        : section === 'configuration'
+          ? [{ title: 'Configurator', ids: ['example-configuration'] }]
+          : [
+              { title: 'Explore content', ids: basicIds.slice(0, 9) },
+              { title: 'Inspect and configure', ids: basicIds.slice(9) },
+            ];
+      const requested = params.get('example');
+      const initial = requested && groups.some((group) => group.ids.includes(requested))
+        ? requested
+        : groups[0].ids[0];
       const gallery = document.getElementById('examples-gallery');
       const heading = document.getElementById('examples-heading');
       const intro = document.getElementById('examples-intro');
@@ -786,6 +1000,8 @@ new IIIFViewer('#example-scale', {
             if (language && language !== 'match') settings.language = language;
             const height = details.querySelector('[data-configuration-select="height"]')?.value;
             if (height && height !== '680px') settings.height = height;
+            const htmlSanitization = details.querySelector('[data-configuration-select="htmlSanitization"]')?.value;
+            if (htmlSanitization && htmlSanitization !== 'medium') settings.htmlSanitization = htmlSanitization;
             const timeline = details.querySelector('[data-configuration-select="timeline"]')?.value;
             if (timeline === 'drawer') settings.timeline = true;
             if (timeline === 'scrubber') settings.timeline = 'scrubber';
@@ -807,9 +1023,26 @@ new IIIFViewer('#example-scale', {
           details.querySelector('code').textContent = `new IIIFViewer('#${id}', {\n  manifestUrl: ${JSON.stringify(configuredManifest())},\n${settings}\n});`;
         };
         const mount = () => {
-          exampleViewer = new IIIFViewer(container, { manifestUrl: configuredManifest(), ...options, ...configuration(), theme });
+          if (options.cookbookOnly) return;
+          const { cookbookOnly, cookbookDragDrop, dragSourceUrl, ...viewerOptions } = options;
+          exampleViewer = new IIIFViewer(container, {
+            ...(!viewerOptions.contentState && !cookbookDragDrop ? { manifestUrl: configuredManifest() } : {}),
+            ...viewerOptions, ...configuration(), theme,
+          });
           viewers.add(exampleViewer);
         };
+        details.querySelector('[data-iiif-drag-source]')?.addEventListener('dragstart', (event) => {
+          event.dataTransfer.effectAllowed = 'copy';
+          event.dataTransfer.setData('text/uri-list', options.dragSourceUrl);
+          event.dataTransfer.setData('text/plain', JSON.stringify({
+            type: 'Annotation',
+            motivation: ['contentState'],
+            target: {
+              id: 'https://iiif.io/api/cookbook/recipe/0006-text-language/manifest.json',
+              type: 'Manifest',
+            },
+          }));
+        });
         const unmount = () => {
           viewers.delete(exampleViewer);
           exampleViewer.destroy();
@@ -835,6 +1068,15 @@ new IIIFViewer('#example-scale', {
             }
           }
         }));
+        details.querySelector('[data-hls-version]')?.addEventListener('change', (event) => {
+          options.manifestUrl = event.target.value === '4'
+            ? 'https://iiif.io/api/cookbook/recipe/0257-serving-hls-files/v4/manifest.json'
+            : 'https://iiif.io/api/cookbook/recipe/0257-serving-hls-files/manifest.json';
+          if (exampleViewer) {
+            unmount();
+            mount();
+          }
+        });
         [...filterControls, filterEnabled].filter(Boolean).forEach((control) => control.addEventListener('change', () => {
           const fieldset = details.querySelector('[data-filter-options]');
           if (fieldset) fieldset.disabled = !filterEnabled.checked;
@@ -869,7 +1111,7 @@ new IIIFViewer('#example-scale', {
           });
         }
         details.addEventListener('toggle', () => {
-          if (details.open && !exampleViewer) {
+          if (details.open && !exampleViewer && !options.cookbookOnly) {
             mount();
             if (id === 'example-colours') {
               details.querySelectorAll('[data-colour]').forEach((button) =>
@@ -895,7 +1137,7 @@ new IIIFViewer('#example-scale', {
       backdrop.setAttribute('aria-label', 'Close example navigation');
       const navigation = document.createElement('nav');
       navigation.id = 'examples-mobile-navigation';
-      navigation.className = 'fixed inset-y-0 left-0 z-50 w-[min(22rem,88vw)] -translate-x-full space-y-3 overflow-y-auto bg-slate-100 p-4 shadow-2xl transition-transform dark:bg-slate-950 lg:static lg:z-auto lg:w-auto lg:translate-x-0 lg:space-y-5 lg:overflow-visible lg:bg-transparent lg:p-0 lg:shadow-none lg:dark:bg-transparent';
+      navigation.className = 'fixed inset-y-0 left-0 z-50 w-[min(22rem,88vw)] -translate-x-full space-y-3 overflow-y-auto bg-slate-100 p-4 shadow-2xl transition-transform dark:bg-slate-950 lg:sticky lg:top-24 lg:z-auto lg:max-h-[calc(100vh-7rem)] lg:w-auto lg:translate-x-0 lg:space-y-3 lg:overflow-y-auto lg:bg-transparent lg:p-0 lg:pr-2 lg:shadow-none lg:dark:bg-transparent';
       navigation.setAttribute('aria-label', 'Example selection');
       const preview = document.createElement('section');
       preview.className = 'min-w-0 space-y-4';
@@ -905,6 +1147,22 @@ new IIIFViewer('#example-scale', {
       layout.append(navigation, preview);
       preview.prepend(drawerToggle);
       gallery.append(backdrop);
+
+      const exampleFilter = document.createElement('label');
+      exampleFilter.className = 'block rounded-xl border border-slate-300 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-900';
+      exampleFilter.innerHTML = '<span class="mb-2 block font-semibold">Find an example</span><input type="search" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-600 dark:bg-slate-950" placeholder="Search titles or recipe numbers" aria-label="Filter examples">';
+      navigation.append(exampleFilter);
+      if (section === 'cookbook') {
+        const legend = document.createElement('div');
+        legend.className = 'rounded-xl border border-slate-300 bg-white p-3 text-xs dark:border-slate-700 dark:bg-slate-900';
+        legend.setAttribute('aria-label', 'Compliance status legend');
+        legend.innerHTML = `
+          <span class="mb-2 block font-semibold text-slate-700 dark:text-slate-200">Compliance</span>
+          <span class="mr-3 inline-flex items-center gap-1.5"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>Compliant</span>
+          <span class="mr-3 inline-flex items-center gap-1.5"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-full bg-amber-500"></span>Partial</span>
+          <span class="inline-flex items-center gap-1.5"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-full bg-rose-500"></span>Missing</span>`;
+        navigation.append(legend);
+      }
 
       const setDrawerOpen = (open) => {
         if (window.matchMedia('(min-width: 1024px)').matches) {
@@ -917,7 +1175,7 @@ new IIIFViewer('#example-scale', {
         backdrop.classList.toggle('hidden', !open);
         drawerToggle.setAttribute('aria-expanded', String(open));
         document.body.classList.toggle('overflow-hidden', open);
-        if (open) navigation.querySelector('[data-example-id]')?.focus();
+        if (open) navigation.querySelector('[data-example-id][aria-current="true"]')?.focus();
         else if (document.activeElement && navigation.contains(document.activeElement)) drawerToggle.focus();
       };
       drawerToggle.addEventListener('click', () => setDrawerOpen(drawerToggle.getAttribute('aria-expanded') !== 'true'));
@@ -949,8 +1207,17 @@ new IIIFViewer('#example-scale', {
         heading.textContent = title;
         document.title = `${title} - IIIF Viewer examples`;
         intro.textContent = 'Choose an example from the left to switch the live preview. The code is available below each example.';
-        if (pushHistory) history.pushState({ example: id }, '', `?example=${encodeURIComponent(id)}`);
+        if (pushHistory) {
+          const next = new URL(location.href);
+          next.searchParams.set('example', id);
+          if (section !== 'examples') next.searchParams.set('section', section);
+          else next.searchParams.delete('section');
+          history.pushState({ example: id, section }, '', next);
+        }
         wrapCode(details);
+        navigation.querySelectorAll('[data-example-category]').forEach((category) => {
+          category.open = Boolean(category.querySelector(`[data-example-id="${id}"]`));
+        });
         setDrawerOpen(false);
       };
 
@@ -984,35 +1251,88 @@ new IIIFViewer('#example-scale', {
         codeDetails.append(copy, status);
       };
 
+      const categories = [];
       for (const group of groups) {
         const section = document.createElement('section');
-          section.className = 'rounded-xl border border-slate-300 bg-white p-3 dark:border-slate-700 dark:bg-slate-900';
+        section.className = 'rounded-xl border border-slate-300 bg-white p-2 dark:border-slate-700 dark:bg-slate-900';
         const title = document.createElement('h2');
-          title.className = 'hidden px-2 pb-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 lg:block';
+        title.className = 'sr-only';
         title.textContent = group.title;
-          const category = document.createElement('details');
-          category.className = 'lg:contents';
-          category.open = true;
-          const categorySummary = document.createElement('summary');
-          categorySummary.className = 'cursor-pointer px-2 py-1 text-sm font-bold lg:hidden';
-          categorySummary.textContent = group.title;
-          category.append(categorySummary, title);
-          const links = document.createElement('div');
-          links.className = 'mt-1 space-y-0.5';
+        const category = document.createElement('details');
+        category.className = 'group';
+        category.dataset.exampleCategory = '';
+        category.open = group.ids.includes(initial);
+        categories.push(category);
+        const categorySummary = document.createElement('summary');
+        categorySummary.className = 'flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-2 text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-600';
+        const summaryLabel = document.createElement('span');
+        summaryLabel.className = 'min-w-0 flex-1';
+        summaryLabel.textContent = group.title;
+        const count = document.createElement('span');
+        count.className = 'rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300';
+        count.textContent = String(group.ids.length);
+        categorySummary.append(summaryLabel, count);
+        category.append(categorySummary, title);
+        const links = document.createElement('div');
+        links.className = 'mt-1 space-y-0.5';
         for (const id of group.ids) {
           const details = document.getElementById(id).closest('details');
           const button = document.createElement('button');
           button.type = 'button';
           button.dataset.exampleId = id;
-          button.className = 'block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 aria-current:bg-purple-600 aria-current:text-white dark:hover:bg-slate-800';
-          button.textContent = details.querySelector('summary').textContent;
+          button.className = 'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 aria-current:bg-purple-600 aria-current:text-white dark:hover:bg-slate-800';
+          const label = document.createElement('span');
+          label.className = 'min-w-0 flex-1';
+          label.textContent = details.querySelector('summary').textContent;
+          button.append(label);
+          const complianceStatus = details.dataset.complianceStatus;
+          if (complianceStatus) {
+            const status = document.createElement('span');
+            const statusStyles = {
+              Compliant: 'border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200',
+              Partial: 'border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200',
+              Missing: 'border-rose-300 bg-rose-100 text-rose-800 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-200',
+            };
+            status.className = `shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-bold leading-none ${statusStyles[complianceStatus] || ''}`;
+            status.textContent = complianceStatus;
+            button.append(status);
+            button.setAttribute('aria-label', `${label.textContent} — ${complianceStatus}`);
+          }
           button.addEventListener('click', () => activate(id, true));
           links.append(button);
         }
         category.append(links);
         section.append(category);
         navigation.append(section);
+        category.addEventListener('toggle', () => {
+          if (!category.open || filterInput.value.trim()) return;
+          categories.filter((candidate) => candidate !== category).forEach((candidate) => {
+            candidate.open = false;
+          });
+        });
       }
+      const filterInput = exampleFilter.querySelector('input');
+      const filterStatus = document.createElement('p');
+      filterStatus.className = 'sr-only';
+      filterStatus.setAttribute('role', 'status');
+      exampleFilter.append(filterStatus);
+      filterInput.addEventListener('input', () => {
+        const query = filterInput.value.trim().toLocaleLowerCase();
+        let visible = 0;
+        navigation.querySelectorAll('[data-example-id]').forEach((button) => {
+          button.hidden = Boolean(query) && !button.textContent.toLocaleLowerCase().includes(query);
+          if (!button.hidden) visible += 1;
+        });
+        categories.forEach((category) => {
+          const matches = [...category.querySelectorAll('[data-example-id]')]
+            .filter((button) => !button.hidden).length;
+          category.closest('section').hidden = Boolean(query) && matches === 0;
+          if (query && matches) category.open = true;
+        });
+        filterStatus.textContent = query
+          ? `${visible} example${visible === 1 ? '' : 's'} match ${filterInput.value.trim()}.`
+          : '';
+      });
       const integrations = document.createElement('section');
       integrations.className = 'rounded-xl border border-slate-300 bg-white p-4 text-sm dark:border-slate-700 dark:bg-slate-900';
       integrations.innerHTML = '<h2 class="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Integrate</h2><ul class="space-y-2"><li><a class="underline" href="./shadow-demo.html">Shadow DOM isolation</a></li><li><a class="underline" href="./auth-demo.html">Authorization</a></li><li><a class="underline" href="https://micropasts.github.io/iiif-viewer/examples/bootstrap.html">Bootstrap</a></li></ul>';
@@ -1023,14 +1343,17 @@ new IIIFViewer('#example-scale', {
         setDrawerOpen(false);
       });
 
-      const initial = requested && Object.hasOwn(exampleOptions, requested) ? requested : groups[0].ids[0];
-      if (requested && !Object.hasOwn(exampleOptions, requested)) {
+      if (requested && !groups.some((group) => group.ids.includes(requested))) {
         const error = document.getElementById('example-error');
         error.hidden = false;
         error.textContent = 'That example was not found. Showing the first example instead.';
       }
       activate(initial);
-      window.addEventListener('popstate', (event) => activate(event.state?.example || initial));
+      window.addEventListener('popstate', (event) => {
+        const nextSection = new URLSearchParams(location.search).get('section') || 'examples';
+        if (nextSection !== section) location.reload();
+        else activate(event.state?.example || initial);
+      });
     </script>
   </body>
 </html>

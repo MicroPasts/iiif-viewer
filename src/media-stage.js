@@ -1,33 +1,55 @@
 import { formatTime } from './temporal.js';
-import { escapeHtml } from './sanitize.js';
+import { escapeHtml, sanitizeHtml } from './sanitize.js';
+import { createTranslator } from './i18n/index.js';
 
 export class MediaStage {
-  constructor(container, item, resolveUrl, { credentials = false, onError = null, translate = (key) => key } = {}) {
+  constructor(container, item, resolveUrl, { credentials = false, onError = null, translate = createTranslator('en'), htmlSanitization = 'medium', locale = 'en' } = {}) {
     this.container = container;
+    this.resolveUrl = resolveUrl;
     this.abort = new AbortController();
     const { media } = item;
+    const captions = Array.isArray(media.tracks) ? media.tracks : [];
+    const normalizedLocale = String(locale).toLowerCase().replace(/_/g, '-');
+    const preferredCaption = captions.findIndex((caption) =>
+      String(caption.language || '').toLowerCase() === normalizedLocale);
+    const baseCaption = captions.findIndex((caption) =>
+      String(caption.language || '').toLowerCase().split('-')[0] === normalizedLocale.split('-')[0]);
+    this.defaultCaptionIndex = preferredCaption >= 0 ? preferredCaption : baseCaption >= 0 ? baseCaption : 0;
     this.isVideo = media.type === 'video';
     this.t = translate;
     const tHtml = (key) => escapeHtml(this.t(key));
     const player = document.createElement(media.type);
     this.player = player;
+    const alternatives = Array.isArray(media.alternatives) ? media.alternatives : [];
+    const playableAlternative = alternatives.find((alternative) =>
+      alternative.url && alternative.format && player.canPlayType(alternative.format));
+    const initialMedia = playableAlternative || {
+      url: media.url,
+      format: media.format,
+    };
     player.preload = 'metadata';
     if (media.type === 'video') player.playsInline = true;
     player.setAttribute('aria-label', item.label);
     if (credentials) player.crossOrigin = 'use-credentials';
-    else if (media.tracks.length) player.crossOrigin = 'anonymous';
+    else if (captions.length) player.crossOrigin = 'anonymous';
     if (media.type === 'video' && media.poster) player.poster = resolveUrl(media.poster, 'thumbnail');
     const source = document.createElement('source');
-    if (media.url) source.src = resolveUrl(media.url, 'media');
-    if (media.format) source.type = media.format;
+    const needsHlsFallback = /\.m3u8(?:$|\?)/i.test(initialMedia.url || '') &&
+      !player.canPlayType('application/vnd.apple.mpegurl');
+    this.hlsPending = needsHlsFallback;
+    if (initialMedia.url && !needsHlsFallback) source.src = resolveUrl(initialMedia.url, 'media');
+    if (initialMedia.format) source.type = initialMedia.format;
     player.append(source);
+    this.hls = null;
+    this.loadHlsIfNeeded(source, initialMedia);
     const tracks = [];
-    for (const caption of media.tracks) {
+    for (const caption of captions) {
       const track = document.createElement('track');
       track.kind = 'captions';
       track.src = resolveUrl(caption.url, 'annotation');
       track.label = caption.label;
       if (caption.language) track.srclang = caption.language;
+      if (captions.indexOf(caption) === this.defaultCaptionIndex) track.default = true;
       track.addEventListener('error', () => {
         this.error.textContent = 'Unable to load captions. Check the URL, WebVTT format and CORS permissions.';
       }, { signal: this.abort.signal });
@@ -36,7 +58,37 @@ export class MediaStage {
     }
     const presentation = document.createElement('div');
     presentation.className = 'iiif-media-presentation';
-    if (media.type === 'audio') {
+    const paintedElements = [];
+    for (const painted of media.paintedContent || []) {
+      if (!painted.xywh || !media.canvasWidth || !media.canvasHeight) continue;
+      const [x, y, width, height] = painted.xywh;
+      const element = document.createElement(painted.type === 'image' ? 'img' : 'div');
+      element.className = 'iiif-media-painted';
+      element.style.cssText = `left:${x / media.canvasWidth * 100}%;top:${y / media.canvasHeight * 100}%;width:${width / media.canvasWidth * 100}%;height:${height / media.canvasHeight * 100}%`;
+      if (painted.type === 'image') {
+        element.src = resolveUrl(painted.url, 'image');
+        element.alt = painted.label || '';
+      } else {
+        element.innerHTML = sanitizeHtml(painted.value, htmlSanitization);
+      }
+      presentation.append(element);
+      paintedElements.push({ element, temporal: painted.temporal });
+    }
+    if (media.type === 'audio' && media.accompanyingImage) {
+      presentation.classList.add('iiif-media-audio-with-image');
+      const figure = document.createElement('figure');
+      figure.className = 'iiif-media-accompanying';
+      const image = document.createElement('img');
+      image.src = resolveUrl(media.accompanyingImage.url, 'image');
+      image.alt = media.accompanyingImage.label;
+      image.loading = 'eager';
+      const caption = document.createElement('figcaption');
+      caption.textContent = media.accompanyingImage.label;
+      figure.append(image, caption);
+      const heading = document.createElement('strong');
+      heading.textContent = item.label;
+      presentation.append(heading, figure);
+    } else if (media.type === 'audio') {
       presentation.classList.add('iiif-media-audio');
       const icon = document.createElement('span');
       icon.className = 'iiif-media-audio-icon';
@@ -77,8 +129,33 @@ export class MediaStage {
         </button>` : ''}
       </div>`;
     const options = controls.querySelector('.iiif-media-options-panel');
+    if (Array.isArray(media.alternatives) && media.alternatives.length > 1) {
+      const label = document.createElement('label');
+      label.className = 'iiif-caption-select-label';
+      label.append('Format ');
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', 'Media format');
+      media.alternatives.forEach((alternative, index) => {
+        const option = document.createElement('option');
+        option.value = String(index);
+        option.textContent = alternative.label;
+        option.selected = alternative.url === initialMedia.url;
+        select.append(option);
+      });
+      label.append(select);
+      options.append(label);
+      select.addEventListener('change', () => {
+        const alternative = media.alternatives[Number(select.value)];
+        if (!alternative) return;
+        player.pause();
+        source.src = resolveUrl(alternative.url, 'media');
+        source.type = alternative.format;
+        player.load();
+      }, { signal: this.abort.signal });
+    }
     if (tracks.length) {
       const label = document.createElement('label');
+      label.className = 'iiif-caption-select-label';
       label.append(`${this.t('media.captions')} `);
       const select = document.createElement('select');
       select.setAttribute('aria-label', this.t('media.captions'));
@@ -86,12 +163,19 @@ export class MediaStage {
       off.value = '';
       off.textContent = this.t('media.off');
       select.append(off);
+      select.value = '0';
       tracks.forEach((track, index) => {
         const option = document.createElement('option');
         option.value = String(index);
-        option.textContent = media.tracks[index].label;
+        option.textContent = captions[index].label;
         select.append(option);
       });
+      if (tracks.length) select.value = String(this.defaultCaptionIndex);
+      const preferredTrack = tracks[this.defaultCaptionIndex];
+      preferredTrack?.addEventListener?.('load', () => {
+        if (preferredTrack.track) preferredTrack.track.mode = 'showing';
+      }, { once: true, signal: this.abort.signal });
+      if (preferredTrack?.track) preferredTrack.track.mode = 'showing';
       label.append(select);
       options.append(label);
       select.addEventListener('change', () => {
@@ -100,6 +184,7 @@ export class MediaStage {
         });
       }, { signal: this.abort.signal });
     }
+    this.addedTrackControls = { options, tracks, media };
     const play = controls.querySelector('[data-media="play"]');
     const mute = controls.querySelector('[data-media="mute"]');
     const volume = controls.querySelector('[data-media="volume"]');
@@ -116,6 +201,7 @@ export class MediaStage {
         optionsMenu.open = false;
         optionsMenu.querySelector('summary').focus();
       }
+
     }, { signal });
     const updateTime = () => {
       const current = Number.isFinite(player.currentTime) ? player.currentTime : 0;
@@ -127,6 +213,10 @@ export class MediaStage {
       seek.setAttribute('aria-valuetext', `${formatTime(current)} of ${canSeek ? formatTime(total) : 'unknown duration'}`);
       elapsed.textContent = formatTime(current);
       duration.textContent = canSeek ? formatTime(total) : '--:--';
+      paintedElements.forEach(({ element, temporal }) => {
+        const visible = !temporal || (current >= temporal.start && (temporal.end === null || current < temporal.end));
+        element.hidden = !visible;
+      });
     };
     const updatePlay = () => {
       const label = this.t(player.paused ? 'media.play' : 'media.pause');
@@ -186,6 +276,7 @@ export class MediaStage {
     this.error.className = 'iiif-media-error';
     let reportedError = false;
     const reportError = () => {
+      if (this.hlsPending || this.hls) return;
       this.error.textContent = 'Unable to load media. Check the URL, CORS permissions and browser codec support.';
       if (!reportedError) {
         reportedError = true;
@@ -232,6 +323,92 @@ export class MediaStage {
     }
   }
 
+  addTracks(captions = []) {
+    const state = this.addedTrackControls;
+    if (!state) return;
+    let label = this.container.querySelector('.iiif-caption-select-label');
+    if (!label) {
+      label = document.createElement('label');
+      label.className = 'iiif-caption-select-label';
+      label.append(`${this.t('media.captions')} `);
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', this.t('media.captions'));
+      const off = document.createElement('option');
+      off.value = '';
+      off.textContent = this.t('media.off');
+      select.append(off);
+      select.addEventListener('change', () => {
+        state.tracks.forEach((track, index) => {
+          if (track.track) track.track.mode = select.value === String(index) ? 'showing' : 'disabled';
+        });
+      }, { signal: this.abort.signal });
+      label.append(select);
+      state.options.append(label);
+    }
+
+    const select = label.querySelector('select');
+    for (const caption of captions) {
+      const resolved = this.resolveUrl(caption.url, 'annotation');
+      if (state.tracks.some((track) => track.src === resolved)) continue;
+      const track = document.createElement('track');
+      track.kind = 'captions';
+      track.src = resolved;
+      track.label = caption.label;
+      if (caption.language) track.srclang = caption.language;
+      this.player.append(track);
+      if (state.tracks.length === 0 && track.track) track.track.mode = 'showing';
+      state.tracks.push(track);
+      const option = document.createElement('option');
+      option.value = String(state.tracks.length - 1);
+      option.textContent = caption.label;
+      select.append(option);
+    }
+  }
+
+  setLocale(locale) {
+    const normalized = String(locale).toLowerCase().replace(/_/g, '-');
+    const captions = this.addedTrackControls?.media.tracks || [];
+    const state = this.addedTrackControls;
+    if (!state) return;
+    const exact = captions.findIndex((caption) =>
+      String(caption.language || '').toLowerCase() === normalized);
+    const base = captions.findIndex((caption) =>
+      String(caption.language || '').toLowerCase().split('-')[0] === normalized.split('-')[0]);
+    const index = exact >= 0 ? exact : base >= 0 ? base : -1;
+    if (index < 0) return;
+    this.addedTrackControls.tracks.forEach((track, trackIndex) => {
+      track.default = trackIndex === index;
+      if (track.track) track.track.mode = trackIndex === index ? 'showing' : 'disabled';
+    });
+    const select = this.container.querySelector('.iiif-caption-select-label select');
+    if (select) select.value = String(index);
+  }
+
+  async loadHlsIfNeeded(source, media) {
+    const url = media.url || '';
+    if (!/\.m3u8(?:$|\?)/i.test(url) || this.player.canPlayType('application/vnd.apple.mpegurl')) return;
+    try {
+      const { default: Hls } = await import('hls.js');
+      if (this.abort.signal.aborted || !Hls.isSupported()) return;
+      source.removeAttribute('src');
+      this.hls = new Hls();
+      this.hlsPending = false;
+      this.hls.loadSource(this.resolveUrl(url, 'media'));
+      this.hls.attachMedia(this.player);
+      this.hls.on(Hls.Events.ERROR, (_event, data) => {
+        if (data?.fatal && !this.abort.signal.aborted) {
+          this.error.textContent = 'Unable to play the HLS stream. Check the media URL and CORS permissions.';
+        }
+      });
+      this.hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        this.error.textContent = '';
+      });
+    } catch {
+      this.hlsPending = false;
+      if (!this.abort.signal.aborted) this.error.textContent = 'Unable to initialize HLS playback.';
+    }
+  }
+
   seek(fragment) {
     this.fragment = fragment;
     this.status.textContent = `Selected time: ${formatTime(fragment.start)}${fragment.end === null ? '' : `–${formatTime(fragment.end)}`}`;
@@ -253,6 +430,7 @@ export class MediaStage {
     }
     this.abort.abort();
     this.pendingSeek?.abort();
+    this.hls?.destroy();
     this.player.pause();
     this.player.removeAttribute('src');
     this.player.replaceChildren();

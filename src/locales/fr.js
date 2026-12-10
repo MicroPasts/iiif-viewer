@@ -53,4 +53,5 @@ export const fr = {
   'curtain.show': 'Afficher', 'curtain.hide': 'Masquer', 'curtain.showLayer': 'Afficher {label}',
   'curtain.hideLayer': 'Masquer {label}', 'curtain.up': 'Monter', 'curtain.moveUp': 'Monter {label}',
   'curtain.reveal': 'Révéler', 'curtain.revealLayer': 'Révéler {label}',
+  'curtain.layerAnnotations': 'Cette couche contient {count} annotations',
 };

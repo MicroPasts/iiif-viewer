@@ -31,4 +31,5 @@ export const el = { ...en,
   'curtain.waiting':'Αναμονή εικόνας.','curtain.loading':'Φόρτωση εικόνων σύγκρισης.',
   'curtain.show':'Εμφάνιση','curtain.hide':'Απόκρυψη','curtain.showLayer':'Εμφάνιση {label}','curtain.hideLayer':'Απόκρυψη {label}',
   'curtain.up':'Πάνω','curtain.moveUp':'Μετακίνηση {label} πάνω','curtain.reveal':'Αποκάλυψη','curtain.revealLayer':'Αποκάλυψη {label}',
+  'curtain.layerAnnotations':'Αυτό το επίπεδο έχει {count} σχολιασμούς',
 };

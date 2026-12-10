@@ -33,4 +33,5 @@ export const de = { ...en,
   'curtain.waiting':'Warten auf das Bild.','curtain.loading':'Vergleichsbilder werden geladen.',
   'curtain.show':'Anzeigen','curtain.hide':'Ausblenden','curtain.showLayer':'{label} anzeigen',
   'curtain.hideLayer':'{label} ausblenden','curtain.up':'Hoch','curtain.reveal':'Aufdecken','curtain.revealLayer':'{label} aufdecken',
+  'curtain.layerAnnotations':'Diese Ebene enthält {count} Anmerkungen',
 };

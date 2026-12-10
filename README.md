@@ -620,6 +620,7 @@ onBeforeUnmount(() => viewer?.destroy());
 | Option | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `manifestUrl` (or `url`) | `string` | `''` | URL of a IIIF Presentation manifest or Presentation 2.x/3.0 collection to fetch on mount. |
+| `contentState` | `string \| object` | `null` | IIIF Content State URL, encoded value, or annotation to resolve on mount. |
 | `manifest` (or `data`) | `object \| string` | `null` | Pre-loaded IIIF manifest or collection JSON object or JSON string. |
 | `initialCanvas` | `number` | `0` | Zero-based index of the initial canvas or 3D scene to display. |
 | `proxyRoutes` | `object \| array \| function` | `null` | Rewrites URLs of type `'manifest'`, `'image'`, `'media'`, `'model'`, `'thumbnail'`, `'annotation'`, `'search'`, or `'navplace'`. Accepts `{ prefix: replacement }`, `[{ match, replace, types }]` with string or `RegExp` matches, or `(url, resourceType) => string`. Array rule `types` is optional. |
@@ -639,11 +640,13 @@ onBeforeUnmount(() => viewer?.destroy());
 | `themeVars` | `object` | `{}` | CSS custom properties (`--iiif-*`) applied inline to the host. See [Customising Colours & Styles](#customising-colours--styles). |
 | `height` | `string` | `'680px'` | CSS height of the viewer container when not in fullscreen; the viewer has a `540px` minimum height. |
 | `logo` | `{ src: string, alt?: string } \| null` | `null` | Optional toolbar image before the IIIF Viewer badge (aspect ratio preserved within `120 × 32` CSS pixels). Loaded directly by the browser, independent of IIIF proxy settings. Omit `alt` or use `''` for decorative logos. |
+| `manifestThumbnail` | `boolean` | `false` | Show the manifest-level `thumbnail` at the top of the Info metadata panel. |
 | `locale` | `string` | Saved/browser locale or `'en'` | UI locale for labels, buttons, messages, and direction. `setLocale()` normalizes BCP-47 tags and also updates manifest content language. |
 | `language` | `string` | `locale` | Preferred language code for manifest labels and metadata when it differs from the UI locale. |
 | `messages` | `object` | `{}` | Per-instance translation overrides; omitted keys fall back to the registered locale and English. |
 | `showLocaleToggle` | `boolean` | `true` | Shows the toolbar locale selector when more than one locale is registered. Embedders with a global language control can hide it. |
 | `summaryCollapseLength` | `number` | `300` | Plain-text summary length above which a **Show more** control appears; set to `0` or a negative number to disable collapsing. |
+| `htmlSanitization` | `'aggressive' \| 'medium' \| 'relaxed'` | `'medium'` | Controls rich HTML in metadata, summaries, attribution, annotations, and painted text. All modes block scripts, events, forms, frames, SVG, styles, and unsafe URLs. `relaxed` additionally permits common semantic HTML and safe `<img>` elements. |
 | `showUrlInput` | `boolean` | `true` | Shows or hides the manifest URL input bar in the top toolbar. |
 | `allowManifestDrop` | `boolean` | `true` | Allows manifest URLs or IIIF links to be dropped onto the viewer for loading. |
 | `showSidebar` | `boolean` | `true` at widths ≥ `768px`; otherwise `false` | Initial visibility of the Metadata / Index / Notes / Search / Map sidebar. |
@@ -666,6 +669,7 @@ onBeforeUnmount(() => viewer?.destroy());
 | `inspector` | `boolean` | `false` | Enable the IIIF JSON inspector drawer for manifests and the current canvas or scene. |
 | `timeline` | `boolean \| 'scrubber'` | `false` | Enable chronological collection-member navigation and a primary-canvas timeline; `true` uses a drawer, `'scrubber'` a bottom pane. |
 | `imageDownload` | `boolean \| object` | `false` | Enable full-canvas image downloads; optionally configure sizes, limits, and full-resolution access. |
+| `transcripts` | `boolean` | `false` | Fetch plain-text media `rendering` resources and show them as collapsible sections in the Info panel. |
 
 ### Lifecycle & Event Callbacks
 

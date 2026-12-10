@@ -65,6 +65,40 @@ describe('OpenSeadragon controller', () => {
     expect(mocks.instance.destroy).toHaveBeenCalled();
   });
 
+  it('renders visible painted text as a safely styled SVG overlay', () => {
+    controller.open('image/info.json', [{
+      type: 'text',
+      painted: true,
+      value: '<p style="font-size:500px;background-color:rgba(0,0,0,.5)">Caption<script>bad()</script></p>',
+      xywh: [10, 20, 300, 100],
+      language: 'en',
+    }]);
+    mocks.instance.raiseEvent('open');
+    const svg = controller.overlays[0].element;
+    expect(svg.localName).toBe('svg');
+    expect(svg.classList.contains('iiif-painted-text')).toBe(true);
+    expect(svg.textContent).toContain('Caption');
+    expect(svg.querySelector('script')).toBeNull();
+    expect(svg.querySelector('p').getAttribute('style')).toContain('font-size:500px');
+    expect(svg.getAttribute('viewBox')).toBe('0 0 300 100');
+    controller.setAnnotationsVisible(false);
+    expect(svg.classList.contains('hidden')).toBe(false);
+    expect(svg.style.visibility).toBe('');
+    controller.renderAnnotationOverlays([{ text: 'Later annotation', xywh: [1, 2, 3, 4] }]);
+    expect(controller.overlays[0].element.classList.contains('iiif-painted-text')).toBe(true);
+  });
+
+  it('scales canvas-coordinate overlays to a differently sized image service', () => {
+    controller.open('image/info.json', [{
+      type: 'text', painted: true, value: '<p>Caption</p>',
+      xywh: [500, 1000, 2000, 500],
+      canvasSize: { width: 10000, height: 5000 },
+    }]);
+    mocks.instance.raiseEvent('open');
+    const overlay = controller.overlays[0];
+    expect(overlay.rect).toEqual({ x: 100, y: 100, width: 400, height: 50 });
+  });
+
   it('does not render a pending canvas annotation after opening an unannotated canvas', () => {
     controller.open('a/info.json', [{ text: 'Canvas A', xywh: [1, 2, 3, 4] }]);
     controller.open('b/info.json');
@@ -167,6 +201,21 @@ describe('OpenSeadragon controller', () => {
     expect(controller.overlays.map(({ element }) => element.title)).toEqual(['Canvas B']);
     mocks.instance.raiseEvent('open');
     expect(mocks.instance.addOverlay).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends linked hotspot clicks to navigation without focusing the region', () => {
+    const callback = vi.fn();
+    controller.onAnnotationClick = callback;
+    controller.focusAnnotation = vi.fn();
+    controller.renderAnnotationOverlays([{
+      text: 'Open detail', xywh: [1, 2, 3, 4], linkTarget: 'canvas-2',
+    }]);
+    const overlay = mocks.instance.addOverlay.mock.calls[0][0].element;
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+    overlay.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(callback).toHaveBeenCalledWith(expect.objectContaining({ linkTarget: 'canvas-2' }), 0);
+    expect(controller.focusAnnotation).not.toHaveBeenCalled();
   });
 
   it('ignores a stale handler already queued when another open starts', () => {

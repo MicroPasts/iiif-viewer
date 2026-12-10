@@ -11,6 +11,8 @@ import {
   extractLangValue,
   isIIIFCollection,
   parseIIIFCollection,
+  annotationTextForLanguage,
+  parseCaptionTracks,
 } from './parser.js';
 import {
   affineMapCorners,
@@ -58,6 +60,8 @@ import { CollectionBrowser } from './collection-browser.js';
 import { Timeline } from './timeline.js';
 import { TimelineScrubber } from './timeline-scrubber.js';
 import { configureKiosk, KioskController } from './kiosk-controller.js';
+import { sanitizeAnnotationCss } from './sanitize.js';
+import { resolveContentState } from './content-state.js';
 
 function extractDroppedManifestUrl(dataTransfer) {
   if (!dataTransfer) return null;
@@ -74,6 +78,7 @@ function extractDroppedManifestUrl(dataTransfer) {
     } catch {
       // Not JSON
     }
+
   }
 
   for (const candidate of [plain, uriList.split('\n')[0]?.trim()]) {
@@ -142,7 +147,16 @@ function configureImageFilters(option) {
       new Set(option.controls).size !== option.controls.length) {
     throw new TypeError(`imageFilters must be false, true, or an object with unique controls from: ${IMAGE_FILTER_CONTROLS.join(', ')}.`);
   }
+
   return [...option.controls];
+}
+
+function configureHtmlSanitization(policy) {
+  const value = policy ?? 'medium';
+  if (!['aggressive', 'medium', 'relaxed'].includes(value)) {
+    throw new TypeError('htmlSanitization must be aggressive, medium, or relaxed.');
+  }
+  return value;
 }
 
 /** IIIF viewer. Public API types are maintained in declarations/iiif-viewer.js. */
@@ -167,6 +181,7 @@ export class IIIFViewer {
     const locale = initialLocale;
     this.options = {
       manifestUrl: options.manifestUrl || options.url || '',
+      contentState: options.contentState || null,
       manifest: options.manifest || options.data || null,
       proxyUrl: options.proxyUrl || '',
       assetProxyUrl: options.assetProxyUrl || '',
@@ -178,6 +193,7 @@ export class IIIFViewer {
       theme: options.theme || 'dark',
       themeVars: options.themeVars ?? {},
       logo: configureLogo(options.logo),
+      manifestThumbnail: options.manifestThumbnail ?? false,
       language: options.language || locale,
       locale,
       messages: options.messages ?? {},
@@ -188,6 +204,7 @@ export class IIIFViewer {
       resizableSidebar: options.resizableSidebar ?? false,
       sidebarTabs: configureSidebarTabs(options.sidebarTabs),
       summaryCollapseLength: options.summaryCollapseLength ?? 300,
+      htmlSanitization: configureHtmlSanitization(options.htmlSanitization),
       physicalRuler: options.physicalRuler ?? false,
       layersCurtain: options.layersCurtain ?? false,
       sideBySide: options.sideBySide ?? false,
@@ -198,9 +215,11 @@ export class IIIFViewer {
       persistCanvasTransform: options.persistCanvasTransform ?? false,
       permalink: configurePermalink(options.permalink),
       imageDownload: configureImageDownload(options.imageDownload),
+      transcripts: options.transcripts ?? false,
       externalViewers: configureExternalViewers(options.externalViewers),
       height: options.height || '680px',
-      initialCanvas: options.initialCanvas || 0,
+      initialCanvas: options.initialCanvas ?? 0,
+      hasExplicitInitialCanvas: Object.hasOwn(options, 'initialCanvas'),
       kiosk: configureKiosk(options.kiosk),
       fetchOptions: options.fetchOptions || {},
       onSelectScene: options.onSelectScene || null,
@@ -248,18 +267,44 @@ export class IIIFViewer {
     if (this.options.kiosk) this.kiosk = new KioskController(this, this.options.kiosk);
 
     let restored = null;
+    const contentState = new URL(window.location.href).searchParams.get('iiif-content') ||
+      this.options.contentState;
     try {
       if (this.options.permalink && !this.kiosk?.active) restored = parsePermalink(window.location.href, this.options.permalink.prefix);
     } catch (error) {
       this.setError(`Invalid permalink: ${error.message}`);
       return;
     }
-    if (restored) {
+    if (contentState) {
+      this.applyContentState(contentState).catch((error) => this.setError(`Invalid Content State: ${error.message}`));
+    } else if (restored) {
       this.loadManifest(restored.manifest, { permalinkState: restored });
     } else if (this.options.manifest) {
       this.setManifest(this.options.manifest);
     } else if (this.options.manifestUrl) {
       this.loadManifest(this.options.manifestUrl);
+    }
+  }
+
+  async applyContentState(value) {
+      const targets = await resolveContentState(value, (url, options) => fetch(this.resolveUrl(url, 'annotation'), options));
+      if (!targets.length) return;
+      const primary = targets[0];
+      await this.loadManifest(primary.manifestUrl);
+      const primaryIndex = primary.canvasId
+        ? this.state.manifest.canvases.findIndex((canvas) => canvas.id.split('#')[0] === primary.canvasId.split('#')[0])
+        : 0;
+      if (primaryIndex >= 0) await this.goToCanvas(primaryIndex, { exactRegion: primary.xywh });
+      if (targets.length > 1) {
+        this.options.sideBySide = true;
+        if (!this.comparison) this.comparison = new SideBySide(this);
+        const secondary = targets[1];
+        await this.comparison.loadManifest(secondary.manifestUrl);
+        const secondaryIndex = secondary.canvasId
+          ? this.comparison.manifest.canvases.findIndex((canvas) => canvas.id.split('#')[0] === secondary.canvasId.split('#')[0])
+          : 0;
+        if (secondaryIndex >= 0) this.comparison.selectCanvas(secondaryIndex, { exactRegion: secondary.xywh });
+        this.comparison.setActivePane('secondary');
     }
   }
 
@@ -320,6 +365,7 @@ export class IIIFViewer {
       locale: this.state.locale,
       locales: getRegisteredLocales(),
       showLocaleToggle: this.options.showLocaleToggle,
+      htmlSanitization: this.options.htmlSanitization,
       translate: this.translate,
     });
     localizeDOM(this.wrapper, this.translate);
@@ -337,7 +383,15 @@ export class IIIFViewer {
       this.wrapper.querySelector('[data-el="osd-container"]'),
       {
         onTransformChange: () => this.syncTransformUI(),
-        onAnnotationClick: () => {
+        onAnnotationClick: (annotation) => {
+          const linkedIndex = annotation?.linkTarget
+            ? this.state.manifest?.canvases.findIndex((canvas) =>
+              canvas.id.split('#')[0] === annotation.linkTarget.split('#')[0])
+            : -1;
+          if (linkedIndex >= 0) {
+            void this.goToCanvas(linkedIndex);
+            return;
+          }
           this.comparison?.setActivePane('primary');
           if (!this.sidebar.availableTabs.includes('annotations')) return;
           this.sidebar.setOpen(true);
@@ -366,7 +420,11 @@ export class IIIFViewer {
       isOpen: this.options.showSidebar,
       summaryCollapseLength: this.options.summaryCollapseLength,
       externalViewers: this.options.externalViewers,
+      showManifestThumbnail: this.options.manifestThumbnail,
       translate: this.translate,
+      locale: this.state.locale,
+      htmlSanitization: this.options.htmlSanitization,
+      onSelectCollectionItem: (index) => this.selectCollectionItem(index),
       onTabChange: () => {
         if (this.sidebar.activeTab !== 'map') {
           this.destroyNavMap();
@@ -378,6 +436,10 @@ export class IIIFViewer {
         const { manifest, index, controller } = this.getActivePane();
         const current = manifest?.canvases[index];
         const anno = current?.annotations?.[annoIdx];
+        if (anno?.linkTarget) {
+          const linkedIndex = manifest.canvases.findIndex((canvas) => canvas.id === anno.linkTarget);
+          if (linkedIndex >= 0) return this.goToActiveCanvas(linkedIndex);
+        }
         if (anno?.temporal) {
           const targetId = typeof anno.target === 'string' ? anno.target.split('#')[0] : '';
           const targetIndex = manifest.canvases.findIndex((canvas) => canvas.id.split('#')[0] === targetId);
@@ -465,6 +527,19 @@ export class IIIFViewer {
       measurement: this.options.measurement,
       resolveUrl: (url, type) => this.resolveUrl(url, type),
       translate: this.translate,
+      onVisibleLayersChange: (layers) => {
+        this.activeLayerIds = layers.map((layer) => layer.id).filter(Boolean);
+        const { manifest, index } = this.getActivePane();
+        const currentCanvas = manifest?.canvases[index];
+        const activeLayerIds = new Set(this.activeLayerIds);
+        const layerAnnotations = (currentCanvas?.layers || []).flatMap((layer) =>
+          activeLayerIds.has(layer.id) ? (layer.annotations || []) : []);
+        this.osdController.renderAnnotationOverlays([
+          ...(currentCanvas?.annotations || []),
+          ...layerAnnotations,
+        ]);
+        this.renderSidebar();
+      },
     });
   }
 
@@ -480,6 +555,10 @@ export class IIIFViewer {
   goToActiveCanvas(index, options) {
     if (this.comparison?.activePane === 'secondary') return this.comparison.selectCanvas(index, options);
     return this.goToCanvas(index, options);
+  }
+
+  navigationStep() {
+    return ['right-to-left', 'bottom-to-top'].includes(this.state.manifest?.viewingDirection) ? -1 : 1;
   }
 
   enterSideBySide() {
@@ -574,8 +653,8 @@ export class IIIFViewer {
       if (action === 'pan-right') controller.panBy(1, 0);
       if (action === 'pan-up') controller.panBy(0, -1);
       if (action === 'pan-down') controller.panBy(0, 1);
-      if (action === 'prev-canvas') this.goToCanvas(this.state.canvasIndex - 1);
-      if (action === 'next-canvas') this.goToCanvas(this.state.canvasIndex + 1);
+      if (action === 'prev-canvas') this.goToCanvas(this.state.canvasIndex - this.navigationStep());
+      if (action === 'next-canvas') this.goToCanvas(this.state.canvasIndex + this.navigationStep());
       if (action === 'toggle-filters') {
         const bar = this.wrapper.querySelector('[data-el="filter-bar"]');
         const open = bar?.classList.toggle('hidden') === false;
@@ -634,6 +713,15 @@ export class IIIFViewer {
     root?.addEventListener('drop', (e) => {
       e.preventDefault();
       if (!this.options.allowManifestDrop || this.kiosk?.active) return;
+      const plain = (e.dataTransfer?.getData('text/plain') || '').trim();
+      if (plain.startsWith('{')) {
+        try {
+          this.applyContentState(plain).catch((error) => this.setError(`Invalid Content State: ${error.message}`));
+          return;
+        } catch {
+          // Fall through to manifest URL handling.
+        }
+      }
       const droppedUrl = extractDroppedManifestUrl(e.dataTransfer);
       if (droppedUrl) {
         this.loadManifest(droppedUrl);
@@ -644,10 +732,16 @@ export class IIIFViewer {
       if (e.target !== root || e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        this.goToCanvas(this.state.canvasIndex - 1);
+        this.goToCanvas(this.state.canvasIndex - this.navigationStep());
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        this.goToCanvas(this.state.canvasIndex + 1);
+        this.goToCanvas(this.state.canvasIndex + this.navigationStep());
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        this.goToCanvas(this.state.canvasIndex - this.navigationStep());
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        this.goToCanvas(this.state.canvasIndex + this.navigationStep());
       } else if (e.key === '+' || e.key === '=') {
         e.preventDefault();
         this.osdController.zoomBy(1.4);
@@ -801,6 +895,8 @@ export class IIIFViewer {
     this.inspectionTools?.setTranslator(translator);
     this.activeModelViewer?.setLocale?.(next);
     this.comparison?.model?.setLocale?.(next);
+    this.activeMedia?.setLocale?.(next);
+    this.comparison?.media?.setLocale?.(next);
     this.canvasTimeline?.setTranslator?.(translator);
     this.collectionTimeline?.setTranslator?.(translator);
     this.authPrompt?.updateAriaLabel?.();
@@ -857,6 +953,18 @@ export class IIIFViewer {
       label: extractLangValue(m.rawLabel, lang),
       value: extractLangValue(m.rawValue, lang),
     }));
+    manifest.rendering = (manifest.rendering || []).map((resource) => ({
+      ...resource,
+      label: extractLangValue(resource.rawLabel, lang) || resource.label,
+    }));
+    manifest.provider = (manifest.provider || []).map((provider) => ({
+      ...provider,
+      label: extractLangValue(provider.rawLabel, lang) || provider.label,
+      homepage: (provider.homepage || []).map((link) => ({
+        ...link,
+        label: extractLangValue(link.rawLabel, lang) || link.label,
+      })),
+    }));
     manifest.canvases.forEach((c, idx) => {
       c.label =
         extractLangValue(c.rawLabel, lang) ||
@@ -870,7 +978,7 @@ export class IIIFViewer {
         layer.label = extractLangValue(layer.rawLabel, lang) || layer.label;
       });
       (c.annotations || []).forEach((annotation) => {
-        if (annotation.rawText) annotation.text = extractLangValue(annotation.rawText, lang);
+        if (annotation.rawText) annotation.text = annotationTextForLanguage(annotation.rawText, lang);
       });
     });
     this.inspectionTools?.setLanguage(lang);
@@ -1049,9 +1157,13 @@ export class IIIFViewer {
         this.renderCollection(true);
         this.collectionBrowser.setOpen(true);
         this.collectionBrowser.host.querySelector('h2')?.focus();
-        if (this.options.timeline === 'scrubber') {
-          const firstManifest = collection.items.findIndex((item) => item.kind === 'manifest');
-          if (firstManifest !== -1) await this.selectCollectionItem(firstManifest, { canvasIndex: 0 });
+        const firstManifest = collection.items.findIndex((item) => item.kind === 'manifest');
+        const autoOpen = collection.raw?.behavior === 'multi-part' ||
+          collection.raw?.behavior?.includes?.('multi-part') ||
+          (collection.items.length > 0 && collection.items.every((item) => item.kind === 'manifest'));
+        if (firstManifest !== -1 && !collectionNavigation &&
+            (autoOpen || this.options.timeline === 'scrubber')) {
+          await this.selectCollectionItem(firstManifest, { canvasIndex: 0 });
         }
         return;
       }
@@ -1070,6 +1182,7 @@ export class IIIFViewer {
         this.renderCollection();
       }
       if (collectionNavigation) this.collectionBrowser.setOpen(false);
+      if (collectionNavigation) queueMicrotask(() => this.renderSidebar());
       this.state.currentUrl = sourceUrl || '';
       const input = this.wrapper.querySelector('[data-el="url-input"]');
       if (input) input.value = this.state.currentUrl;
@@ -1091,7 +1204,11 @@ export class IIIFViewer {
       this.state.manifest = parsed;
       this.jsonInspector?.setManifest(raw, parsed);
       this.inspectionTools?.resetManifest();
-      this.state.canvasIndex = permalinkState ? permalinkState.canvas : Math.min(canvasIndex ?? this.options.initialCanvas, parsed.canvases.length - 1);
+      const requestedCanvas = permalinkState?.canvas ??
+        canvasIndex ??
+        (this.options.hasExplicitInitialCanvas ? this.options.initialCanvas : parsed.startCanvasIndex) ??
+        this.options.initialCanvas;
+      this.state.canvasIndex = Math.max(0, Math.min(requestedCanvas, parsed.canvases.length - 1));
       this.setError(null);
       this.sidebar.resetSearch();
       this.searchController.setManifest(raw);
@@ -1122,7 +1239,12 @@ export class IIIFViewer {
       this.options.onManifestLoad?.(parsed, raw);
       this.filmstrip.render(parsed.canvases, (u, t) => this.resolveUrl(u, t));
       this.renderCanvasTimeline();
-      this.goToCanvas(this.state.canvasIndex, { exactRegion: permalinkState?.xywh });
+      this.goToCanvas(this.state.canvasIndex, {
+        exactRegion: permalinkState?.xywh,
+        temporal: !permalinkState && canvasIndex == null && !this.options.hasExplicitInitialCanvas
+          ? parsed.startTemporal
+          : null,
+      });
 
       if (parsed.navPlaceRefUrl && !parsed.navPlaceLoaded) {
         await this.loadExternalNavPlace(parsed.navPlaceRefUrl, {
@@ -1588,6 +1710,13 @@ export class IIIFViewer {
     this.canvasTimeline?.setActive(index);
     this.state.modelStats = null;
     const item = manifest.canvases[index];
+    const inlineStylesheets = [...new Set(
+      (item.annotations || []).map((annotation) => annotation.stylesheet).filter(Boolean)
+    )];
+    if (inlineStylesheets.length) {
+      this.loadAnnotationStylesheets(inlineStylesheets).catch((error) =>
+        console.error('Could not load annotation stylesheet:', error));
+    }
     if (this.georeferenceView !== 'image') {
       this.georeferenceView = 'image';
       this.destroyPrimaryNavMap();
@@ -1634,6 +1763,7 @@ export class IIIFViewer {
         this.activeMedia = new MediaStage(mediaEl, displayed, (url, type) => this.resolveUrl(url, type), {
           credentials,
           translate: this.translate,
+          htmlSanitization: this.options.htmlSanitization,
           onError: () => {
             if (replacement || this.mediaAuthGeneration !== mediaGeneration) return;
             inspectMediaFailure(this.mediaAuthPrompt, item, () => this.goToCanvas(index, { temporal }))
@@ -1684,9 +1814,31 @@ export class IIIFViewer {
         const focus = geographicFocus || (Array.isArray(exactRegion) && exactRegion.length === 4
           ? { xywh: exactRegion, exactView: true }
           : Array.isArray(focusRegion) && focusRegion.length === 4 ? { xywh: focusRegion } : null);
-        if (access) this.osdController.open(tileSource, item.annotations, focus, access);
-        else if (focus) this.osdController.open(tileSource, item.annotations, focus);
-        else this.osdController.open(tileSource, item.annotations);
+        const annotations = Array.isArray(exactRegion) && exactRegion.length === 4
+          ? [...item.annotations, {
+            id: 'iiif-content-state-region',
+            text: 'Content State region',
+            xywh: exactRegion,
+            canvasSize: { width: item.canvasWidth, height: item.canvasHeight },
+          }]
+          : item.annotations;
+        const addComposite = () => this.osdController.addCompositeLayers(
+          item.compositeLayers || [], { width: item.canvasWidth, height: item.canvasHeight },
+          (url, type) => this.resolveUrl(url, type),
+        );
+        const displayedAnnotations = [
+          ...annotations,
+          ...(item.paintedContent || []),
+        ].map((annotation) => annotation.canvasSize ? annotation : {
+          ...annotation,
+          canvasSize: { width: item.canvasWidth, height: item.canvasHeight },
+        });
+        if (access) this.osdController.open(tileSource, displayedAnnotations, focus, access);
+        else if (focus) this.osdController.open(tileSource, displayedAnnotations, focus);
+        else this.osdController.open(tileSource, displayedAnnotations);
+        if (item.compositeLayers?.length) {
+          this.osdController.osd.addOnceHandler?.('open', addComposite);
+        }
       };
       if (!item.image.infoJsonUrl && !item.image.authServices?.length) {
         if (item.image.staticUrl) {
@@ -1742,6 +1894,7 @@ export class IIIFViewer {
     if (item.externalAnnotationUrls?.length && !item.externalAnnotationsLoaded) {
       await this.loadExternalAnnotations(item, manifest);
     }
+    this.loadTranscripts(item).catch((error) => this.setError(`Unable to load transcript: ${error.message}`));
     if (item.georeferenceAnnotations?.some((annotation) => !annotation.bodyLoaded)) {
       try {
         await this.loadReferencedGeoreferenceBodies(item, manifest);
@@ -1757,14 +1910,19 @@ export class IIIFViewer {
       const fetched = await Promise.all(
         item.externalAnnotationUrls.map(async (rawUrl) => {
           const pageUrl = this.resolveAnnotationPageUrl(rawUrl, manifest, this.state.currentUrl);
-          const res = await fetch(this.resolveUrl(pageUrl, 'annotation'));
-          if (!res.ok) throw new Error(`Annotation HTTP ${res.status}`);
-          const data = await res.json();
-          const list = manifest.isV3 ? data.items || [] : data.resources || [];
+          const { list, pageUrls } = await this.fetchAnnotationCollection(pageUrl);
+          const group = item.externalAnnotationGroups?.find((entry) =>
+            entry.url.split('#')[0] === rawUrl.split('#')[0]);
           return {
-            annotations: parseAnnotationItems(list, manifest.isV3, this.state.language),
-            geographic: parseGeographicAnnotations(list, manifest.isV3, pageUrl),
-            georeferences: parseGeoreferenceAnnotations(list, manifest.isV3, pageUrl),
+            annotations: parseAnnotationItems(list, manifest.isV3, this.state.language)
+              .map((annotation) => ({
+                ...annotation,
+                collectionId: group?.id || null,
+                collectionLabel: group?.label || null,
+              })),
+            captions: parseCaptionTracks([{ items: list, resources: list }], this.state.language),
+            geographic: parseGeographicAnnotations(list, manifest.isV3, pageUrls[0] || pageUrl),
+            georeferences: parseGeoreferenceAnnotations(list, manifest.isV3, pageUrls[0] || pageUrl),
           };
         })
       );
@@ -1772,19 +1930,34 @@ export class IIIFViewer {
       const newAnnos = fetched.flatMap((result) => result.annotations);
       const newGeographic = fetched.flatMap((result) => result.geographic);
       const newGeoreferences = fetched.flatMap((result) => result.georeferences);
-      if (newAnnos.length || newGeographic.length || newGeoreferences.length) {
+      const captions = fetched.flatMap((result) => result.captions);
+      await this.loadAnnotationStylesheets([...new Set(
+        [...item.annotations, ...newAnnos].map((anno) => anno.stylesheet).filter(Boolean)
+      )]);
+      if (newAnnos.length || newGeographic.length || newGeoreferences.length || captions.length) {
         item.annotations.push(...newAnnos);
         item.geographicAnnotations.push(...newGeographic);
         item.georeferenceAnnotations.push(...newGeoreferences);
+        if (item.kind === 'media' && captions.length) {
+          const known = new Set(item.media.tracks.map((track) => track.url));
+          item.media.tracks.push(...captions.filter((track) => !known.has(track.url)));
+        }
+
         if (this.state.manifest?.canvases[this.state.canvasIndex] === item) {
-          const boxed = item.annotations.filter((a) => Array.isArray(a.xywh) && a.xywh.length === 4);
+          if (item.kind === 'media' && captions.length && this.activeMedia) {
+            this.activeMedia.addTracks(captions);
+          }
+
+          const boxed = item.annotations.filter((a) =>
+            (Array.isArray(a.xywh) && a.xywh.length === 4) || Array.isArray(a.polygon));
           if (boxed.length && item.kind === 'canvas' && (item.image.infoJsonUrl || item.image.staticUrl)) {
             this.osdController.renderAnnotationOverlays(boxed);
           }
           this.renderSidebar();
         }
         if (this.comparison?.manifest?.canvases[this.comparison.index] === item) {
-          if (item.kind === 'canvas') this.comparison.osd.renderAnnotationOverlays(item.annotations.filter((a) => Array.isArray(a.xywh) && a.xywh.length === 4));
+          if (item.kind === 'canvas') this.comparison.osd.renderAnnotationOverlays(item.annotations.filter((a) =>
+            (Array.isArray(a.xywh) && a.xywh.length === 4) || Array.isArray(a.polygon)));
           this.renderSidebar();
         }
       }
@@ -1797,6 +1970,43 @@ export class IIIFViewer {
     } catch (error) {
       console.error('Could not load georeference body:', error);
     }
+  }
+
+  async loadAnnotationStylesheets(urls) {
+    for (const url of urls) {
+      const resolved = this.resolveUrl(url, 'annotation');
+      const existing = [...this.shadowRoot.querySelectorAll('style[data-annotation-style]')]
+        .find((style) => style.dataset.annotationStyle === resolved);
+      if (existing) continue;
+      const response = await fetch(resolved);
+      if (!response.ok) throw new Error(`Stylesheet HTTP ${response.status}`);
+      const css = sanitizeAnnotationCss(await response.text());
+      const style = document.createElement('style');
+      style.dataset.annotationStyle = resolved;
+      style.textContent = css;
+      this.shadowRoot.append(style);
+    }
+  }
+
+  async fetchAnnotationCollection(startUrl) {
+    const list = [];
+    const pageUrls = [];
+    const visited = new Set();
+    let url = startUrl;
+    for (let page = 0; url && page < 100; page += 1) {
+      const absolute = new URL(url, startUrl).href;
+      if (visited.has(absolute)) break;
+      visited.add(absolute);
+      const response = await fetch(this.resolveUrl(absolute, 'annotation'));
+      if (!response.ok) throw new Error(`Annotation HTTP ${response.status}`);
+      const data = await response.json();
+      pageUrls.push(absolute);
+      if (Array.isArray(data.items)) list.push(...data.items);
+      if (Array.isArray(data.resources)) list.push(...data.resources);
+      const next = data.next?.id || data.next || data['dcterms:next']?.['@id'];
+      url = next || (!list.length && data.first?.id ? data.first.id : data.first || '');
+    }
+    return { list, pageUrls };
   }
 
   async mountSceneViewer(container, item) {
@@ -1858,6 +2068,7 @@ export class IIIFViewer {
         ? this.t('sidebar.comparePrimary')
         : this.t('sidebar.compareSecondary');
     }
+
     if (!manifest) return;
     const currentCanvas = manifest.canvases[index];
     const georeferenceWarnings = (currentCanvas?.georeferenceAnnotations || [])
@@ -1870,8 +2081,16 @@ export class IIIFViewer {
     const mapRaster = configuredMapRaster || (georeferenceOverlays.length
       ? null : this.georeferenceRaster(manifest, currentCanvas, sourceUrl));
     const navFeatures = this.collectNavFeatures(manifest, currentCanvas);
+    const activeLayerIds = new Set(this.activeLayerIds || []);
+    const layerAnnotations = (currentCanvas?.layers || []).flatMap((layer) =>
+      activeLayerIds.has(layer.id) ? (layer.annotations || []) : []);
+    const annotationsForPane = [...(currentCanvas?.annotations || []), ...layerAnnotations];
+    const sidebarCanvas = annotationsForPane === currentCanvas?.annotations ? currentCanvas : {
+      ...currentCanvas,
+      annotations: annotationsForPane,
+    };
     if (this.sidebar.activeTab === 'map' && !navFeatures.length && !mapRaster && !georeferenceOverlays.length) this.destroyNavMap();
-    this.sidebar.render(manifest, currentCanvas, {
+    this.sidebar.render(manifest, sidebarCanvas, {
       manifestUrl: sourceUrl || '',
       modelStats: this.comparison?.activePane === 'secondary' ? this.comparison.modelStats : this.state.modelStats,
       hasRemoteSearch: search.hasRemoteSearch(),
@@ -1879,7 +2098,20 @@ export class IIIFViewer {
       mapRaster,
       georeferenceOverlays,
       temporal: (this.comparison?.activePane === 'secondary' ? this.comparison.media : this.activeMedia)?.fragment || null,
+      collectionPath: this.collectionPath,
     });
+  }
+
+  async loadTranscripts(item) {
+    if (!this.options.transcripts || item.kind !== 'media' || item.transcripts) return;
+    const resources = (item.media.renderings || []).filter((resource) =>
+      /^text\/plain(?:;|$)/i.test(resource.format || ''));
+    item.transcripts = await Promise.all(resources.map(async (resource) => {
+      const response = await fetch(this.resolveUrl(resource.id, 'asset'));
+      if (!response.ok) throw new Error(`Transcript HTTP ${response.status}`);
+      return { ...resource, text: await response.text() };
+    }));
+    if (this.state.manifest?.canvases[this.state.canvasIndex] === item) this.renderSidebar();
   }
 
   async copyToClipboard(text, btn) {

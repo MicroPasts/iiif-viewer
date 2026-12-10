@@ -1,5 +1,6 @@
 import OpenSeadragon from 'openseadragon';
 import { preserveSecureTileUrls } from './iiif-tile-source.js';
+import { sanitizeHtml } from './sanitize.js';
 
 const DEFAULT_FILTERS = {
   brightness: 100,
@@ -22,6 +23,7 @@ export class OsdController {
     this.onAnnotationClick = onAnnotationClick;
     this.onTransformChange = onTransformChange;
     this.overlays = [];
+    this.paintedAnnotations = [];
     this.pendingAnnotationHandler = null;
     this.pendingAnnotations = [];
     this.pendingFocus = null;
@@ -80,7 +82,9 @@ export class OsdController {
   open(tileSource, annotations = [], focusAnnotation = null, access = null) {
     this.clearAnnotations();
     const generation = this.imageGeneration;
-    this.pendingAnnotations = annotations.filter((a) => Array.isArray(a.xywh) && a.xywh.length === 4);
+    this.paintedAnnotations = annotations.filter((annotation) => annotation.painted);
+    this.pendingAnnotations = annotations.filter((a) =>
+      (Array.isArray(a.xywh) && a.xywh.length === 4) || Array.isArray(a.polygon));
     this.pendingFocus = focusAnnotation;
     this.awaitingImage = true;
     const handler = () => {
@@ -97,13 +101,39 @@ export class OsdController {
     };
     this.pendingAnnotationHandler = handler;
     this.osd.addHandler('open', handler);
+    const requiresCrossOrigin = typeof tileSource === 'string' || tileSource?.type !== 'image';
     this.osd.open(access ? {
       tileSource,
       crossOriginPolicy: access.protectedResource ? 'use-credentials' : 'Anonymous',
       ajaxWithCredentials: Boolean(access.protectedResource),
       loadTilesWithAjax: Boolean(access.bearer),
       ajaxHeaders: access.bearer ? { Authorization: `Bearer ${access.bearer}` } : {},
-    } : tileSource);
+    } : requiresCrossOrigin ? tileSource : { tileSource, crossOriginPolicy: false });
+  }
+
+  addCompositeLayers(layers, canvasSize, resolveUrl) {
+    const base = this.osd.world.getItemAt(0);
+    if (!base || !canvasSize?.width || !canvasSize?.height) return;
+    layers.filter((layer) => layer.position?.xywh).forEach(async (layer) => {
+      const tileSource = layer.infoJsonUrl ? resolveUrl(layer.infoJsonUrl, 'image')
+        : layer.staticUrl ? { type: 'image', url: resolveUrl(layer.staticUrl, 'image') } : null;
+      if (!tileSource) return;
+      this.osd.addTiledImage({
+        tileSource,
+        success: ({ item }) => {
+          const baseSize = base.getContentSize();
+          const [x, y, width, height] = layer.position.xywh;
+          const rect = base.imageToViewportRectangle(
+            x * baseSize.x / canvasSize.width,
+            y * baseSize.y / canvasSize.height,
+            width * baseSize.x / canvasSize.width,
+            height * baseSize.y / canvasSize.height,
+          );
+          item.setPosition(rect.getTopLeft(), true);
+          item.setWidth(rect.width, true);
+        },
+      });
+    });
   }
 
   clearAnnotations() {
@@ -112,6 +142,7 @@ export class OsdController {
     this.pendingAnnotations = [];
     this.pendingFocus = null;
     this.awaitingImage = false;
+    this.paintedAnnotations = [];
     this.clearOverlays();
   }
 
@@ -122,20 +153,35 @@ export class OsdController {
   }
 
   renderAnnotationOverlays(annotations) {
+    const renderedAnnotations = [
+      ...this.paintedAnnotations,
+      ...(annotations || []).filter((annotation) => !annotation.painted),
+    ];
     if (this.awaitingImage) {
-      this.pendingAnnotations = annotations;
+      this.pendingAnnotations = renderedAnnotations;
       return;
     }
     this.clearOverlays();
     const tiledImage = this.osd.world.getItemAt(0);
     if (!tiledImage) return;
 
-    annotations.forEach((anno, idx) => {
-      const [x, y, w, h] = anno.xywh;
-      const rect = tiledImage.imageToViewportRectangle(x, y, w, h);
+    renderedAnnotations.forEach((anno, idx) => {
+      if (anno.painted && anno.type === 'text' && anno.xywh) {
+        this.renderPaintedText(anno, idx);
+        return;
+      }
+      if (anno.painted) return;
+      if (anno.polygon) {
+        this.renderPolygonOverlay(anno, idx);
+        return;
+      }
+
+      const rect = this.annotationRectangle(anno.xywh, anno.canvasSize, tiledImage);
 
       const el = document.createElement('div');
       el.className = 'iiif-anno-overlay';
+      if (anno.point) el.classList.add('iiif-anno-point');
+      if (anno.targetStyleClass) el.classList.add(anno.targetStyleClass);
       el.dataset.annoIndex = String(idx);
       el.title = anno.text.replace(/<[^>]+>/g, '').slice(0, 140);
       el.setAttribute('aria-hidden', 'true');
@@ -144,15 +190,85 @@ export class OsdController {
         el.style.visibility = 'hidden';
       }
 
-      el.addEventListener('click', (e) => {
+      const followAnnotation = (e) => {
+        e.preventDefault();
         e.stopPropagation();
-        this.focusAnnotation(anno);
+        e.stopImmediatePropagation();
+        if (!anno.linkTarget) this.focusAnnotation(anno);
         this.onAnnotationClick?.(anno, idx);
+      };
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
       });
+      el.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+      el.addEventListener('click', followAnnotation);
 
       this.osd.addOverlay({ element: el, location: rect });
       this.overlays.push({ element: el, anno, rect });
     });
+  }
+
+  renderPaintedText(painted, idx) {
+    const tiledImage = this.osd.world.getItemAt(0);
+    if (!tiledImage || !Array.isArray(painted.xywh)) return;
+    const [, , width, height] = painted.xywh;
+    const rect = this.annotationRectangle(painted.xywh, painted.canvasSize, tiledImage);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.classList.add('iiif-painted-text');
+    svg.dataset.annoIndex = String(idx);
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    const foreignObject = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject');
+    foreignObject.setAttribute('width', String(width));
+    foreignObject.setAttribute('height', String(height));
+    const content = document.createElement('div');
+    content.className = 'iiif-painted-text-content';
+    content.innerHTML = sanitizeHtml(painted.value, 'relaxed', { paintedStyles: true });
+    content.lang = painted.language || '';
+    foreignObject.append(content);
+    svg.append(foreignObject);
+    this.osd.addOverlay({ element: svg, location: rect });
+    this.overlays.push({ element: svg, anno: painted, rect });
+  }
+
+  renderPolygonOverlay(anno, idx) {
+    const tiledImage = this.osd.world.getItemAt(0);
+    if (!tiledImage || !anno.polygon?.length) return;
+    const points = anno.polygon.map(([x, y]) => {
+      const [scaledX, scaledY] = this.scaleCanvasCoordinates(x, y, anno.canvasSize, tiledImage);
+      return tiledImage.imageToViewportCoordinates(scaledX, scaledY);
+    });
+    const xs = points.map((point) => point.x);
+    const ys = points.map((point) => point.y);
+    const minX = Math.min(...xs);
+    const minY = Math.min(...ys);
+    const maxX = Math.max(...xs);
+    const maxY = Math.max(...ys);
+    const rect = new OpenSeadragon.Rect(minX, minY, maxX - minX, maxY - minY);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.classList.add('iiif-anno-polygon');
+    svg.dataset.annoIndex = String(idx);
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    polygon.setAttribute('points', points.map((point) =>
+      `${(point.x - minX) / (maxX - minX) * 100},${(point.y - minY) / (maxY - minY) * 100}`
+    ).join(' '));
+    svg.append(polygon);
+    if (!this.showAnnotations) svg.classList.add('hidden');
+    svg.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.onAnnotationClick?.(anno, idx);
+    });
+    this.osd.addOverlay({ element: svg, location: rect });
+    this.overlays.push({ element: svg, anno, rect });
   }
 
   focusAnnotation(anno) {
@@ -177,6 +293,7 @@ export class OsdController {
       this.osd.viewport.fitBounds(rect.rotate(-this.osd.viewport.getRotation()), true);
       return;
     }
+
     // Add slight breathing room around the target region
     const padded = new OpenSeadragon.Rect(
       rect.x - rect.width * 0.25,
@@ -189,6 +306,24 @@ export class OsdController {
     this.overlays.forEach(({ element, anno: item }) => {
       element.classList.toggle('is-active', item === anno);
     });
+  }
+
+  scaleCanvasCoordinates(x, y, canvasSize, tiledImage) {
+    if (!canvasSize?.width || !canvasSize?.height) return [x, y];
+    const size = tiledImage.getContentSize();
+    return [x * size.x / canvasSize.width, y * size.y / canvasSize.height];
+  }
+
+  annotationRectangle(xywh, canvasSize, tiledImage) {
+    const [x, y, width, height] = xywh;
+    if (!canvasSize?.width || !canvasSize?.height) {
+      return tiledImage.imageToViewportRectangle(x, y, width, height);
+    }
+    const [scaledX, scaledY] = this.scaleCanvasCoordinates(x, y, canvasSize, tiledImage);
+    const [scaledRight, scaledBottom] = this.scaleCanvasCoordinates(
+      x + width, y + height, canvasSize, tiledImage);
+    return tiledImage.imageToViewportRectangle(
+      scaledX, scaledY, scaledRight - scaledX, scaledBottom - scaledY);
   }
 
   getViewRegion() {
@@ -215,7 +350,8 @@ export class OsdController {
 
   setAnnotationsVisible(visible) {
     this.showAnnotations = Boolean(visible);
-    this.overlays.forEach(({ element }) => {
+    this.overlays.forEach(({ element, anno }) => {
+      if (anno?.painted) return;
       element.classList.toggle('hidden', !this.showAnnotations);
       element.style.visibility = this.showAnnotations ? '' : 'hidden';
     });
