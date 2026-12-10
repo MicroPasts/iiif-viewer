@@ -9,7 +9,7 @@ vi.mock('openseadragon', () => ({
 }));
 
 import { InspectionTools } from '../src/inspection-tools.js';
-import { createTranslator } from '../src/i18n.js';
+import { createTranslator } from '../src/i18n/index.js';
 
 describe('inspection tools', () => {
   let wrapper;

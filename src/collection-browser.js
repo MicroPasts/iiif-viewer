@@ -4,13 +4,12 @@ import { createTranslator } from './i18n/index.js';
 export class CollectionBrowser {
   constructor(wrapper, { onSelect, onNavigate, timeline = false, translate = (key) => key }) {
     this.wrapper = wrapper;
-    this.t = t;
     this.host = wrapper.querySelector('[data-el="collection-browser"]');
     this.toggleButton = wrapper.querySelector('[data-action="toggle-collection"]');
     this.onSelect = onSelect;
     this.onNavigate = onNavigate;
     this.timelineEnabled = timeline;
-    this.t = translate;
+    this.t = translate || createTranslator('en');
     this.path = [];
     this.error = '';
     this.host.addEventListener('click', (event) => {

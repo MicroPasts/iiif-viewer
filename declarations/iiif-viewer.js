@@ -4,6 +4,8 @@
 /** @typedef {'ltr' | 'rtl'} ViewerDirection */
 /** @typedef {'en' | 'fr' | 'de' | 'es' | 'it' | 'cy' | 'ar' | 'nl' | 'pt' | 'el' | 'ja' | (string & {})} ViewerLocale */
 /** @typedef {{code: string, label: string, nativeLabel: string, dir: ViewerDirection}} ViewerLocaleInfo */
+/** @typedef {Record<string, string>} ViewerMessages */
+/** @typedef {{syncManifestLanguage?: boolean, silent?: boolean}} SetLocaleOptions */
 /** @typedef {'brightness' | 'contrast' | 'saturation' | 'hue' | 'sepia' | 'blur' | 'opacity' | 'gamma' | 'sharpen' | 'grayscale' | 'invert'} ImageFilterControl */
 /** @typedef {'manifest' | 'image' | 'media' | 'model' | 'thumbnail' | 'annotation' | 'search' | 'navplace' | 'asset'} ResourceType */
 /** @typedef {'metadata' | 'structures' | 'annotations' | 'search' | 'map'} SidebarTab */
@@ -197,13 +199,11 @@
  * @property {ViewerTheme} [theme]
  * @property {ThemeVars} [themeVars]
  * @property {{src: string, alt?: string} | null} [logo]
- * @property {ViewerLocale} [locale]
- * @property {Partial<ViewerMessages> | null} [messages]
- * @property {boolean} [showLocaleSelector]
- * @property {string} [language]
  * @property {ViewerLocale} [locale] Controlled UI locale. Also becomes the content language unless `language` is set.
- * @property {Record<string, string>} [messages] Per-instance translation overrides.
- * @property {boolean} [showLocaleToggle]
+ * @property {Partial<ViewerMessages> | null} [messages] Per-instance translation overrides.
+ * @property {boolean} [showLocaleSelector]
+ * @property {boolean} [showLocaleToggle] Legacy alias for `showLocaleSelector`.
+ * @property {string} [language]
  * @property {number} [summaryCollapseLength]
  * @property {boolean} [physicalRuler]
  * @property {boolean} [layersCurtain]
@@ -230,7 +230,7 @@
  * @property {(feature: IIIFResource, meta: {canvasIndex?: number | null}) => void} [onSelectLocation]
  * @property {(change: CompareChangeEvent) => void} [onCompareChange]
  * @property {(change: AuthChangeEvent) => void} [onAuthChange]
- * @property {(locale: ViewerLocale) => void} [onLocaleChange]
+ * @property {(locale: ViewerLocale, info: ViewerLocaleInfo) => void} [onLocaleChange]
  */
 
 /** Public viewer API. Implementation: {@link ../src/index.js}. */
@@ -275,8 +275,6 @@ export class IIIFViewer {
   setLocale(locale, options) {}
   /** @param {string} language @returns {void} */
   setLanguage(language) {}
-  /** @param {ViewerLocale} locale @returns {void} */
-  setLocale(locale) {}
   /** @returns {void} */
   toggleSidebar() {}
   /** @returns {Promise<void>} */
@@ -293,6 +291,12 @@ export class IIIFViewer {
 export const BUILTIN_VIEWER_LOCALES = [];
 /** @type {string} */
 export const IIIF_LOCALE_STORAGE_KEY = '';
+/** @type {readonly ViewerLocale[]} */
+export const BUILTIN_LOCALES = [];
+/** @type {string} */
+export const IIIF_VIEWER_LOCALE_STORAGE_KEY = '';
+/** @type {string} */
+export const IIIF_VIEWER_LOCALE_CHANGE_EVENT = '';
 /** @param {string} code @param {Record<string, string>} [messages] @param {{label?: string, nativeLabel?: string, dir?: ViewerDirection}} [options] */
 export function registerLocale(code, messages, options) {}
 /** @returns {ViewerLocaleInfo[]} */
@@ -309,3 +313,5 @@ export function getLocaleDirection(locale) {}
 export function resolveMessages(locale, overrides) {}
 /** @param {string} template @param {Record<string, string | number>} [params] @returns {string} */
 export function formatMessage(template, params) {}
+/** @param {ViewerLocale} locale @param {Partial<ViewerMessages>} [overrides] @returns {(key: string, params?: Record<string, string | number>) => string} */
+export function createTranslator(locale, overrides) {}

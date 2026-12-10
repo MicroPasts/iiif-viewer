@@ -8,21 +8,34 @@ import { ar } from './locales/ar.js';
 import { nl } from './locales/nl.js';
 import { pt } from './locales/pt.js';
 import { el } from './locales/el.js';
+import { en as extraEn } from '../locales/en.js';
+import { fr as extraFr } from '../locales/fr.js';
+import { de as extraDe } from '../locales/de.js';
+import { es as extraEs } from '../locales/es.js';
+import { it as extraIt } from '../locales/it.js';
+import { cy as extraCy } from '../locales/cy.js';
+import { ar as extraAr } from '../locales/ar.js';
+import { nl as extraNl } from '../locales/nl.js';
+import { pt as extraPt } from '../locales/pt.js';
+import { el as extraEl } from '../locales/el.js';
+import { ja } from '../locales/ja.js';
 
 export const IIIF_VIEWER_LOCALE_STORAGE_KEY = 'iiif-viewer:locale';
 export const IIIF_VIEWER_LOCALE_CHANGE_EVENT = 'iiif-viewer:locale-change';
+export const IIIF_LOCALE_STORAGE_KEY = IIIF_VIEWER_LOCALE_STORAGE_KEY;
 
 const localeRegistry = new Map([
-  ['en', { info: { code: 'en', label: 'English', nativeLabel: 'English', dir: 'ltr' }, messages: en }],
-  ['fr', { info: { code: 'fr', label: 'French', nativeLabel: 'Français', dir: 'ltr' }, messages: fr }],
-  ['de', { info: { code: 'de', label: 'German', nativeLabel: 'Deutsch', dir: 'ltr' }, messages: de }],
-  ['es', { info: { code: 'es', label: 'Spanish', nativeLabel: 'Español', dir: 'ltr' }, messages: es }],
-  ['it', { info: { code: 'it', label: 'Italian', nativeLabel: 'Italiano', dir: 'ltr' }, messages: it }],
-  ['cy', { info: { code: 'cy', label: 'Welsh', nativeLabel: 'Cymraeg', dir: 'ltr' }, messages: cy }],
-  ['ar', { info: { code: 'ar', label: 'Arabic', nativeLabel: 'العربية', dir: 'rtl' }, messages: ar }],
-  ['nl', { info: { code: 'nl', label: 'Dutch', nativeLabel: 'Nederlands', dir: 'ltr' }, messages: nl }],
-  ['pt', { info: { code: 'pt', label: 'Portuguese', nativeLabel: 'Português', dir: 'ltr' }, messages: pt }],
-  ['el', { info: { code: 'el', label: 'Greek', nativeLabel: 'Ελληνικά', dir: 'ltr' }, messages: el }],
+  ['en', { info: { code: 'en', label: 'English', nativeLabel: 'English', dir: 'ltr' }, messages: { ...en, ...extraEn } }],
+  ['fr', { info: { code: 'fr', label: 'French', nativeLabel: 'Français', dir: 'ltr' }, messages: { ...fr, ...extraFr } }],
+  ['de', { info: { code: 'de', label: 'German', nativeLabel: 'Deutsch', dir: 'ltr' }, messages: { ...de, ...extraDe } }],
+  ['es', { info: { code: 'es', label: 'Spanish', nativeLabel: 'Español', dir: 'ltr' }, messages: { ...es, ...extraEs } }],
+  ['it', { info: { code: 'it', label: 'Italian', nativeLabel: 'Italiano', dir: 'ltr' }, messages: { ...it, ...extraIt } }],
+  ['cy', { info: { code: 'cy', label: 'Welsh', nativeLabel: 'Cymraeg', dir: 'ltr' }, messages: { ...cy, ...extraCy } }],
+  ['ar', { info: { code: 'ar', label: 'Arabic', nativeLabel: 'العربية', dir: 'rtl' }, messages: { ...ar, ...extraAr } }],
+  ['nl', { info: { code: 'nl', label: 'Dutch', nativeLabel: 'Nederlands', dir: 'ltr' }, messages: { ...nl, ...extraNl } }],
+  ['pt', { info: { code: 'pt', label: 'Portuguese', nativeLabel: 'Português', dir: 'ltr' }, messages: { ...pt, ...extraPt } }],
+  ['el', { info: { code: 'el', label: 'Greek', nativeLabel: 'Ελληνικά', dir: 'ltr' }, messages: { ...el, ...extraEl } }],
+  ['ja', { info: { code: 'ja', label: 'Japanese', nativeLabel: '日本語', dir: 'ltr' }, messages: ja }],
 ]);
 
 export const BUILTIN_LOCALES = Object.freeze([
@@ -36,7 +49,9 @@ export const BUILTIN_LOCALES = Object.freeze([
   'nl',
   'pt',
   'el',
+  'ja',
 ]);
+export const BUILTIN_VIEWER_LOCALES = BUILTIN_LOCALES;
 
 /**
  * Registers or updates a custom locale dictionary at runtime.
@@ -139,6 +154,7 @@ export function resolveMessages(locale, overrides) {
   const entry = localeRegistry.get(code);
   return {
     ...en,
+    ...extraEn,
     ...(entry?.messages ?? {}),
     ...(overrides ?? {}),
   };
@@ -160,5 +176,64 @@ export function formatMessage(template, params) {
  */
 export function createTranslator(locale, overrides) {
   const messages = resolveMessages(locale, overrides);
-  return (key, params) => formatMessage(messages[key] ?? en[key] ?? key, params);
+  const code = normalizeLocaleCode(locale) ?? 'en';
+  const localeMessages = localeRegistry.get(code)?.messages ?? {};
+  const overrideMessages = overrides ?? {};
+  const aliases = {
+    'viewer.manifestUrl': 'toolbar.urlInputLabel',
+    'viewer.load': 'toolbar.load',
+    'viewer.region': 'viewer.label',
+    'viewer.zoomIn': 'toolbar.zoomIn',
+    'viewer.zoomOut': 'toolbar.zoomOut',
+    'viewer.reset': 'toolbar.reset',
+    'viewer.rotate': 'toolbar.rotateLabel',
+    'viewer.filters': 'toolbar.filters',
+    'viewer.image': 'toolbar.imageView',
+    'viewer.map': 'toolbar.mapView',
+    'viewer.compare': 'toolbar.compare',
+    'viewer.copyLink': 'toolbar.copyPermalink',
+    'viewer.collections': 'toolbar.collections',
+    'viewer.info': 'toolbar.info',
+    'viewer.loading': 'stage.loading',
+    'viewer.empty': 'stage.emptyTitle',
+    'viewer.previous': 'stage.prevCanvas',
+    'viewer.next': 'stage.nextCanvas',
+    'viewer.previousCanvas': 'stage.prevCanvasTitle',
+    'viewer.nextCanvas': 'stage.nextCanvasTitle',
+    'viewer.pan': 'filters.pan',
+    'viewer.language': 'toolbar.language',
+    'viewer.selectLanguage': 'toolbar.selectLanguage',
+    'sidebar.metadata': 'tab.metadata',
+    'sidebar.index': 'tab.structures',
+    'sidebar.notes': 'tab.annotations',
+    'sidebar.search': 'tab.search',
+    'sidebar.map': 'tab.map',
+    'filter.title': 'toolbar.filtersTitle',
+    'filter.heading': 'filters.title',
+  };
+  return (key, params) => {
+    const canonicalKey = aliases[key] ?? key;
+    const override = overrideMessages[key] ?? overrideMessages[canonicalKey];
+    const localized = localeMessages[canonicalKey] ?? localeMessages[key];
+    const fallback = messages[canonicalKey] ?? messages[key] ??
+      en[canonicalKey] ?? extraEn[canonicalKey] ?? en[key] ?? extraEn[key] ?? key;
+    return formatMessage(override ?? localized ?? fallback, params);
+  };
+}
+
+export function localizeDOM(root, translate) {
+  if (!root || !translate) return;
+  root.querySelectorAll('[data-i18n]').forEach((element) => {
+    element.textContent = translate(element.dataset.i18n);
+  });
+  root.querySelectorAll('[data-i18n-title]').forEach((element) => {
+    element.title = translate(element.dataset.i18nTitle);
+  });
+  root.querySelectorAll('[data-i18n-label], [data-i18n-aria-label]').forEach((element) => {
+    const key = element.dataset.i18nLabel ?? element.dataset.i18nAriaLabel;
+    element.setAttribute('aria-label', translate(key));
+  });
+  root.querySelectorAll('[data-i18n-placeholder]').forEach((element) => {
+    element.placeholder = translate(element.dataset.i18nPlaceholder);
+  });
 }

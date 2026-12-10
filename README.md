@@ -846,7 +846,7 @@ See the [accessibility statement](./ACCESSIBILITY.md) for known limitations, tes
 
 ## Local Development & GitHub Pages Build
 
-The MicroPasts-branded landing page introduces the viewer's multilingual collection content, IIIF services and extensions, with links to the live playground and integration guide. Language selection applies to manifest content; viewer controls are currently in English.
+The MicroPasts-branded landing page introduces the viewer's multilingual collection content, IIIF services and extensions, with links to the live demo and integration guide.
 
 The demo has an optional **Take a tour** walkthrough covering the viewer, comparison and colour examples, and the Shadow DOM isolation demo. It is powered by [Driver.js](https://driverjs.com/) ([MIT license](./public/driver-js-license.txt)) and is not part of the published viewer library.
 

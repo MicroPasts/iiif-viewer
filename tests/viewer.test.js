@@ -77,11 +77,17 @@ describe('IIIF viewer', () => {
     expect(viewer.wrapper.querySelector('[data-action="copy-permalink"]').textContent).toBe('نسخ رابط العرض الحالي');
     expect(viewer.wrapper.querySelector('[data-filter="brightness"]').getAttribute('aria-label')).toBe('السطوع');
     expect(viewer.wrapper.querySelector('[data-el="locale-select"]').value).toBe('ar');
-    expect(onLocaleChange).toHaveBeenCalledWith('ar');
+    expect(onLocaleChange).toHaveBeenCalledWith('ar', expect.objectContaining({ code: 'ar', dir: 'rtl' }));
 
     viewer.wrapper.querySelector('[data-el="locale-select"]').value = 'de';
     viewer.wrapper.querySelector('[data-el="locale-select"]').dispatchEvent(new Event('change', { bubbles: true }));
     expect(viewer.wrapper.querySelector('[data-action="zoom-in"]').getAttribute('aria-label')).toBe('Vergrößern');
+
+    viewer.setLocale('ja');
+    expect(viewer.wrapper.querySelector('[data-action="zoom-in"]').getAttribute('aria-label')).toBe('拡大');
+    expect(viewer.wrapper.querySelector('[data-action="copy-permalink"]').textContent).toBe('現在の表示へのリンクをコピー');
+    expect(viewer.wrapper.querySelector('[data-filter="brightness"]').getAttribute('aria-label')).toBe('明るさ');
+    expect(viewer.wrapper.querySelector('[data-tab="metadata"]').textContent).toBe('メタデータ');
   });
 
   it('switches multilingual IIIF manifest labels, summaries and metadata', async () => {

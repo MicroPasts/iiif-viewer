@@ -50,19 +50,28 @@ function mdInlineToHtml(text) {
 // Extract a Markdown table immediately under a given ## Heading
 function parseMarkdownTable(md, heading) {
   const escapedHeading = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const sectionRegex = new RegExp(`^##\\s+${escapedHeading}\\s*$([\\s\\S]*?)(?=^##\\s+|\\Z)`, 'm');
+  const sectionRegex = new RegExp(`^##\\s+${escapedHeading}[^\\n]*\\n([\\s\\S]*?)(?=^##\\s+|(?![\\s\\S]))`, 'm');
   const match = md.match(sectionRegex);
   if (!match) return null;
 
-  const lines = match[1]
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.startsWith('|'));
+  const rows = [];
+  let inTable = false;
+  for (const rawLine of match[1].split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line.startsWith('|')) {
+      if (inTable && line) inTable = false;
+      continue;
+    }
+    if (/^\|\s*:?-+/.test(line)) {
+      inTable = true;
+      continue;
+    }
+    if (!inTable) continue;
+    rows.push(line);
+  }
 
-  if (lines.length < 3) return null;
-
-  // Skip header (lines[0]) and separator (lines[1])
-  return lines.slice(2).map((line) => {
+  if (!rows.length) return null;
+  return rows.map((line) => {
     // Split on unescaped pipes
     const cells = line
       .replace(/^\|/, '')
