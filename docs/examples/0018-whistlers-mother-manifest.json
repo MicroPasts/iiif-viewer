@@ -1,0 +1,72 @@
+{
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "https://micropasts.github.io/iiif-viewer/examples/0018-whistlers-mother-manifest.json",
+  "type": "Manifest",
+  "label": {
+    "en": ["Whistler's Mother"],
+    "fr": ["La Mère de Whistler"]
+  },
+  "metadata": [
+    {
+      "label": {
+        "en": ["Creator"],
+        "fr": ["Auteur"]
+      },
+      "value": {
+        "none": ["Whistler, James Abbott McNeill"]
+      }
+    },
+    {
+      "label": {
+        "en": ["Subject"],
+        "fr": ["Sujet"]
+      },
+      "value": {
+        "en": ["McNeill Anna Matilda, mother of Whistler (1804-1881)"],
+        "fr": ["McNeill Anna Matilda, mère de Whistler (1804-1881)"]
+      }
+    }
+  ],
+  "summary": {
+    "en": ["Arrangement in Grey and Black No. 1, also called Portrait of the Artist's Mother."],
+    "fr": ["Arrangement en gris et noir n°1, also called Portrait de la mère de l'artiste."]
+  },
+  "requiredStatement": {
+    "label": {
+      "en": ["Held By"],
+      "fr": ["Détenu par"]
+    },
+    "value": {
+      "none": ["Musée d'Orsay, Paris, France"]
+    }
+  },
+  "items": [
+    {
+      "id": "https://micropasts.github.io/iiif-viewer/examples/0018-whistlers-mother/canvas/p1",
+      "type": "Canvas",
+      "width": 1280,
+      "height": 1139,
+      "items": [
+        {
+          "id": "https://micropasts.github.io/iiif-viewer/examples/0018-whistlers-mother/page/p1/1",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://micropasts.github.io/iiif-viewer/examples/0018-whistlers-mother/annotation/p0001-image",
+              "type": "Annotation",
+              "motivation": "painting",
+              "body": {
+                "id": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1b/Whistlers_Mother_high_res.jpg/1280px-Whistlers_Mother_high_res.jpg",
+                "type": "Image",
+                "format": "image/jpeg",
+                "width": 1280,
+                "height": 1139
+              },
+              "target": "https://micropasts.github.io/iiif-viewer/examples/0018-whistlers-mother/canvas/p1"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

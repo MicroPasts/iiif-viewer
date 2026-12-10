@@ -772,6 +772,8 @@ new IIIFViewer('#example-scale', {
         ['0608-mvm-3d', 'Simplest Manifest — 3D Model', 'Compliant'],
       ];
       const cookbookManifestOverrides = {
+        '0006-text-language': 'https://micropasts.github.io/iiif-viewer/examples/0018-whistlers-mother-manifest.json',
+        '0118-multivalue': 'https://micropasts.github.io/iiif-viewer/examples/0018-whistlers-mother-manifest.json',
         '0561-text-on-image': 'https://iiif.io/api/cookbook/recipe/0561-text-on-image/manifest.json',
         '0485-contentstate-canvas-region': 'https://iiif.io/api/cookbook/recipe/0485-contentstate-canvas-region/annotation.json',
         '0434-choice-av': 'https://iiif.io/api/cookbook/recipe/0434-choice-av/manifest.json',
@@ -994,7 +996,7 @@ new IIIFViewer('#example-scale', {
         const configuredManifest = () => {
           const sample = details.querySelector('[data-configuration-select="manifest"]')?.value;
           return sample === 'multilingual'
-            ? 'https://iiif.io/api/cookbook/recipe/0006-text-language/manifest.json'
+            ? new URL('./examples/0018-whistlers-mother-manifest.json', location.href).href
             : exampleManifest;
         };
         const configuration = () => {
