@@ -5,6 +5,7 @@ import { preserveSecureTileUrls } from './iiif-tile-source.js';
 import { MeasurementTools } from './measurement-tools.js';
 import { viewerToImagePoint } from './image-coordinates.js';
 import { activeElement } from './focus.js';
+import { createTranslator, localizeDOM } from './i18n.js';
 
 const REFERENCE_OBJECTS = {
   battery: { label: 'AA cell', width: 50.5, height: 14.5, shape: '<rect x="1" y="2" width="93" height="25" rx="3"/><rect x="94" y="9" width="6" height="11" rx="1"/><text x="58" y="20" text-anchor="middle" font-size="13">AA</text>', viewBox: '0 0 101 29' },
@@ -20,13 +21,14 @@ function sourceFor(image, resolveUrl) {
 }
 
 export class InspectionTools {
-  constructor(wrapper, osd, { ruler, curtain, measurement, resolveUrl }) {
+  constructor(wrapper, osd, { ruler, curtain, measurement, resolveUrl, translate = createTranslator('en') }) {
     this.wrapper = wrapper;
     this.osd = osd;
     this.rulerEnabled = ruler;
     this.curtainEnabled = curtain;
     this.measurementEnabled = measurement;
     this.resolveUrl = resolveUrl;
+    this.t = translate;
     this.generation = 0;
     this.layers = [];
     this.layersReady = false;
@@ -40,7 +42,7 @@ export class InspectionTools {
     const panelId = this.host.id;
     this.toolbar.innerHTML = `
       ${ruler ? `<button type="button" data-inspect="ruler" aria-expanded="false" aria-controls="${panelId}-ruler"><span aria-hidden="true">&#x2301;</span> Ruler</button>` : ''}
-      ${curtain ? `<button type="button" data-inspect="curtain" aria-expanded="false" aria-controls="${panelId}-curtain"><span aria-hidden="true">&#x25e7;</span> Curtain</button>` : ''}
+      ${curtain ? `<button type="button" data-inspect="curtain" aria-expanded="false" aria-controls="${panelId}-curtain"><span aria-hidden="true">&#x25e7;</span> <span data-i18n="curtain.title"></span></button>` : ''}
       ${measurement ? `<button type="button" data-inspect="measurement" aria-expanded="false" aria-controls="${panelId}-measurement">Measure</button>` : ''}`;
     this.host.innerHTML = `
       <section id="${panelId}-ruler" data-inspect-panel="ruler" class="iiif-inspection-panel" aria-label="Physical ruler" hidden>
@@ -60,12 +62,12 @@ export class InspectionTools {
         </div>
       </section>
       <section id="${panelId}-curtain" data-inspect-panel="curtain" class="iiif-inspection-panel" aria-label="Image curtain" hidden>
-        <div class="iiif-inspection-heading"><span class="iiif-inspection-icon" aria-hidden="true">&#x25e7;</span><div><strong>Image curtain</strong><p>Compare image layers</p></div></div>
+        <div class="iiif-inspection-heading"><span class="iiif-inspection-icon" aria-hidden="true">&#x25e7;</span><div><strong data-i18n="curtain.title"></strong><p data-i18n="curtain.subtitle"></p></div></div>
         <div class="iiif-inspection-fields">
-          <label class="iiif-inspection-field">Compare canvas <select data-inspect="compare"></select></label>
-          <label class="iiif-inspection-field">Direction <select data-inspect="orientation"><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option></select></label>
+          <label class="iiif-inspection-field"><span data-i18n="curtain.compareCanvas"></span> <select data-inspect="compare"></select></label>
+          <label class="iiif-inspection-field"><span data-i18n="curtain.direction"></span> <select data-inspect="orientation"><option value="vertical" data-i18n="curtain.vertical"></option><option value="horizontal" data-i18n="curtain.horizontal"></option></select></label>
         </div>
-        <div class="iiif-inspection-section"><strong class="iiif-inspection-label">Layers</strong><p class="iiif-inspection-help">Show a layer and drag its slider to reveal it.</p><div data-inspect="layers"></div><p data-inspect="layer-status" class="iiif-inspection-help" role="status"></p></div>
+        <div class="iiif-inspection-section"><strong class="iiif-inspection-label" data-i18n="curtain.layers"></strong><p class="iiif-inspection-help" data-i18n="curtain.help"></p><div data-inspect="layers"></div><p data-inspect="layer-status" class="iiif-inspection-help" role="status"></p></div>
       </section>
       <section id="${panelId}-measurement" data-inspect-panel="measurement" class="iiif-inspection-panel" aria-label="Image measurement" hidden>
         <div class="iiif-inspection-heading"><div><strong>Image measurement</strong><p>Measure distances and areas on the image</p></div></div>
@@ -92,6 +94,8 @@ export class InspectionTools {
       <svg data-inspect="drawing" class="iiif-calibration-drawing" hidden aria-label="Draw calibration line">
         <line stroke="#f59e0b" stroke-width="3"></line>
       </svg>`;
+    localizeDOM(this.host, this.t);
+    localizeDOM(this.toolbar, this.t);
     this.onClick = (event) => this.handleClick(event);
     this.onInput = (event) => this.handleInput(event);
     this.host.addEventListener('click', this.onClick);
@@ -102,7 +106,7 @@ export class InspectionTools {
     this.measurement = measurement ? new MeasurementTools(this.host, osd, this) : null;
     this.onAnimation = () => { this.updateRuler(); this.measurement?.renderDrawing(); };
     this.onOpenFailed = () => {
-      if (this.curtainEnabled) this.host.querySelector('[data-inspect="layer-status"]').textContent = 'Could not load the current image.';
+      if (this.curtainEnabled) this.host.querySelector('[data-inspect="layer-status"]').textContent = this.t('curtain.currentImageFailed');
       if (this.rulerEnabled) this.setScaleStatus('Could not load the current image.');
     };
     this.osd.addHandler('open', this.onOpen);
@@ -154,9 +158,9 @@ export class InspectionTools {
         canvas.canvasWidth === current.canvasWidth && canvas.canvasHeight === current.canvasHeight &&
         sourceFor(canvas.image, this.resolveUrl));
       this.host.querySelector('[data-inspect="compare"]').innerHTML =
-        '<option value="">None</option>' + choices.map(({ canvas, i }) =>
+        `<option value="">${escapeHtml(this.t('curtain.none'))}</option>` + choices.map(({ canvas, i }) =>
           `<option value="${i}">${escapeHtml(canvas.label)}</option>`).join('');
-      this.host.querySelector('[data-inspect="layer-status"]').textContent = 'Waiting for image.';
+      this.host.querySelector('[data-inspect="layer-status"]').textContent = this.t('curtain.waiting');
       this.host.querySelector('[data-inspect="layers"]').innerHTML = '';
     }
   }
@@ -201,7 +205,7 @@ export class InspectionTools {
       if (index >= candidates.length) {
         this.layersReady = errors.length === 0;
         status.textContent = errors.length ? errors.join(' ') :
-          candidates.length ? '' : 'No additional full-canvas images available.';
+          candidates.length ? '' : this.t('curtain.noLayers');
         this.renderLayers();
         return;
       }
@@ -218,7 +222,7 @@ export class InspectionTools {
           const otherSize = item.getContentSize();
           if (otherSize.x !== size.x || otherSize.y !== size.y) {
             this.osd.world.removeItem(item);
-            errors.push(`Cannot compare ${candidate.label}: image dimensions do not match.`);
+            errors.push(this.t('curtain.dimensionsMismatch', { label: candidate.label }));
             next(index + 1);
             return;
           }
@@ -233,13 +237,13 @@ export class InspectionTools {
         },
         error: () => {
           if (generation === this.generation) {
-            errors.push(`Could not load comparison image: ${candidate.label}.`);
+            errors.push(this.t('curtain.layerFailed', { label: candidate.label }));
             next(index + 1);
           }
         },
       });
     };
-    status.textContent = candidates.length ? 'Loading comparison images.' : '';
+    status.textContent = candidates.length ? this.t('curtain.loading') : '';
     next(0);
   }
 
@@ -248,11 +252,20 @@ export class InspectionTools {
       <div class="iiif-inspection-layer">
         <div class="iiif-inspection-layer-header">
           <span class="iiif-inspection-layer-name">${escapeHtml(layer.label)}</span>
-          <button type="button" data-layer-visibility="${i}" aria-pressed="${layer.visible}" aria-label="${layer.visible ? 'Hide' : 'Show'} ${escapeHtml(layer.label)}">${layer.visible ? 'Hide' : 'Show'}</button>
-          <button type="button" data-layer-up="${i}" ${i === this.layers.length - 1 ? 'disabled' : ''} aria-label="Move ${escapeHtml(layer.label)} up">Up</button>
+          <button type="button" data-layer-visibility="${i}" aria-pressed="${layer.visible}" aria-label="${escapeHtml(this.t(layer.visible ? 'curtain.hideLayer' : 'curtain.showLayer', { label: layer.label }))}">${escapeHtml(this.t(layer.visible ? 'curtain.hide' : 'curtain.show'))}</button>
+          <button type="button" data-layer-up="${i}" ${i === this.layers.length - 1 ? 'disabled' : ''} aria-label="${escapeHtml(this.t('curtain.moveUp', { label: layer.label }))}">${escapeHtml(this.t('curtain.up'))}</button>
         </div>
-        <label class="iiif-inspection-reveal"><span>Reveal</span><input type="range" min="0" max="100" value="${layer.clip * 100}" data-layer-clip="${i}" aria-label="Reveal ${escapeHtml(layer.label)}"></label>
+        <label class="iiif-inspection-reveal"><span>${escapeHtml(this.t('curtain.reveal'))}</span><input type="range" min="0" max="100" value="${layer.clip * 100}" data-layer-clip="${i}" aria-label="${escapeHtml(this.t('curtain.revealLayer', { label: layer.label }))}"></label>
       </div>`).join('');
+  }
+
+  setTranslator(translate) {
+    this.t = translate;
+    localizeDOM(this.host, this.t);
+    localizeDOM(this.toolbar, this.t);
+    const noneOption = this.host.querySelector('[data-inspect="compare"] option[value=""]');
+    if (noneOption) noneOption.textContent = this.t('curtain.none');
+    this.renderLayers();
   }
 
   applyClips() {

@@ -16,147 +16,56 @@ const FILTER_SLIDERS = {
   sharpen: { labelKey: 'filters.sharpen', min: 0, max: 100, value: 0, step: 1, unit: '%' },
 };
 
-const TAB_LABEL_KEYS = {
-  metadata: 'tab.metadata',
-  structures: 'tab.structures',
-  annotations: 'tab.annotations',
-  search: 'tab.search',
-  map: 'tab.map',
-};
-
-function filterControlsHtml(controls, t) {
+function filterControlsHtml(controls, translate) {
   const sliders = controls.filter((control) => FILTER_SLIDERS[control]).map((control) => {
-    const { labelKey, min, max, value, step, unit } = FILTER_SLIDERS[control];
-    const label = t(labelKey);
+    const { min, max, value, step, unit } = FILTER_SLIDERS[control];
+    const label = escapeHtml(translate(`filter.${control}`));
     const formatted = control === 'gamma' ? Number(value).toFixed(2) : `${value}${unit}`;
     return `<label class="block space-y-1">
       <div class="flex justify-between text-[11px] text-slate-600 dark:text-slate-300">
-        <span data-i18n="${labelKey}">${escapeHtml(label)}</span><span data-el="${control}-val" class="font-mono">${formatted}</span>
+        <span data-i18n="filter.${control}">${label}</span><span data-el="${control}-val" class="font-mono">${formatted}</span>
       </div>
-      <input type="range" data-filter="${control}" min="${min}" max="${max}" step="${step}" value="${value}" data-i18n-aria-label="${labelKey}" aria-label="${escapeHtml(label)}" aria-valuetext="${formatted}" class="w-full accent-purple-600" />
+      <input type="range" data-filter="${control}" data-i18n-label="filter.${control}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${label}" aria-valuetext="${formatted}" class="w-full accent-purple-600" />
     </label>`;
   }).join('');
   const toggles = controls.filter((control) => ['grayscale', 'invert'].includes(control))
-    .map((control) => {
-      const key = `filters.${control}`;
-      return `<button type="button" data-filter-toggle="${control}" data-i18n="${key}" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600 transition">${escapeHtml(t(key))}</button>`;
-    })
+    .map((control) => `<button type="button" data-filter-toggle="${control}" data-i18n="filter.${control}" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white aria-pressed:border-purple-600 transition"></button>`)
     .join('');
   return `${sliders}${toggles ? `<div class="flex items-center gap-2 pt-1">${toggles}</div>` : ''}`;
 }
 
-function emptyHintHtml(showUrlInput, allowManifestDrop, t) {
-  const enterUrl = showUrlInput ? escapeHtml(t('stage.emptyEnterUrl')) : '';
-  const drop = allowManifestDrop ? escapeHtml(t('stage.emptyDrop')) : '';
-  const callPrefix = escapeHtml(showUrlInput || allowManifestDrop ? t('stage.emptyOrCall') : t('stage.emptyCall'));
-  return `${enterUrl}${drop}${callPrefix} <code class="px-1 py-0.5 rounded bg-slate-200 dark:bg-slate-800">loadManifest()</code>.`;
-}
-
-function localeSelectorHtml(locale, locales, t) {
-  const options = locales
-    .map(
-      (loc) =>
-        `<option value="${escapeHtml(loc.code)}" ${loc.code === locale ? 'selected' : ''}>${escapeHtml(loc.nativeLabel)}</option>`
-    )
-    .join('');
-  return `<select data-el="locale-select" data-i18n-aria-label="toolbar.selectLanguage" data-i18n-title="toolbar.language" aria-label="${escapeHtml(t('toolbar.selectLanguage'))}" title="${escapeHtml(t('toolbar.language'))}" class="px-2 py-1 text-xs rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-purple-500">${options}</select>`;
-}
-
-export function translateShell(wrapper, t, { locale = 'en', dir = 'ltr', showUrlInput = true, allowManifestDrop = true } = {}) {
-  const root = wrapper.querySelector('[data-el="viewer-root"]');
-  if (root) {
-    root.setAttribute('lang', locale);
-    root.setAttribute('dir', dir);
-    root.dataset.iiifLocale = locale;
-  }
-  wrapper.setAttribute('lang', locale);
-  wrapper.setAttribute('dir', dir);
-  wrapper.dataset.iiifLocale = locale;
-
-  wrapper.querySelectorAll('[data-i18n]').forEach((el) => {
-    const key = el.getAttribute('data-i18n');
-    if (key) el.textContent = t(key);
-  });
-  wrapper.querySelectorAll('[data-i18n-title]').forEach((el) => {
-    const key = el.getAttribute('data-i18n-title');
-    if (key) el.setAttribute('title', t(key));
-  });
-  wrapper.querySelectorAll('[data-i18n-aria-label]').forEach((el) => {
-    const key = el.getAttribute('data-i18n-aria-label');
-    if (key) el.setAttribute('aria-label', t(key));
-  });
-
-  const prevBtn = wrapper.querySelector('[data-action="prev-canvas"]');
-  if (prevBtn) prevBtn.innerHTML = `&larr; ${escapeHtml(t('stage.prevCanvas'))}`;
-  const nextBtn = wrapper.querySelector('[data-action="next-canvas"]');
-  if (nextBtn) nextBtn.innerHTML = `${escapeHtml(t('stage.nextCanvas'))} &rarr;`;
-
-  const emptyHint = wrapper.querySelector('[data-el="empty-hint"]');
-  if (emptyHint) emptyHint.innerHTML = emptyHintHtml(showUrlInput, allowManifestDrop, t);
-
-  const localeSelect = wrapper.querySelector('[data-el="locale-select"]');
-  if (localeSelect) {
-    const locales = getRegisteredLocales();
-    localeSelect.innerHTML = locales
-      .map(
-        (loc) =>
-          `<option value="${escapeHtml(loc.code)}" ${loc.code === locale ? 'selected' : ''}>${escapeHtml(loc.nativeLabel)}</option>`
-      )
-      .join('');
-    localeSelect.value = locale;
-  }
-}
-
-export function renderShell({
-  showUrlInput,
-  allowManifestDrop = true,
-  currentUrl,
-  height,
-  logo = null,
-  inspector = false,
-  permalink = false,
-  resizableSidebar = false,
-  sidebarTabs = SIDEBAR_TABS.map(({ id }) => id),
-  sideBySide = false,
-  timeline = false,
-  imageFilters = [],
-  locale = 'en',
-  dir = 'ltr',
-  showLocaleSelector = false,
-  t = createTranslator(locale),
-}) {
+export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl, height, logo = null, inspector = false, permalink = false, resizableSidebar = false, sidebarTabs = SIDEBAR_TABS.map(({ id }) => id), sideBySide = false, timeline = false, imageFilters = [], locale = 'en', locales = [], showLocaleToggle = true, translate = (key) => key }) {
   const id = `iiif-viewer-${++nextViewerId}`;
-  const locales = showLocaleSelector ? getRegisteredLocales() : [];
+  const t = (key) => escapeHtml(translate(key));
   const urlBar = showUrlInput
     ? `
       <form data-el="url-form" class="flex items-center gap-1.5 flex-1 max-w-md mx-2">
         <input
           type="url"
           data-el="url-input"
-          data-i18n-aria-label="toolbar.urlInputLabel"
-          aria-label="${escapeHtml(t('toolbar.urlInputLabel'))}"
+          aria-label="${t('viewer.manifestUrl')}"
           value="${escapeHtml(currentUrl)}"
           placeholder="https://media.getty.edu/iiif/manifest/3/..."
           class="w-full px-2.5 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 placeholder-slate-600 dark:placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-purple-500"
         />
-        <button type="submit" data-i18n="toolbar.load" class="px-2.5 py-1 text-xs font-medium rounded bg-purple-600 hover:bg-purple-700 text-white transition shrink-0">
-          ${escapeHtml(t('toolbar.load'))}
+        <button type="submit" class="px-2.5 py-1 text-xs font-medium rounded bg-purple-600 hover:bg-purple-700 text-white transition shrink-0">
+          ${t('viewer.load')}
         </button>
       </form>
     `
     : '';
 
   return `
-    <div data-el="viewer-root" lang="${escapeHtml(locale)}" dir="${escapeHtml(dir)}" data-iiif-locale="${escapeHtml(locale)}" role="region" data-i18n-aria-label="viewer.label" aria-label="${escapeHtml(t('viewer.label'))}" aria-describedby="${id}-shortcuts" tabindex="0" style="height: ${escapeHtml(height)}; min-height: 540px;" class="w-full rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-lg flex flex-col overflow-hidden text-slate-800 dark:text-slate-200 focus:outline-hidden">
-      <span id="${id}-shortcuts" data-i18n="viewer.shortcuts" class="sr-only">${escapeHtml(t('viewer.shortcuts'))}</span>
+    <div data-el="viewer-root" role="region" aria-label="${t('viewer.region')}" aria-describedby="${id}-shortcuts" tabindex="0" style="height: ${escapeHtml(height)}; min-height: 540px;" class="w-full rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-lg flex flex-col overflow-hidden text-slate-800 dark:text-slate-200 focus:outline-hidden">
+      <span id="${id}-shortcuts" class="sr-only">When the viewer itself has focus, use left and right arrows to change canvas, plus or minus to zoom, zero to reset, I for the information panel, and F for fullscreen.</span>
       <div data-el="status-message" role="status" class="sr-only"></div>
       <div data-el="error-message" role="alert" class="sr-only"></div>
       <!-- Top Bar -->
       <div data-el="toolbar" class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/90">
         <div class="flex items-center gap-2 min-w-0">
           ${logo ? `<img data-el="toolbar-logo" class="iiif-toolbar-logo" src="${escapeHtml(logo.src)}" alt="${escapeHtml(logo.alt)}" />` : ''}
-          <span data-i18n="viewer.brand" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/30 shrink-0">
-            ${escapeHtml(t('viewer.brand'))}
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/30 shrink-0">
+            ${t('viewer.brand')}
           </span>
           <span data-el="version-badge" class="hidden px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 shrink-0"></span>
           <span data-el="manifest-title" class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[220px] hidden md:inline"></span>
@@ -165,30 +74,34 @@ export function renderShell({
         ${urlBar}
 
         <div class="flex flex-wrap items-center gap-1.5">
+          ${showLocaleToggle && locales.length > 1 ? `<label class="sr-only" for="${id}-locale" data-i18n="viewer.language"></label>
+            <select id="${id}-locale" data-el="locale-select" aria-label="${t('viewer.selectLanguage')}" data-i18n-label="viewer.selectLanguage" class="px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+              ${locales.map((item) => `<option value="${escapeHtml(item.code)}" ${item.code === locale ? 'selected' : ''}>${escapeHtml(item.nativeLabel)}</option>`).join('')}
+            </select>` : ''}
           <!-- Zoom & Image Controls (2D Canvas) -->
           <div data-el="zoom-controls" class="inline-flex rounded-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-700">
-            <button type="button" data-action="zoom-in" data-i18n-title="toolbar.zoomInTitle" data-i18n-aria-label="toolbar.zoomIn" title="${escapeHtml(t('toolbar.zoomInTitle'))}" aria-label="${escapeHtml(t('toolbar.zoomIn'))}" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">+</button>
-            <button type="button" data-action="zoom-out" data-i18n-title="toolbar.zoomOutTitle" data-i18n-aria-label="toolbar.zoomOut" title="${escapeHtml(t('toolbar.zoomOutTitle'))}" aria-label="${escapeHtml(t('toolbar.zoomOut'))}" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">&minus;</button>
-            <button type="button" data-action="zoom-home" data-i18n="toolbar.reset" data-i18n-title="toolbar.resetTitle" title="${escapeHtml(t('toolbar.resetTitle'))}" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">${escapeHtml(t('toolbar.reset'))}</button>
-            <button type="button" data-action="rotate" data-i18n-title="toolbar.rotateTitle" data-i18n-aria-label="toolbar.rotateLabel" title="${escapeHtml(t('toolbar.rotateTitle'))}" aria-label="${escapeHtml(t('toolbar.rotateLabel'))}" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">&#8635;</button>
-            ${imageFilters.length ? `<button type="button" data-action="toggle-filters" data-i18n="toolbar.filters" data-i18n-title="toolbar.filtersTitle" title="${escapeHtml(t('toolbar.filtersTitle'))}" aria-expanded="false" aria-controls="${id}-filters" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 aria-expanded:bg-purple-600 aria-expanded:text-white transition">${escapeHtml(t('toolbar.filters'))}</button>` : ''}
+            <button type="button" data-action="zoom-in" title="${t('viewer.zoomIn')} (+)" aria-label="${t('viewer.zoomIn')}" data-i18n-label="viewer.zoomIn" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">+</button>
+            <button type="button" data-action="zoom-out" title="${t('viewer.zoomOut')} (-)" aria-label="${t('viewer.zoomOut')}" data-i18n-label="viewer.zoomOut" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">&minus;</button>
+            <button type="button" data-action="zoom-home" title="${t('viewer.reset')} (0)" data-i18n="viewer.reset" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition"></button>
+            <button type="button" data-action="rotate" title="${t('viewer.rotate')}" aria-label="${t('viewer.rotate')}" data-i18n-label="viewer.rotate" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition">&#8635;</button>
+            ${imageFilters.length ? `<button type="button" data-action="toggle-filters" title="${t('filter.title')}" data-i18n-title="filter.title" data-i18n="viewer.filters" aria-expanded="false" aria-controls="${id}-filters" class="px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 aria-expanded:bg-purple-600 aria-expanded:text-white transition"></button>` : ''}
           </div>
-          <div data-el="georeference-view-controls" class="hidden inline-flex rounded-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-700" role="group" data-i18n-aria-label="toolbar.georeferenceGroup" aria-label="${escapeHtml(t('toolbar.georeferenceGroup'))}">
-            <button type="button" data-action="georeference-image-view" data-i18n="toolbar.imageView" aria-pressed="true" class="px-2 py-1 text-xs aria-pressed:bg-purple-600 aria-pressed:text-white transition">${escapeHtml(t('toolbar.imageView'))}</button>
-            <button type="button" data-action="georeference-map-view" data-i18n="toolbar.mapView" aria-pressed="false" class="px-2 py-1 text-xs aria-pressed:bg-purple-600 aria-pressed:text-white transition">${escapeHtml(t('toolbar.mapView'))}</button>
+          <div data-el="georeference-view-controls" class="hidden inline-flex rounded-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-700" role="group" aria-label="Georeferenced resource view">
+            <button type="button" data-action="georeference-image-view" data-i18n="viewer.image" aria-pressed="true" class="px-2 py-1 text-xs aria-pressed:bg-purple-600 aria-pressed:text-white transition"></button>
+            <button type="button" data-action="georeference-map-view" data-i18n="viewer.map" aria-pressed="false" class="px-2 py-1 text-xs aria-pressed:bg-purple-600 aria-pressed:text-white transition"></button>
           </div>
 
           <div data-el="inspection-buttons" class="iiif-inspection-buttons" role="group" data-i18n-aria-label="toolbar.inspectionTools" aria-label="${escapeHtml(t('toolbar.inspectionTools'))}" hidden></div>
           <div data-el="download-button" class="iiif-inspection-buttons" hidden></div>
-          ${sideBySide ? `<button type="button" data-action="toggle-compare" data-i18n="toolbar.compare" aria-expanded="false" aria-controls="${id}-compare" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:text-white">${escapeHtml(t('toolbar.compare'))}</button>` : ''}
+          ${sideBySide ? `<button type="button" data-action="toggle-compare" data-i18n="viewer.compare" aria-expanded="false" aria-controls="${id}-compare" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:text-white"></button>` : ''}
 
-          ${inspector ? `<button type="button" data-action="toggle-json-inspector" data-i18n="toolbar.inspector" aria-expanded="false" aria-controls="${id}-json-inspector" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:text-white transition">${escapeHtml(t('toolbar.inspector'))}</button>` : ''}
-          ${permalink ? `<button type="button" data-action="copy-permalink" data-i18n="toolbar.copyPermalink" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">${escapeHtml(t('toolbar.copyPermalink'))}</button>` : ''}
+          ${inspector ? `<button type="button" data-action="toggle-json-inspector" aria-expanded="false" aria-controls="${id}-json-inspector" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:text-white transition">Inspector</button>` : ''}
+          ${permalink ? `<button type="button" data-action="copy-permalink" data-i18n="viewer.copyLink" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"></button>` : ''}
 
-          <button type="button" data-action="toggle-collection" data-i18n="toolbar.collections" aria-expanded="false" aria-controls="${id}-collections" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700" hidden>${escapeHtml(t('toolbar.collections'))}</button>
-          ${timeline ? `<button type="button" data-action="toggle-timeline" data-i18n="toolbar.timeline" aria-expanded="false" aria-controls="${id}-timeline" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700" hidden>${escapeHtml(t('toolbar.timeline'))}</button>` : ''}
-          <button type="button" data-action="toggle-sidebar" data-i18n="toolbar.info" data-i18n-title="toolbar.infoTitle" title="${escapeHtml(t('toolbar.infoTitle'))}" aria-expanded="false" aria-controls="${id}-sidebar" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:hover:bg-purple-700 aria-expanded:border-purple-600 aria-expanded:text-white transition">
-            ${escapeHtml(t('toolbar.info'))}
+          <button type="button" data-action="toggle-collection" data-i18n="viewer.collections" aria-expanded="false" aria-controls="${id}-collections" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700" hidden></button>
+          ${timeline ? `<button type="button" data-action="toggle-timeline" aria-expanded="false" aria-controls="${id}-timeline" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700" hidden>Timeline</button>` : ''}
+          <button type="button" data-action="toggle-sidebar" title="Toggle Info Panel (I)" aria-expanded="false" aria-controls="${id}-sidebar" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:hover:bg-purple-700 aria-expanded:border-purple-600 aria-expanded:text-white transition">
+            <span data-i18n="viewer.info"></span>
           </button>
 
           ${showLocaleSelector ? localeSelectorHtml(locale, locales, t) : ''}
@@ -231,26 +144,26 @@ export function renderShell({
           <!-- 2D Image Filters Bar -->
           ${imageFilters.length ? `<div id="${id}-filters" data-el="filter-bar" class="hidden absolute top-3 right-3 z-20 max-h-[calc(100%-2rem)] overflow-y-auto p-3 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 shadow-lg backdrop-blur-xs text-xs space-y-2.5 w-64">
             <div class="flex items-center justify-between">
-              <span data-i18n="filters.title" class="font-semibold text-slate-700 dark:text-slate-200">${escapeHtml(t('filters.title'))}</span>
-              <button type="button" data-action="reset-filters" data-i18n="filters.reset" class="text-[11px] text-purple-600 dark:text-purple-400 hover:underline">${escapeHtml(t('filters.reset'))}</button>
+              <span class="font-semibold text-slate-700 dark:text-slate-200" data-i18n="filter.heading"></span>
+              <button type="button" data-action="reset-filters" data-i18n="viewer.reset" class="text-[11px] text-purple-600 dark:text-purple-400 hover:underline"></button>
             </div>
-            <div role="group" data-i18n-aria-label="filters.panGroup" aria-label="${escapeHtml(t('filters.panGroup'))}" class="flex items-center gap-1">
-              <span data-i18n="filters.pan" class="mr-1">${escapeHtml(t('filters.pan'))}</span>
-              <button type="button" data-action="pan-left" data-i18n-aria-label="filters.panLeft" aria-label="${escapeHtml(t('filters.panLeft'))}" class="px-2 rounded border border-slate-300 dark:border-slate-700">&larr;</button>
-              <button type="button" data-action="pan-up" data-i18n-aria-label="filters.panUp" aria-label="${escapeHtml(t('filters.panUp'))}" class="px-2 rounded border border-slate-300 dark:border-slate-700">&uarr;</button>
-              <button type="button" data-action="pan-down" data-i18n-aria-label="filters.panDown" aria-label="${escapeHtml(t('filters.panDown'))}" class="px-2 rounded border border-slate-300 dark:border-slate-700">&darr;</button>
-              <button type="button" data-action="pan-right" data-i18n-aria-label="filters.panRight" aria-label="${escapeHtml(t('filters.panRight'))}" class="px-2 rounded border border-slate-300 dark:border-slate-700">&rarr;</button>
+            <div role="group" aria-label="${t('filter.moveView')}" data-i18n-label="filter.moveView" class="flex items-center gap-1">
+              <span class="mr-1" data-i18n="viewer.pan"></span>
+              <button type="button" data-action="pan-left" aria-label="${t('filter.moveLeft')}" data-i18n-label="filter.moveLeft" class="px-2 rounded border border-slate-300 dark:border-slate-700">&larr;</button>
+              <button type="button" data-action="pan-up" aria-label="${t('filter.moveUp')}" data-i18n-label="filter.moveUp" class="px-2 rounded border border-slate-300 dark:border-slate-700">&uarr;</button>
+              <button type="button" data-action="pan-down" aria-label="${t('filter.moveDown')}" data-i18n-label="filter.moveDown" class="px-2 rounded border border-slate-300 dark:border-slate-700">&darr;</button>
+              <button type="button" data-action="pan-right" aria-label="${t('filter.moveRight')}" data-i18n-label="filter.moveRight" class="px-2 rounded border border-slate-300 dark:border-slate-700">&rarr;</button>
             </div>
-            <div role="group" data-i18n-aria-label="filters.flipGroup" aria-label="${escapeHtml(t('filters.flipGroup'))}" class="flex items-center gap-2">
-              <button type="button" data-action="flip-horizontal" data-i18n="filters.flipHorizontal" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white">${escapeHtml(t('filters.flipHorizontal'))}</button>
-              <button type="button" data-action="flip-vertical" data-i18n="filters.flipVertical" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white">${escapeHtml(t('filters.flipVertical'))}</button>
+            <div role="group" aria-label="${t('filter.flipImage')}" data-i18n-label="filter.flipImage" class="flex items-center gap-2">
+              <button type="button" data-action="flip-horizontal" data-i18n="filter.flipHorizontal" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white"></button>
+              <button type="button" data-action="flip-vertical" data-i18n="filter.flipVertical" aria-pressed="false" class="flex-1 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 aria-pressed:bg-purple-600 aria-pressed:text-white"></button>
             </div>
-            ${filterControlsHtml(imageFilters, t)}
+            ${filterControlsHtml(imageFilters, translate)}
           </div>` : ''}
 
           <!-- Loading Overlay -->
-          <div data-el="loading-box" data-i18n="stage.loading" class="hidden absolute inset-0 z-20 flex items-center justify-center bg-white/85 dark:bg-slate-950/85 backdrop-blur-xs text-sm font-medium text-slate-600 dark:text-slate-300">
-            ${escapeHtml(t('stage.loading'))}
+          <div data-el="loading-box" class="hidden absolute inset-0 z-20 flex items-center justify-center bg-white/85 dark:bg-slate-950/85 backdrop-blur-xs text-sm font-medium text-slate-600 dark:text-slate-300">
+            <span data-i18n="viewer.loading"></span>
           </div>
 
           <!-- Error Box -->
@@ -259,15 +172,15 @@ export function renderShell({
 
           <!-- Empty State -->
           <div data-el="empty-state" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-sm text-slate-500 dark:text-slate-400">
-            <p data-i18n="stage.emptyTitle" class="font-medium">${escapeHtml(t('stage.emptyTitle'))}</p>
-            <p data-el="empty-hint" class="text-xs mt-1">${emptyHintHtml(showUrlInput, allowManifestDrop, t)}</p>
+            <p class="font-medium" data-i18n="viewer.empty"></p>
+            <p class="text-xs mt-1">${showUrlInput ? 'Enter a IIIF Presentation 2.0, 3.0, or 4.0 manifest URL above. ' : ''}${allowManifestDrop ? 'Drag a IIIF link here. ' : ''}${showUrlInput || allowManifestDrop ? 'Or call' : 'Call'} <code class="px-1 py-0.5 rounded bg-slate-200 dark:bg-slate-800">loadManifest()</code>.</p>
           </div>
 
           <!-- Prev / Next Canvas Floating Controls -->
           <div data-el="pager-controls" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-10 items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 shadow-md backdrop-blur-xs text-xs">
-            <button type="button" data-action="prev-canvas" data-i18n-title="stage.prevCanvasTitle" title="${escapeHtml(t('stage.prevCanvasTitle'))}" class="font-semibold hover:text-purple-600 dark:hover:text-purple-400 px-1">&larr; ${escapeHtml(t('stage.prevCanvas'))}</button>
+            <button type="button" data-action="prev-canvas" title="${t('viewer.previousCanvas')} (Left Arrow)" class="font-semibold hover:text-purple-600 dark:hover:text-purple-400 px-1">&larr; <span data-i18n="viewer.previous"></span></button>
             <span data-el="canvas-counter" class="font-mono text-[11px] text-slate-500 dark:text-slate-400">1 / 1</span>
-            <button type="button" data-action="next-canvas" data-i18n-title="stage.nextCanvasTitle" title="${escapeHtml(t('stage.nextCanvasTitle'))}" class="font-semibold hover:text-purple-600 dark:hover:text-purple-400 px-1">${escapeHtml(t('stage.nextCanvas'))} &rarr;</button>
+            <button type="button" data-action="next-canvas" title="${t('viewer.nextCanvas')} (Right Arrow)" class="font-semibold hover:text-purple-600 dark:hover:text-purple-400 px-1"><span data-i18n="viewer.next"></span> &rarr;</button>
           </div>
           ${timeline === 'scrubber' ? `<section id="${id}-timeline" data-el="timeline-overlay" class="iiif-timeline-overlay" data-i18n-aria-label="timeline.title" aria-label="${escapeHtml(t('timeline.title'))}" hidden>
             <button type="button" data-action="close-timeline" class="iiif-timeline-close" data-i18n="timeline.close" data-i18n-aria-label="timeline.closeLabel" aria-label="${escapeHtml(t('timeline.closeLabel'))}">${escapeHtml(t('timeline.close'))}</button>
@@ -283,11 +196,8 @@ export function renderShell({
           <div data-el="compare-context" class="iiif-compare-context" role="status" hidden></div>
           ${resizableSidebar ? `<div data-el="sidebar-resizer" class="iiif-sidebar-resizer" role="separator" data-i18n-aria-label="sidebar.panelWidthLabel" aria-label="${escapeHtml(t('sidebar.panelWidthLabel'))}" aria-orientation="vertical" aria-controls="${id}-sidebar" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" tabindex="0" data-i18n-title="sidebar.resizeTitle" title="${escapeHtml(t('sidebar.resizeTitle'))}"></div>` : ''}
           <div class="shrink-0 flex items-center border-b border-slate-200 dark:border-slate-800 text-xs font-medium">
-            <div role="tablist" data-i18n-aria-label="sidebar.sections" aria-label="${escapeHtml(t('sidebar.sections'))}" class="iiif-sidebar-tabs flex flex-1">
-              ${SIDEBAR_TABS.filter((tab) => sidebarTabs.includes(tab.id)).map((tab) => {
-                const key = TAB_LABEL_KEYS[tab.id] || tab.id;
-                return `<button type="button" role="tab" id="${id}-tab-${tab.id}" aria-controls="${id}-panel" data-tab="${tab.id}" data-i18n="${key}" class="flex-1 py-2.5 text-center border-b-2 transition">${escapeHtml(t(key))}</button>`;
-              }).join('')}
+            <div role="tablist" aria-label="Information sections" class="iiif-sidebar-tabs flex flex-1">
+              ${SIDEBAR_TABS.filter((tab) => sidebarTabs.includes(tab.id)).map((tab) => `<button type="button" role="tab" id="${id}-tab-${tab.id}" aria-controls="${id}-panel" data-tab="${tab.id}" data-i18n="sidebar.${tab.id === 'structures' ? 'index' : tab.id === 'annotations' ? 'notes' : tab.id}" class="flex-1 py-2.5 text-center border-b-2 transition"></button>`).join('')}
             </div>
             <button type="button" data-action="toggle-sidebar" data-i18n-title="sidebar.close" data-i18n-aria-label="sidebar.close" title="${escapeHtml(t('sidebar.close'))}" aria-label="${escapeHtml(t('sidebar.close'))}" class="md:hidden px-3 py-2.5 text-slate-600 dark:text-slate-300 hover:text-slate-700 dark:hover:text-slate-200 transition">&times;</button>
           </div>

@@ -46,6 +46,7 @@ export class SidebarPanel {
     isOpen = true,
     summaryCollapseLength = 300,
     externalViewers = defaultExternalViewers,
+    translate = (key) => key,
     onTabChange = () => {},
     onSelectCanvas = () => {},
     onFocusAnnotation = () => {},
@@ -67,6 +68,7 @@ export class SidebarPanel {
         ? summaryCollapseLength
         : null;
     this.externalViewers = externalViewers;
+    this.t = translate;
     this.availableTabs = [...wrapper.querySelectorAll('[data-tab]')].map((tab) => tab.dataset.tab);
     this.activeTab = this.availableTabs[0];
     this.annotationsVisible = true;
@@ -110,6 +112,10 @@ export class SidebarPanel {
     this.searchError = '';
   }
 
+  setTranslator(translate) {
+    this.t = translate;
+  }
+
   bindEvents() {
     const sidebar = this.wrapper.querySelector('[data-el="sidebar"]');
     if (!sidebar) return;
@@ -141,7 +147,7 @@ export class SidebarPanel {
         if (body) {
           body.classList.toggle('line-clamp-4', !this.summaryExpanded);
         }
-        summaryToggle.textContent = this.summaryExpanded ? this.t('metadata.showLess') : this.t('metadata.showMore');
+        summaryToggle.textContent = this.t(this.summaryExpanded ? 'sidebar.showLess' : 'sidebar.showMore');
         summaryToggle.setAttribute('aria-expanded', String(this.summaryExpanded));
         return;
       }
@@ -189,7 +195,7 @@ export class SidebarPanel {
       if (toggleOverlayBtn) {
         this.annotationsVisible = !this.annotationsVisible;
         this.onToggleAnnotations(this.annotationsVisible);
-        toggleOverlayBtn.textContent = this.annotationsVisible ? this.t('annotations.hideBoxes') : this.t('annotations.showBoxes');
+        toggleOverlayBtn.textContent = this.t(this.annotationsVisible ? 'sidebar.hideBoxes' : 'sidebar.showBoxes');
         return;
       }
 
@@ -308,13 +314,13 @@ export class SidebarPanel {
     const notesTab = this.wrapper.querySelector('[data-tab="annotations"]');
     const annoCount = currentCanvas?.annotations?.length || 0;
     if (notesTab) {
-      notesTab.textContent = annoCount > 0 ? this.t('tab.annotationsCount', { count: annoCount }) : this.t('tab.annotations');
+      notesTab.textContent = `${this.t('sidebar.notes')}${annoCount > 0 ? ` (${annoCount})` : ''}`;
     }
 
     const mapTab = this.wrapper.querySelector('[data-tab="map"]');
     if (mapTab) {
       mapTab.textContent =
-        this.currentNavFeatures.length > 0 ? this.t('tab.mapCount', { count: this.currentNavFeatures.length }) : this.t('tab.map');
+        `${this.t('sidebar.map')}${this.currentNavFeatures.length > 0 ? ` (${this.currentNavFeatures.length})` : ''}`;
     }
 
     if (this.activeTab === 'metadata') {
@@ -357,7 +363,7 @@ export class SidebarPanel {
   renderMapTab() {
     const t = this.t;
     if (!this.currentNavFeatures.length && !this.currentMapRaster && !this.currentGeoreferenceOverlays.length) {
-      return `<p class="text-slate-500 dark:text-slate-400 italic">${escapeHtml(t('map.empty'))}</p>`;
+      return `<p class="text-slate-500 dark:text-slate-400 italic">${escapeHtml(this.t('sidebar.noMapFeatures'))}</p>`;
     }
 
     return `
@@ -418,22 +424,17 @@ export class SidebarPanel {
       : `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">${escapeHtml(t('search.localManifest'))}</span>`;
 
     let resultsHtml = '';
-    const matchStatus = this.searchResults.length === 1
-      ? t('search.matchOneStatus')
-      : t('search.matchManyStatus', { count: this.searchResults.length });
-    const matchCount = this.searchResults.length === 1
-      ? t('search.matchOne')
-      : t('search.matchMany', { count: this.searchResults.length });
-    const status = this.searching ? t('search.searchingStatus')
-      : this.searchError || (!this.searchQuery ? '' : matchStatus);
+    const status = this.searching ? this.t('sidebar.searching')
+      : this.searchError || (!this.searchQuery ? ''
+        : this.t(this.searchResults.length === 1 ? 'sidebar.matchCount' : 'sidebar.matchesCount', { count: this.searchResults.length }));
     if (this.searching) {
-      resultsHtml = `<p class="text-slate-500 dark:text-slate-400 italic">${escapeHtml(t('search.searching'))}</p>`;
+      resultsHtml = `<p class="text-slate-500 dark:text-slate-400 italic">${escapeHtml(this.t('sidebar.searching'))}</p>`;
     } else if (this.searchError) {
       resultsHtml = `<p class="text-red-700 dark:text-red-300">${escapeHtml(this.searchError)}</p>`;
     } else if (!this.searchQuery) {
-      resultsHtml = `<p class="text-slate-500 dark:text-slate-400 text-[11px]">${escapeHtml(t('search.prompt'))}</p>`;
+      resultsHtml = `<p class="text-slate-500 dark:text-slate-400 text-[11px]">${escapeHtml(this.t('sidebar.searchHelp'))}</p>`;
     } else if (!this.searchResults.length) {
-      resultsHtml = `<p class="text-slate-500 dark:text-slate-400 italic">${escapeHtml(t('search.noMatches', { query: this.searchQuery }))}</p>`;
+      resultsHtml = `<p class="text-slate-500 dark:text-slate-400 italic">${escapeHtml(this.t('sidebar.noMatches', { query: this.searchQuery }))}</p>`;
     } else {
       resultsHtml = `
         <div class="space-y-1.5">
@@ -461,20 +462,20 @@ export class SidebarPanel {
     return `
       <div class="space-y-3">
         <div class="flex items-center justify-between">
-          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">${escapeHtml(t('search.title'))}</span>
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">${escapeHtml(this.t('sidebar.searchWithin'))}</span>
           ${modeBadge}
         </div>
         <form data-el="manifest-search-form" class="flex items-center gap-1.5">
           <input
             type="search"
             data-el="manifest-search-input"
-            aria-label="${escapeHtml(t('search.inputLabel'))}"
+            aria-label="${escapeHtml(this.t('sidebar.searchManifest'))}"
             value="${escapeHtml(this.searchQuery)}"
-            placeholder="${escapeHtml(t('search.placeholder'))}"
+            placeholder="${escapeHtml(this.t('sidebar.searchPlaceholder'))}"
             class="w-full px-2.5 py-1.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-purple-500"
           />
           <button type="submit" class="px-2.5 py-1.5 text-xs font-medium rounded bg-purple-600 hover:bg-purple-700 text-white transition shrink-0">
-            ${escapeHtml(t('search.find'))}
+            ${escapeHtml(this.t('sidebar.find'))}
           </button>
         </form>
         <div data-el="search-status" role="status" class="sr-only">${escapeHtml(status)}</div>
@@ -504,7 +505,7 @@ export class SidebarPanel {
                 data-action="toggle-summary"
                 aria-expanded="${String(this.summaryExpanded)}"
                 class="mt-1 text-[11px] font-medium text-purple-600 dark:text-purple-400 hover:underline"
-              >${escapeHtml(this.summaryExpanded ? this.t('metadata.showLess') : this.t('metadata.showMore'))}</button>`
+              >${escapeHtml(this.t(this.summaryExpanded ? 'sidebar.showLess' : 'sidebar.showMore'))}</button>`
             : ''
         }
       </div>
@@ -516,7 +517,7 @@ export class SidebarPanel {
     const langSelector =
       manifest.availableLanguages?.length > 1
         ? `<label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-            <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">${escapeHtml(t('metadata.language'))}</span>
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">${escapeHtml(this.t('sidebar.language'))}</span>
             <select data-el="lang-select" class="px-2 py-0.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200">
               ${manifest.availableLanguages
                 .map(
@@ -541,7 +542,7 @@ export class SidebarPanel {
     const links = [...(manifest.homepage || []), ...(manifest.seeAlso || [])];
     const linksHtml = links.length
       ? `<div class="space-y-1.5">
-          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">${escapeHtml(t('metadata.relatedEndpoints'))}</span>
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">${escapeHtml(this.t('sidebar.related'))}</span>
           <div class="flex flex-col gap-1">
             ${links
               .map(
@@ -559,7 +560,7 @@ export class SidebarPanel {
     const sourceUri = manifest.id || manifestUrl;
     const externalViewersHtml = sourceUri && this.externalViewers.length
       ? `<div data-el="external-viewers" class="space-y-1.5">
-          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">${escapeHtml(t('metadata.openInOtherTools'))}</span>
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">${escapeHtml(this.t('sidebar.otherTools'))}</span>
           <div class="flex flex-wrap gap-1.5">
             ${this.externalViewers.map(({ label, url }) => `
               <a href="${escapeHtml(url.replaceAll('{manifest}', encodeURIComponent(sourceUri)))}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[10px] font-medium text-cyan-700 dark:text-cyan-400 hover:border-cyan-500/50 transition">
@@ -572,17 +573,17 @@ export class SidebarPanel {
     const diagnosticsHtml = `
       <details class="rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-2.5 text-[11px]">
         <summary class="cursor-pointer font-semibold text-slate-600 dark:text-slate-300 select-none">
-          ${escapeHtml(t('metadata.technicalDetails'))}
+          ${escapeHtml(this.t('sidebar.technicalDetails'))}
         </summary>
         <div class="mt-2 space-y-2 text-slate-600 dark:text-slate-400">
           <div class="flex items-center justify-between">
-            <span>${escapeHtml(t('metadata.presentationApi'))}</span>
+            <span>${escapeHtml(this.t('sidebar.presentationApi'))}</span>
             <span class="font-mono">v${escapeHtml(manifest.version)}</span>
           </div>
           ${
             currentCanvas?.image?.serviceProfile
               ? `<div class="flex items-center justify-between gap-2">
-                  <span>${escapeHtml(t('metadata.imageService'))}</span>
+                  <span>${escapeHtml(this.t('sidebar.imageService'))}</span>
                   <span class="font-mono truncate max-w-[165px]" title="${escapeHtml(String(currentCanvas.image.serviceProfile))}">${escapeHtml(String(currentCanvas.image.serviceProfile).split('/').pop())}</span>
                 </div>`
               : ''
@@ -590,7 +591,7 @@ export class SidebarPanel {
           ${
             modelStats
               ? `<div class="flex items-center justify-between">
-                  <span>${escapeHtml(t('metadata.geometry3d'))}</span>
+                  <span>${escapeHtml(this.t('sidebar.geometry'))}</span>
                   <span class="font-mono">${modelStats.meshes} meshes / ${modelStats.triangles.toLocaleString()} tris</span>
                 </div>`
               : ''
@@ -598,9 +599,9 @@ export class SidebarPanel {
           ${
             sourceUri
               ? `<div class="pt-1 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-                  <a href="${escapeHtml(sourceUri)}" target="_blank" rel="noopener noreferrer" class="text-cyan-700 dark:text-cyan-400 hover:underline truncate">${escapeHtml(t('metadata.openRawJson'))} &nearr;</a>
+                  <a href="${escapeHtml(sourceUri)}" target="_blank" rel="noopener noreferrer" class="text-cyan-700 dark:text-cyan-400 hover:underline truncate">${escapeHtml(this.t('sidebar.openJson'))} &nearr;</a>
                   <button type="button" data-copy-value="${escapeHtml(sourceUri)}" class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 hover:bg-purple-600 hover:text-white text-[10px] font-medium transition shrink-0">
-                    ${escapeHtml(t('metadata.copyUri'))}
+                    ${escapeHtml(this.t('sidebar.copyUri'))}
                   </button>
                 </div>`
               : ''
@@ -622,7 +623,7 @@ export class SidebarPanel {
             ? `<div class="p-2.5 rounded-lg bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/50">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[10px] font-semibold uppercase tracking-wider text-purple-700 dark:text-purple-400">
-                    ${escapeHtml(currentCanvas.kind === 'scene' ? t('metadata.currentScene') : t('metadata.currentCanvas'))}
+                    ${escapeHtml(this.t(currentCanvas.kind === 'scene' ? 'sidebar.currentScene' : 'sidebar.currentCanvas'))}
                   </span>
                   ${
                     currentCanvas.kind === 'scene'
@@ -649,7 +650,7 @@ export class SidebarPanel {
         ${
           manifest.attribution
             ? `<div class="p-2.5 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400">
-                <strong class="block text-slate-700 dark:text-slate-300 mb-0.5">${escapeHtml(t('metadata.attribution'))}</strong>
+                <strong class="block text-slate-700 dark:text-slate-300 mb-0.5">${escapeHtml(this.t('sidebar.attribution'))}</strong>
                 <div>${sanitizeHtml(manifest.attribution)}</div>
               </div>`
             : ''
@@ -658,7 +659,7 @@ export class SidebarPanel {
         ${
           manifest.rights
             ? `<div>
-                <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">${escapeHtml(t('metadata.rights'))}</span>
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">${escapeHtml(this.t('sidebar.rights'))}</span>
                 <a href="${escapeHtml(manifest.rights)}" target="_blank" rel="noopener noreferrer" class="text-cyan-700 dark:text-cyan-400 hover:underline break-all">${escapeHtml(manifest.rights)}</a>
               </div>`
             : ''
@@ -671,7 +672,7 @@ export class SidebarPanel {
 
   renderStructuresTab(structures, activeCanvasIndex, temporal = null) {
     if (!structures.length) {
-      return `<p class="text-slate-500 dark:text-slate-400 italic">${escapeHtml(this.t('structures.empty'))}</p>`;
+      return `<p class="text-slate-500 dark:text-slate-400 italic">${escapeHtml(this.t('sidebar.noStructures'))}</p>`;
     }
 
     const renderNodes = (nodes, depth = 0) =>
@@ -708,15 +709,15 @@ export class SidebarPanel {
     const t = this.t;
     const annos = currentCanvas?.annotations || [];
     if (!annos.length) {
-      return `<p class="text-slate-500 dark:text-slate-400 italic">${escapeHtml(t('annotations.empty'))}</p>`;
+      return `<p class="text-slate-500 dark:text-slate-400 italic">${escapeHtml(this.t('sidebar.noNotes'))}</p>`;
     }
 
     const hasBoxes = annos.some((a) => Array.isArray(a.xywh) && a.xywh.length === 4);
     const toolbar = hasBoxes
       ? `<div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
-          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">${escapeHtml(t('annotations.regionOverlays'))}</span>
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">${escapeHtml(this.t('sidebar.regionOverlays'))}</span>
           <button type="button" data-action="toggle-anno-overlays" class="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 hover:bg-purple-600 hover:text-white transition">
-            ${escapeHtml(this.annotationsVisible ? t('annotations.hideBoxes') : t('annotations.showBoxes'))}
+            ${escapeHtml(this.t(this.annotationsVisible ? 'sidebar.hideBoxes' : 'sidebar.showBoxes'))}
           </button>
         </div>`
       : '';
@@ -736,8 +737,8 @@ export class SidebarPanel {
                   a.temporal
                     ? `<button type="button" data-anno-focus="${idx}" ${temporal?.start === a.temporal.start && temporal?.end === a.temporal.end ? 'aria-current="true"' : ''} class="text-[10px] font-mono text-purple-600 dark:text-purple-400 hover:underline">${escapeHtml(t('annotations.goToTime', { time: `${formatTime(a.temporal.start)}${a.temporal.end === null ? '' : `–${formatTime(a.temporal.end)}`}` }))}</button>`
                     : a.xywh
-                    ? `<button type="button" data-anno-focus="${idx}" title="${escapeHtml(t('annotations.zoomRegionTitle'))}" class="text-[10px] font-mono text-purple-600 dark:text-purple-400 hover:underline">
-                        ${escapeHtml(t('annotations.zoomRegion'))} &rarr;
+                    ? `<button type="button" data-anno-focus="${idx}" title="Zoom to region on canvas" class="text-[10px] font-mono text-purple-600 dark:text-purple-400 hover:underline">
+                        ${escapeHtml(this.t('sidebar.zoomRegion'))} &rarr;
                       </button>`
                     : ''
                 }

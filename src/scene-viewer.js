@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { escapeHtml } from './sanitize.js';
+import { localizeDOM } from './i18n.js';
 
 let nextSceneControlsId = 0;
 
@@ -16,6 +17,7 @@ export class BuiltInSceneViewer {
     this.dracoDecoderPath =
       options.dracoDecoderPath || 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/';
     this.onModelLoaded = options.onModelLoaded || null;
+    this.t = options.translate || ((key) => key);
 
     this.state = {
       autoRotate: false,
@@ -45,7 +47,7 @@ export class BuiltInSceneViewer {
 
         <!-- 3D Loading Indicator -->
         <div data-el="three-loading" role="status" class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-100/85 dark:bg-slate-950/85 backdrop-blur-xs text-xs font-medium text-slate-700 dark:text-slate-300 gap-2">
-          <span>Loading 3D Model (.glb)...</span>
+          <span data-i18n="scene.loading">Loading 3D Model (.glb)...</span>
           <span data-el="three-progress" aria-hidden="true" class="font-mono text-[11px] text-purple-600 dark:text-purple-400">0%</span>
         </div>
 
@@ -60,10 +62,10 @@ export class BuiltInSceneViewer {
 
         <!-- Interactive 3D Controls Bar -->
         <div data-el="three-toolbar" class="iiif-scene-toolbar absolute top-3 left-1/2 -translate-x-1/2 z-10 p-1 rounded-lg bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 shadow-md backdrop-blur-xs text-[11px] font-medium">
-          <button type="button" data-three-action="toggle-controls" aria-expanded="false" aria-controls="${controlsId}" class="iiif-scene-toolbar-toggle px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition">3D controls</button>
+          <button type="button" data-three-action="toggle-controls" data-i18n="scene.controls" aria-expanded="false" aria-controls="${controlsId}" class="iiif-scene-toolbar-toggle px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition"></button>
           <div id="${controlsId}" class="iiif-scene-toolbar-content">
           <button type="button" data-three-action="reset" title="Reset Camera" class="px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-            Reset
+            <span data-i18n="viewer.reset"></span>
           </button>
           <div class="inline-flex rounded border border-slate-200 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-700">
             <button type="button" data-three-view="front" title="Front View" class="px-2 py-1 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Front</button>
@@ -80,7 +82,7 @@ export class BuiltInSceneViewer {
             Raking Light
           </button>
           <details class="relative">
-            <summary class="px-2 py-1 rounded cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">Move view</summary>
+            <summary class="px-2 py-1 rounded cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">            <span data-i18n="scene.moveView">Move view</span></summary>
             <div class="iiif-scene-move-menu absolute top-full left-0 mt-1 p-2 w-52 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 shadow-lg space-y-2">
               <div role="group" aria-label="Rotate 3D view" class="flex items-center gap-1">
                 <span>Rotate</span>
@@ -114,16 +116,23 @@ export class BuiltInSceneViewer {
         <!-- Model Stats & Controls Hint -->
         <div class="hidden sm:flex items-center justify-between gap-3 absolute bottom-3 left-3 right-3 z-10 pointer-events-none text-[10px] text-slate-500 dark:text-slate-400">
           <span data-el="three-stats" class="hidden px-2.5 py-1 rounded bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 font-mono"></span>
-          <span class="ml-auto px-2.5 py-1 rounded bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800">
+          <span data-i18n="scene.navigationHint" class="ml-auto px-2.5 py-1 rounded bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800">
             Left-drag: Rotate &bull; Right-drag: Pan &bull; Scroll: Zoom
           </span>
         </div>
       </div>
     `;
 
+    localizeDOM(this.container, this.t);
     this.initThree();
     this.bindControls();
     this.loadModel(this.resolvedModelUrl);
+  }
+
+  setLocale(locale) {
+    const normalized = typeof locale === 'string' ? locale : 'en';
+    this.container.closest('[lang]')?.setAttribute('lang', normalized);
+    localizeDOM(this.container, this.t);
   }
 
   initThree() {

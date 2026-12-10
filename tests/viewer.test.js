@@ -50,10 +50,65 @@ afterEach(() => {
   viewer?.destroy();
   viewer = null;
   container.remove();
+  window.localStorage.removeItem('iiif-viewer:locale');
   vi.unstubAllGlobals();
 });
 
 describe('IIIF viewer', () => {
+  it('controls UI and manifest language through the locale API', async () => {
+    const onLocaleChange = vi.fn();
+    viewer = new IIIFViewer(container, {
+      locale: 'fr', onLocaleChange, permalink: true,
+    });
+    await viewer.setManifest(manifest);
+
+    expect(viewer.wrapper.lang).toBe('fr');
+    expect(viewer.wrapper.querySelector('[data-action="toggle-collection"]').textContent).toBe('Collections');
+    expect(viewer.wrapper.querySelector('[data-el="locale-select"]').value).toBe('fr');
+    expect(viewer.wrapper.querySelector('[data-action="zoom-in"]').getAttribute('aria-label')).toBe('Zoomer');
+    expect(viewer.wrapper.querySelector('[data-action="copy-permalink"]').textContent).toBe('Copier le lien vers la vue actuelle');
+    expect(viewer.wrapper.querySelector('[data-filter="brightness"]').getAttribute('aria-label')).toBe('Luminosité');
+    expect(viewer.state.manifest.label).toBe('Livre');
+
+    viewer.setLocale('ar-EG');
+    expect(viewer.wrapper.lang).toBe('ar');
+    expect(viewer.wrapper.dir).toBe('rtl');
+    expect(viewer.wrapper.querySelector('[data-action="zoom-in"]').getAttribute('aria-label')).toBe('تكبير');
+    expect(viewer.wrapper.querySelector('[data-action="copy-permalink"]').textContent).toBe('نسخ رابط العرض الحالي');
+    expect(viewer.wrapper.querySelector('[data-filter="brightness"]').getAttribute('aria-label')).toBe('السطوع');
+    expect(viewer.wrapper.querySelector('[data-el="locale-select"]').value).toBe('ar');
+    expect(onLocaleChange).toHaveBeenCalledWith('ar');
+
+    viewer.wrapper.querySelector('[data-el="locale-select"]').value = 'de';
+    viewer.wrapper.querySelector('[data-el="locale-select"]').dispatchEvent(new Event('change', { bubbles: true }));
+    expect(viewer.wrapper.querySelector('[data-action="zoom-in"]').getAttribute('aria-label')).toBe('Vergrößern');
+  });
+
+  it('switches multilingual IIIF manifest labels, summaries and metadata', async () => {
+    viewer = new IIIFViewer(container, { locale: 'en' });
+    await viewer.setManifest({
+      type: 'Manifest',
+      id: 'https://example.test/multilingual',
+      label: { en: ['Whistler’s Mother'], fr: ['La Mère de Whistler'] },
+      summary: { en: ['Portrait of the artist’s mother.'], fr: ['Portrait de la mère de l’artiste.'] },
+      metadata: [{
+        label: { en: ['Subject'], fr: ['Sujet'] },
+        value: { en: ['Mother of Whistler'], fr: ['Mère de Whistler'] },
+      }],
+      items: [{ type: 'Canvas', id: 'canvas-1', label: { en: ['Portrait'], fr: ['Portrait'] },
+        items: [] }],
+    });
+
+    expect(viewer.state.manifest.availableLanguages).toEqual(expect.arrayContaining(['en', 'fr']));
+    expect(viewer.state.manifest.label).toBe('Whistler’s Mother');
+    expect(viewer.state.manifest.metadata[0]).toMatchObject({ label: 'Subject', value: 'Mother of Whistler' });
+
+    viewer.setLocale('fr-CA');
+    expect(viewer.state.manifest.label).toBe('La Mère de Whistler');
+    expect(viewer.state.manifest.summary).toBe('Portrait de la mère de l’artiste.');
+    expect(viewer.state.manifest.metadata[0]).toMatchObject({ label: 'Sujet', value: 'Mère de Whistler' });
+  });
+
   it('validates raster corner configuration and scopes it to the active canvas', async () => {
     expect(() => new IIIFViewer(container, { baseMaps: [{ label: 'Broken' }] })).toThrow(/baseMaps/);
     expect(() => new IIIFViewer(container, { imageFilters: { controls: ['brightness', 'unknown'] } })).toThrow(/imageFilters/);

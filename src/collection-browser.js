@@ -2,7 +2,7 @@ import { Timeline } from './timeline.js';
 import { createTranslator } from './i18n/index.js';
 
 export class CollectionBrowser {
-  constructor(wrapper, { onSelect, onNavigate, timeline = false, t = createTranslator('en') }) {
+  constructor(wrapper, { onSelect, onNavigate, timeline = false, translate = (key) => key }) {
     this.wrapper = wrapper;
     this.t = t;
     this.host = wrapper.querySelector('[data-el="collection-browser"]');
@@ -10,6 +10,7 @@ export class CollectionBrowser {
     this.onSelect = onSelect;
     this.onNavigate = onNavigate;
     this.timelineEnabled = timeline;
+    this.t = translate;
     this.path = [];
     this.error = '';
     this.host.addEventListener('click', (event) => {
@@ -37,6 +38,10 @@ export class CollectionBrowser {
     if (!open && this.host.contains(this.wrapper.getRootNode().activeElement)) this.toggleButton.focus();
   }
 
+  setTranslator(translate) {
+    this.t = translate;
+  }
+
   setPath(path, resolveUrl, focus = false) {
     this.path = path;
     this.toggleButton.hidden = !path.length;
@@ -54,14 +59,14 @@ export class CollectionBrowser {
     const t = this.t;
     const collection = path[path.length - 1];
     const header = node('div', '', 'iiif-collection-header');
-    const title = node('h2', t('collection.title'));
+    const title = node('h2', this.t('viewer.collections'));
     title.tabIndex = -1;
-    const close = node('button', t('collection.close'));
+    const close = node('button', this.t('collection.close'));
     close.type = 'button';
     close.dataset.action = 'close-collection';
     header.append(title, close);
     const nav = node('nav', '');
-    nav.setAttribute('aria-label', t('collection.breadcrumbs'));
+    nav.setAttribute('aria-label', this.t('collection.breadcrumbs'));
     path.forEach((part, depth) => {
       if (depth) nav.append(document.createTextNode(' / '));
       if (depth === path.length - 1) {
@@ -93,12 +98,12 @@ export class CollectionBrowser {
     }
     if (this.timelineEnabled && this.timelineEnabled !== 'scrubber') {
       const timelineHost = node('section', '', 'iiif-timeline');
-      timelineHost.setAttribute('aria-label', t('collection.timeline'));
-      new Timeline(timelineHost, this.onSelect, { t }).render(collection.items);
+      timelineHost.setAttribute('aria-label', 'Collection timeline');
+      new Timeline(timelineHost, this.onSelect, { translate: this.t }).render(collection.items);
       content.append(timelineHost);
     }
     const list = document.createElement('ul');
-    if (!collection.items.length) content.append(node('p', t('collection.empty')));
+    if (!collection.items.length) content.append(node('p', this.t('collection.none')));
     collection.items.forEach((item, index) => {
       const li = document.createElement('li');
       const button = node('button', '', 'iiif-collection-item');
@@ -112,7 +117,7 @@ export class CollectionBrowser {
         button.append(image);
       }
       const text = node('span', '');
-      text.append(node('strong', item.label), node('small', item.kind === 'collection' ? t('collection.kindCollection') : t('collection.kindManifest')));
+      text.append(node('strong', item.label), node('small', this.t(`collection.${item.kind}`)));
       if (item.summary) text.append(node('small', item.summary));
       if (item.navDate) text.append(node('small', item.navDate));
       button.append(text);
