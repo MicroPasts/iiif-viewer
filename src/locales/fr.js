@@ -2,6 +2,7 @@ import { en } from './en.js';
 
 export const fr = {
   ...en,
+  'sidebar.downloadText': 'Télécharger le texte', 'sidebar.downloadTextFailed': 'Impossible de télécharger le texte : {error}',
   'viewer.brand': 'Visionneuse IIIF', 'viewer.region': 'Visionneuse IIIF',
   'viewer.language': 'Langue', 'viewer.selectLanguage': 'Choisir la langue', 'viewer.load': 'Charger',
   'viewer.manifestUrl': 'URL du manifeste IIIF', 'viewer.zoomIn': 'Zoomer', 'viewer.zoomOut': 'Dézoomer',
@@ -54,4 +55,6 @@ export const fr = {
   'curtain.hideLayer': 'Masquer {label}', 'curtain.up': 'Monter', 'curtain.moveUp': 'Monter {label}',
   'curtain.reveal': 'Révéler', 'curtain.revealLayer': 'Révéler {label}',
   'curtain.layerAnnotations': 'Cette couche contient {count} annotations',
+  'curtain.showAnnotationLayer': 'Afficher la couche annotée',
+  'curtain.showBaseLayer': 'Afficher l’image de base',
 };

@@ -31,13 +31,19 @@ for (const width of [1280, 375]) {
       await window.geoTestViewer.setManifest(data);
     }, manifest);
     const viewer = page.locator('#geo-test');
+    await expect(viewer).toBeAttached();
+    await expect.poll(() => page.evaluate(() =>
+      Boolean(window.geoTestViewer?.osdController?.osd))).toBe(true);
     await expect.poll(() => page.evaluate(() => window.geoTestViewer.osdController.osd.world.getItemCount())).toBe(1);
+    await page.evaluate(() => window.geoTestViewer.collectionBrowser?.setOpen(false));
     await viewer.getByRole('tab', { name: 'Map (1)' }).click();
     await expect(viewer.locator('.maplibregl-canvas')).toBeVisible();
-    const zoom = await page.evaluate(() => window.geoTestViewer.osdController.osd.viewport.getZoom(true));
+    await expect.poll(() => page.evaluate(() =>
+      window.geoTestViewer.osdController.geographicRegion?.xywh?.join(','))).toBe('200,300,100,100');
+    await expect(viewer.locator('[data-geographic-region=\"true\"]')).toBeVisible();
     await viewer.getByRole('button', { name: /Test region/ }).click();
-    await expect.poll(() => page.evaluate(() => window.geoTestViewer.osdController.osd.viewport.getZoom(true))).toBeGreaterThan(zoom);
     await expect.poll(async () => page.evaluate(() => {
+      if (!window.geoTestViewer?.osdController?.osd) return -1;
       const osd = window.geoTestViewer.osdController.osd;
       const center = osd.world.getItemAt(0).viewportToImageCoordinates(osd.viewport.getCenter(true));
       return Math.round(center.x);
@@ -47,7 +53,14 @@ for (const width of [1280, 375]) {
       const center = osd.world.getItemAt(0).viewportToImageCoordinates(osd.viewport.getCenter(true));
       return Math.round(center.y);
     })).toBe(700);
+    await expect(viewer.locator('[data-geographic-region="true"]')).toBeVisible();
+    await expect(viewer.locator('[data-geographic-region="true"]')).toHaveCSS('border-top-color', 'rgb(34, 197, 94)');
+    await expect(viewer.getByRole('tab', { name: /^Notes/ })).toContainText('(1)');
+    await page.screenshot({ path: 'test-results/0139-map-and-image-region.png', fullPage: true });
     await expect(viewer.getByRole('tab', { name: 'Notes' })).toBeVisible();
+    await viewer.getByRole('tab', { name: /^Notes/ }).click();
+    await expect(viewer.getByText('Test region')).toBeVisible();
+    await expect(viewer.getByRole('button', { name: 'Show map region on image' })).toBeVisible();
   });
 }
 
@@ -94,6 +107,7 @@ test('geographic cookbook example is reachable from the gallery', async ({ page 
   await page.route('https://iiif.io/api/cookbook/recipe/0139-geolocate-canvas-fragment/manifest.json',
     (route) => route.fulfill({ json: cookbook }));
   await page.goto('/examples.html');
-  await page.getByRole('link', { name: /Geographic annotation on a map/ }).click();
+  await page.getByRole('button', { name: 'Geographic annotation on a map' }).click();
   await expect(page.locator('#example-geographic-annotation').getByRole('tab', { name: 'Map (1)' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/0139-gallery-map-and-image.png', fullPage: true });
 });

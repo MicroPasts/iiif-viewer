@@ -1,5 +1,6 @@
 import { en } from './en.js';
 export const cy = { ...en,
+  'sidebar.downloadText':'Lawrlwytho testun','sidebar.downloadTextFailed':'Methu lawrlwytho testun: {error}',
   'viewer.brand':'Gwyliwr IIIF','viewer.language':'Iaith','viewer.selectLanguage':'Dewis iaith','viewer.load':'Llwytho',
   'viewer.zoomIn':'Chwyddo mewn','viewer.zoomOut':'Chwyddo allan','viewer.reset':'Ailosod','viewer.rotate':'Cylchdroi’r ddelwedd 90 gradd',
   'viewer.filters':'Hidlyddion','viewer.image':'Delwedd','viewer.map':'Map','viewer.compare':'Cymharu',
@@ -32,4 +33,6 @@ export const cy = { ...en,
   'curtain.show':'Dangos','curtain.hide':'Cuddio','curtain.showLayer':'Dangos {label}','curtain.hideLayer':'Cuddio {label}',
   'curtain.up':'I fyny','curtain.moveUp':'Symud {label} i fyny','curtain.reveal':'Datgelu','curtain.revealLayer':'Datgelu {label}',
   'curtain.layerAnnotations':'Mae {count} o anodiadau yn yr haen hon',
+  'curtain.showAnnotationLayer':'Dangos haen anodi',
+  'curtain.showBaseLayer':'Dangos y ddelwedd sylfaen',
 };

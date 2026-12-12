@@ -1,5 +1,6 @@
 import { en } from './en.js';
 export const el = { ...en,
+  'sidebar.downloadText':'Λήψη κειμένου','sidebar.downloadTextFailed':'Δεν ήταν δυνατή η λήψη κειμένου: {error}',
   'viewer.brand':'Προβολέας IIIF','viewer.language':'Γλώσσα','viewer.selectLanguage':'Επιλογή γλώσσας','viewer.load':'Φόρτωση',
   'viewer.zoomIn':'Μεγέθυνση','viewer.zoomOut':'Σμίκρυνση','viewer.reset':'Επαναφορά','viewer.rotate':'Περιστροφή εικόνας κατά 90 μοίρες',
   'viewer.filters':'Φίλτρα','viewer.image':'Εικόνα','viewer.map':'Χάρτης','viewer.compare':'Σύγκριση',
@@ -32,4 +33,6 @@ export const el = { ...en,
   'curtain.show':'Εμφάνιση','curtain.hide':'Απόκρυψη','curtain.showLayer':'Εμφάνιση {label}','curtain.hideLayer':'Απόκρυψη {label}',
   'curtain.up':'Πάνω','curtain.moveUp':'Μετακίνηση {label} πάνω','curtain.reveal':'Αποκάλυψη','curtain.revealLayer':'Αποκάλυψη {label}',
   'curtain.layerAnnotations':'Αυτό το επίπεδο έχει {count} σχολιασμούς',
+  'curtain.showAnnotationLayer':'Εμφάνιση επιπέδου σχολίου',
+  'curtain.showBaseLayer':'Εμφάνιση βασικής εικόνας',
 };

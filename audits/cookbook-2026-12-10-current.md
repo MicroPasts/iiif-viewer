@@ -35,7 +35,7 @@ This audit covers all 76 recipes currently listed by the demo. Every recipe is c
 | 0021 Tagging | Compliant | Textual tagging bodies are shown in Notes. |
 | 0022 Hotspot Linking | Compliant | Hotspots navigate directly to their linked canvas. |
 | 0024 Book Table of Contents | Compliant | Nested ranges populate Index navigation. |
-| 0025 Newspaper Article Index | Compliant | Ordered range targets, canvas fragments, and per-part navigation are rendered. |
+| 0025 Newspaper Article Index | Compliant | Ordered range targets, canvas fragments, per-part navigation, and active article borders are rendered. |
 | 0026 Opera Table of Contents | Compliant | Timed A/V ranges seek playback. |
 | 0027 Alternative Page Order | Compliant | Sequence ranges define navigation order, with all alternate targets exposed in Index. |
 | 0029 Metadata Anywhere | Compliant | Manifest, canvas, and resource metadata are exposed. |
@@ -43,22 +43,22 @@ This audit covers all 76 recipes currently listed by the demo. Every recipe is c
 | 0031 Bound Multivolume | Compliant | Nested volume ranges, chapters, and canvas targets are exposed through the Index hierarchy. |
 | 0032 Simple Collection | Compliant | Nested collection members and breadcrumbs are supported. |
 | 0033 Image Choice | Compliant | A persistent accessible image-choice control switches registered full-canvas alternatives. |
-| 0035 Foldouts, Flaps, and Maps | Compliant | Foldout canvases remain in sequence and `non-paged` canvases are identified in navigation. |
+| 0035 Foldouts, Flaps, and Maps | Compliant | Paged manifests show recto/verso spreads, with `non-paged` foldouts displayed as standalone canvases. |
 | 0036 Multi-image Composition | Compliant | Positioned image painting resources compose on the canvas. |
 | 0040 Image Rotation Service | Compliant | Image API rotation selectors generate correctly rotated service URLs. |
-| 0045 Annotation CSS | Compliant | External stylesheets are scoped and sanitised before application. |
+| 0045 Annotation CSS | Compliant | External stylesheets are scoped and applied to Notes and image targets, with a shadow-root fallback for servers without CORS. |
 | 0046 Rendering | Compliant | Alternative representations appear with labels and formats. |
 | 0047 Homepage | Compliant | Homepage links are exposed. |
 | 0053 seeAlso | Compliant | Structured metadata links are exposed. |
 | 0057 Presentation 2 and 3 at One URL | Compliant | The viewer parses Presentation 2 and 3 resources; the server remains responsible only for content negotiation. |
 | 0064 Opera, One Canvas | Compliant | Multiple A/V files form a continuous virtual timeline with playback, seeking, and range selection. |
 | 0065 Opera, Multiple Canvases | Compliant | Per-canvas A/V ranges navigate and seek. |
-| 0068 Newspaper Collection | Compliant | Title/issue hierarchy, navDate browsing, OCR annotations, transcripts, and alternative renderings are supported. |
-| 0074 Multilingual Captions | Compliant | VTT tracks match exact/base active locale when possible. |
+| 0068 Newspaper Collection | Compliant | Title/issue hierarchy, navDate browsing, OCR annotations, transcripts, and alternative renderings are supported; dated title collections remain in the collection browser. |
+| 0074 Multilingual Captions | Compliant | VTT tracks match and switch with exact/base active locale changes. |
 | 0103 Timed Poetry | Compliant | Temporal annotation targets seek the media player. |
 | 0117 Manifest Thumbnail | Compliant | Optional manifest thumbnails render in Info when enabled. |
 | 0118 Multi-value Language Maps | Compliant | Language arrays are retained and displayed using content-language rules. |
-| 0139 Geographic Fragment | Compliant | Geographic annotations and focused canvas regions render on the map. |
+| 0139 Geographic Fragment | Compliant | Geographic annotations render as active map polygons and matching green canvas-region overlays on the image. |
 | 0154 Geographic Extension | Compliant | Manifest `navPlace` locations render. |
 | 0202 Start Canvas | Compliant | Presentation 3 `start` and Presentation 2 `startCanvas` are honoured. |
 | 0219 Caption File | Compliant | Referenced WebVTT captions render and are selectable. |
@@ -79,13 +79,13 @@ This audit covers all 76 recipes currently listed by the demo. Every recipe is c
 | 0306 Linked Annotation Pages | Compliant | External Annotation Pages load and expose their target Canvas's containing Manifest link. |
 | 0309 Annotation Collection | Compliant | Paginated collections are loaded and grouped in Notes. |
 | 0318 navPlace/navDate | Compliant | The collection opens with place/time navigation and timeline support. |
-| 0326 Image-layer Annotation | Compliant | Layer annotations appear in Notes and overlays only for visible curtain layers. |
+| 0326 Image-layer Annotation | Compliant | Hidden-layer annotations appear in Notes with marked curtain layers; selecting one activates its owning same-size image layer and top-layer overlay, with a direct base-image reset. |
 | 0346 Multilingual Annotation Bodies | Compliant | Annotation Choices follow active locale. |
 | 0377 Image in Annotation | Compliant | Image annotation bodies render in Notes. |
-| 0434 Audio Choice | Compliant | Alternatives are selectable and the first browser-playable format is selected. |
-| 0466 Viewer Loading Link | Compliant | Manifest URLs and query-based loading links are supported. |
+| 0434 Audio Choice | Compliant | Unsupported ALAC/FLAC alternatives are disabled and the first browser-playable format is selected. |
+| 0466 Viewer Loading Link | Compliant | Manifest URLs and query-based loading links are supported; the gallery example loads the Caryatid manifest. |
 | 0485 Content State Region | Compliant | Content State resolves its manifest/canvas and draws the specified region box. |
-| 0489 Multimedia Canvas | Compliant | Timed positioned image, video, and text painting share the canvas timeline and show/hide at their targets. |
+| 0489 Multimedia Canvas | Compliant | Timed positioned image, video, and text painting share the canvas timeline, show/hide at their targets, and add colored media-change markers to the timeline scrubber. |
 | 0540 Multi-canvas Content State | Compliant | Multi-target Content State opens side-by-side canvases. |
 | 0560 Timeline Sequencing | Compliant | Timed image paintings use the canvas duration, support play/pause/seeking, switch at `#t` boundaries, and repeat when the manifest declares `repeat`. |
 | 0561 Visible Text on Canvas | Compliant | Safely styled painted text renders at canvas coordinates, scaled to image-service dimensions. |
@@ -95,7 +95,6 @@ This audit covers all 76 recipes currently listed by the demo. Every recipe is c
 ## Known limitations
 
 - Full paged book-spread composition is not implemented, although recipe 0011's continuous and individuals variants are supported.
-- Some newspaper/article and alternate-sequence semantics remain partial.
 - Timed image and sequential A/V timelines are supported; separate simultaneous A/V tracks remain a layout choice for publishers rather than a requirement of a recipe currently classified Partial.
 - Drag-in is supported; drag-out to arbitrary external applications is not promised.
 - IIIF Auth protects supported image/media fetches, not every optional downloaded rendering or externally hosted integration.

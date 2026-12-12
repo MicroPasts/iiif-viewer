@@ -51,6 +51,89 @@ for (const width of [1280, 375]) {
   });
 }
 
+test('Cookbook 0045 applies annotation stylesheet classes to targets and notes', async ({ page }) => {
+  const manifestUrl = 'https://iiif.io/api/cookbook/recipe/0045-css/manifest.json';
+  const stylesheetUrl = 'https://iiif.io/api/cookbook/recipe/0045-css/style.css';
+  const manifest = {
+    type: 'Manifest', id: manifestUrl, label: { en: ['CSS annotations'] },
+    items: [{
+      type: 'Canvas', id: 'canvas', width: 100, height: 100,
+      items: [{ items: [{ motivation: 'painting', body: { type: 'Image',
+        id: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' } }] }],
+      annotations: [{ items: [{
+        id: 'annotation-1', type: 'Annotation', motivation: 'commenting',
+        stylesheet: stylesheetUrl,
+        body: { type: 'SpecificResource', styleClass: 'author1note',
+          source: { type: 'TextualBody', value: '<p>Styled note</p>' } },
+        target: { type: 'SpecificResource', source: 'canvas',
+          styleClass: 'author1highlight',
+          selector: { type: 'FragmentSelector', value: 'xywh=10,20,30,40' } },
+      }] }],
+    }],
+  };
+  await page.route(manifestUrl, (route) => route.fulfill({ json: manifest }));
+  await page.route(stylesheetUrl, (route) => route.fulfill({
+    contentType: 'text/css',
+    body: '.author1note { color:#f00; background-color:#fff; border-color:#f00; }\n.author1highlight { color:#f00; border-color:#f00; }',
+  }));
+  await page.goto(`/examples.html?example=example-cookbook-0045-css&section=cookbook`);
+  const viewer = page.locator('#example-cookbook-0045-css');
+  await viewer.getByRole('tab', { name: 'Notes' }).click();
+  await expect(viewer.locator('.author1note').first()).toHaveCSS('color', 'rgb(255, 0, 0)');
+  await expect(viewer.locator('.iiif-anno-overlay.author1note').first()).toBeVisible();
+  await expect(viewer.locator('.iiif-anno-overlay.author1note').first()).toHaveCSS('border-top-color', 'rgb(255, 0, 0)');
+  await expect(viewer.locator('.iiif-anno-overlay.author1note').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});
+
+test('0068 newspaper title collection stays browsable and opens an issue', async ({ page }) => {
+  const titleUrl = 'https://iiif.io/api/cookbook/recipe/0068-newspaper/newspaper_title-collection.json';
+  const issueUrl = 'https://iiif.io/api/cookbook/recipe/0068-newspaper/newspaper_issue_1-manifest.json';
+  await page.route(titleUrl, (route) => route.fulfill({ json: {
+    type: 'Collection', id: titleUrl, label: { de: ['Berliner Tageblatt'] },
+    items: [
+      { type: 'Manifest', id: issueUrl, label: { de: ['Berliner Tageblatt - 1925-02-16'] },
+        navDate: '1925-02-16T00:00:00Z' },
+      { type: 'Manifest', id: 'https://example.test/issue-2', label: { de: ['1925-03-13'] },
+        navDate: '1925-03-13T00:00:00Z' },
+    ],
+  } }));
+  await page.route(issueUrl, (route) => route.fulfill({ json: {
+    type: 'Manifest', id: issueUrl, label: { de: ['Berliner Tageblatt - 1925-02-16'] },
+    items: [{ type: 'Canvas', id: 'canvas-1', width: 100, height: 100,
+      label: { en: ['Page 1'] },
+      items: [{ items: [{ motivation: 'painting',
+        body: { type: 'Image', id: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' } }] }] }],
+  } }));
+  await page.goto('/examples.html?example=example-cookbook-0068-newspaper&section=cookbook');
+  const viewer = page.locator('#example-cookbook-0068-newspaper');
+  const browser = viewer.locator('[data-el="collection-browser"]');
+  await expect(browser).toBeVisible();
+  await expect(browser.locator('[data-collection-item="0"]')).toBeVisible();
+  await expect(browser.locator('[data-collection-item="1"]')).toBeVisible();
+  await browser.locator('[data-collection-item="0"]').click();
+  await expect(browser).toBeHidden();
+  await expect(viewer.locator('[data-el="manifest-title"]')).toHaveText(/Berliner Tageblatt/);
+});
+
+test('Recipe 0117 shows the manifest thumbnail in the demo Info panel', async ({ page }) => {
+  const manifestUrl = 'https://iiif.io/api/cookbook/recipe/0117-add-image-thumbnail/manifest.json';
+  const thumbnailUrl = 'https://example.test/manifest-thumbnail.jpg';
+  await page.route(manifestUrl, (route) => route.fulfill({ json: {
+    type: 'Manifest', id: manifestUrl, label: { en: ['Playbill'] },
+    thumbnail: [{ id: thumbnailUrl, type: 'Image' }],
+    items: [{ type: 'Canvas', id: 'canvas', width: 100, height: 100,
+      items: [{ items: [{ motivation: 'painting',
+        body: { type: 'Image', id: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' } }] }] }],
+  } }));
+  await page.route(thumbnailUrl, (route) => route.fulfill({
+    contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64'),
+  }));
+  await page.goto('/examples.html?example=example-cookbook-0117-add-image-thumbnail&section=cookbook');
+  const viewer = page.locator('#example-cookbook-0117-add-image-thumbnail');
+  await expect(viewer.locator('[data-el="sidebar-content"] img')).toHaveAttribute('src', thumbnailUrl);
+});
+
 test('homepage advertises Cookbook compliance coverage', async ({ page }) => {
   await page.goto('/');
   const summary = page.getByLabel('IIIF Cookbook compliance summary');
@@ -74,6 +157,50 @@ test('demo accepts an external iiif_manifest parameter', async ({ page }) => {
   await expect(page.locator('#iiif-viewer [data-el="manifest-title"]')).toHaveText('External demo manifest');
   await expect(page.getByRole('heading', { name: 'External IIIF resource' })).toBeVisible();
   await expect(page.locator('[data-preset][aria-pressed="true"]')).toHaveCount(0);
+});
+
+test('main demo shows manifest thumbnails from an external iiif_manifest', async ({ page }) => {
+  const external = 'https://example.test/playbill.json';
+  const thumbnail = 'https://example.test/playbill-thumbnail.jpg';
+  await page.route(external, (route) => route.fulfill({ json: {
+    type: 'Manifest', id: external, label: { en: ['Playbill'] },
+    thumbnail: [{ id: thumbnail, type: 'Image' }],
+    items: [{ type: 'Canvas', id: 'canvas', width: 100, height: 100,
+      items: [{ items: [{ motivation: 'painting',
+        body: { type: 'Image', id: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' } }] }] }],
+  } }));
+  await page.route(thumbnail, (route) => route.fulfill({
+    contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64'),
+  }));
+  await page.goto(`/?iiif_manifest=${encodeURIComponent(external)}&manifestThumbnail=true`);
+  await expect(page.locator('#iiif-viewer [data-el="sidebar-content"] img[src="https://example.test/playbill-thumbnail.jpg"]'))
+    .toBeVisible();
+});
+
+test('newspaper article Index selection draws an amber image boundary', async ({ page }) => {
+  const manifestUrl = 'https://iiif.io/api/cookbook/recipe/0025-newspaper-article-index/manifest.json';
+  const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+  await page.route(manifestUrl, (route) => route.fulfill({ json: {
+    type: 'Manifest', id: manifestUrl, label: { en: ['Newspaper'] },
+    items: [{
+      type: 'Canvas', id: 'canvas-1', width: 1634, height: 2402,
+      items: [{ items: [{ motivation: 'painting', body: { type: 'Image', id: image } }] }],
+    }],
+    structures: [{
+      type: 'Range', id: 'article-1', label: { en: ['Tagesneuigkeiten'] },
+      items: [{ type: 'SpecificResource', source: 'canvas-1',
+        selector: { type: 'FragmentSelector', value: 'xywh=553,1157,470,1103' } }],
+    }],
+  } }));
+  await page.goto('/examples.html?example=example-cookbook-0025-newspaper-article-index&section=cookbook');
+  const viewer = page.locator('#example-cookbook-0025-newspaper-article-index');
+  await viewer.getByRole('tab', { name: 'Index' }).click();
+  await viewer.locator('[data-xywh="553,1157,470,1103"]').first().click();
+  const region = viewer.locator('[data-active-region="true"]');
+  await expect(region).toBeVisible();
+  await expect(region).toHaveCSS('border-top-width', '3px');
+  await expect(region).toHaveCSS('border-top-color', 'rgb(245, 158, 11)');
 });
 
 test('configuration playground combines options and updates its code', async ({ page }) => {
@@ -305,6 +432,25 @@ test('renders the inline image in cookbook recipe 0019', async ({ page }) => {
   await expect(page.locator('#example-cookbook-0019-html-in-annotations img[alt="Logo"]')).toBeVisible();
 });
 
+test('0466 loads a working Caryatid manifest from a viewer loading link', async ({ page }) => {
+  await page.route('**/examples/caryatid-manifest.json', (route) => route.fulfill({
+    json: {
+      id: 'https://example.test/caryatid', type: 'Manifest', label: { en: ['Caryatid'] },
+      items: [{
+        id: 'canvas', type: 'Canvas', width: 1, height: 1,
+        items: [{ type: 'AnnotationPage', items: [{
+          type: 'Annotation', motivation: 'painting',
+          body: { type: 'Image', id: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' },
+          target: 'canvas',
+        }] }],
+      }],
+    },
+  }));
+  await page.goto('/examples.html?section=cookbook&example=example-cookbook-0466-link-for-loading-manifest');
+  await expect(page.locator('#example-cookbook-0466-link-for-loading-manifest [data-el="manifest-title"]'))
+    .toContainText('Caryatid');
+});
+
 test('switches HLS cookbook recipe between Presentation 3 and 4', async ({ page }) => {
   const requested = [];
   await page.route(/0257-serving-hls-files\/.*manifest\.json/, (route) => {
@@ -318,10 +464,10 @@ test('switches HLS cookbook recipe between Presentation 3 and 4', async ({ page 
     } });
   });
   await page.goto('/examples.html?section=cookbook&example=example-cookbook-0257-serving-hls-files');
-  await expect(page.locator('[data-hls-version]')).toHaveValue('3');
-  await expect.poll(() => requested.some((url) => url.endsWith('/manifest.json') && !url.includes('/v4/'))).toBe(true);
-  await page.locator('[data-hls-version]').selectOption('4');
+  await expect(page.locator('[data-hls-version]')).toHaveValue('4');
   await expect.poll(() => requested.some((url) => url.endsWith('/v4/manifest.json'))).toBe(true);
+  await page.locator('[data-hls-version]').selectOption('3');
+  await expect.poll(() => requested.some((url) => url.endsWith('/manifest.json') && !url.includes('/v4/'))).toBe(true);
 });
 
 test('supports old example anchors and reports unknown examples', async ({ page }) => {

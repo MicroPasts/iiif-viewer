@@ -72,6 +72,33 @@ describe('inspection tools', () => {
     expect(handlers.size).toBe(0);
   });
 
+  it('activates the owning curtain layer for a layer annotation', () => {
+    const canvas = {
+      kind: 'canvas', image: { staticUrl: 'base.jpg' }, layers: [
+        { id: 'xray-service', label: 'X-ray', image: { infoJsonUrl: 'xray-service/info.json' },
+          annotations: [{ id: 'skulls', layerId: 'xray-service', text: 'A group of skulls.' }] },
+      ],
+      canvasWidth: 100, canvasHeight: 100,
+    };
+    tools.canvas = canvas;
+    tools.host.hidden = false;
+    tools.layers = [{
+      item: { setOpacity: vi.fn() },
+      label: 'X-ray',
+      visible: false,
+      image: { id: 'xray-service', serviceUrl: 'xray-service' },
+      annotations: [{ id: 'skulls', layerId: 'xray-service' }],
+    }];
+    tools.renderLayers();
+    const annotation = { id: 'skulls', layerId: 'xray-service' };
+    expect(tools.showLayerForAnnotation(annotation)).toBe(true);
+    expect(tools.layers[0].visible).toBe(true);
+    expect(tools.layers[0].item.setOpacity).toHaveBeenCalledWith(1);
+    expect(tools.showBaseLayer()).toBe(true);
+    expect(tools.layers[0].visible).toBe(false);
+    expect(tools.layers[0].item.setOpacity).toHaveBeenCalledWith(0);
+  });
+
   it('translates curtain controls when the viewer locale changes', () => {
     tools.setTranslator(createTranslator('fr'));
     expect(wrapper.querySelector('[data-inspect="curtain"]').textContent).toContain('Rideau');

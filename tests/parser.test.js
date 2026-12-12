@@ -109,8 +109,37 @@ describe('IIIF parser', () => {
       }],
     });
     expect(parsed.canvases[0].media.tracks).toEqual([
-      { url: 'en.vtt', language: 'en', label: 'English' },
-      { url: 'it.vtt', language: 'it', label: 'Italiano' },
+      { url: 'en.vtt', language: 'en', label: 'English', format: 'text/vtt' },
+      { url: 'it.vtt', language: 'it', label: 'Italiano', format: 'text/vtt' },
+    ]);
+  });
+
+  it('discovers Presentation 4 transcript annotations by provides', () => {
+    const parsed = parseIIIFManifest({
+      '@context': 'http://iiif.io/api/presentation/4/context.json',
+      type: 'Manifest',
+      items: [{
+        type: 'Canvas', id: 'video', duration: 572,
+        items: [{ items: [{ motivation: ['painting'], body: {
+          id: 'video.mp4', type: 'Video', format: 'video/mp4',
+        }, target: { id: 'video', type: 'Canvas' } }] }],
+        annotations: [{ items: [{
+          motivation: ['supplementing'],
+          provides: ['transcript'],
+          body: {
+            id: 'transcript.txt', type: 'Text', format: 'text/plain',
+            label: { en: ['Transcript in plain text format'] }, language: ['en'],
+          },
+          target: { id: 'video', type: 'Canvas' },
+        }] }],
+      }],
+    });
+    expect(parsed.canvases[0].media.renderings).toEqual([
+      expect.objectContaining({
+        id: 'transcript.txt',
+        label: 'Transcript in plain text format',
+        format: 'text/plain',
+      }),
     ]);
   });
 
@@ -256,8 +285,8 @@ describe('IIIF parser', () => {
         ] }],
       }],
     });
-    expect(parsed.canvases[0].media.paintedContent).toHaveLength(2);
-    expect(parsed.canvases[0].media.paintedContent[1]).toMatchObject({
+    expect(parsed.canvases[0].media.paintedContent).toHaveLength(3);
+    expect(parsed.canvases[0].media.paintedContent.find((item) => item.type === 'text')).toMatchObject({
       type: 'text', value: '<p>Press Play</p>', temporal: { start: 0, end: 5 },
     });
   });

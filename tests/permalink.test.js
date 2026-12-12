@@ -14,6 +14,13 @@ describe('permalink encoding', () => {
     expect(parsePermalink(url, 'other-viewer')).toBeNull();
   });
 
+  it('removes Content State so it cannot override the shared view', () => {
+    const url = serializePermalink(`${base.split('#')[0]}&iiif-content=old#notes`, 'iiif', state);
+    expect(new URL(url).searchParams.has('iiif-content')).toBe(false);
+    expect(parsePermalink(url, 'iiif')).toEqual(state);
+    expect(new URL(url).searchParams.get('other')).toBe('1');
+  });
+
   it('validates options and malformed or ambiguous state', () => {
     expect(configurePermalink()).toBeNull();
     expect(configurePermalink(true)).toEqual({ prefix: 'iiif' });

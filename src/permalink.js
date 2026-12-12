@@ -55,6 +55,7 @@ export function parsePermalink(href, prefix) {
 export function serializePermalink(href, prefix, state) {
   const url = new URL(href);
   const params = url.searchParams;
+  params.delete('iiif-content');
   const set = (key, value) => params.set(`${prefix}-${key}`, value);
   set('manifest', manifestUrl(state.manifest, href));
   set('canvas', String(state.canvas));

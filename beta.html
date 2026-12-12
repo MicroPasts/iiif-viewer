@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <title>Daedalus IIIF Viewer Beta</title>
+    <style>
+      html, body { margin: 0; width: 100%; height: 100%; }
+      body { overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <main id="iiif-viewer"></main>
+    <script type="module">
+      import { IIIFViewer } from './src/index.js';
+
+      const viewer = new IIIFViewer('#iiif-viewer', {
+        manifestUrl: 'https://iiif.vam.ac.uk/collections/O24955/manifest.json',
+        height: '100dvh',
+        logo: { src: './examples/images/MP_SOCIALMEDIA.webp', alt: 'MicroPasts' },
+        resizableSidebar: true,
+        physicalRuler: true,
+        measurement: true,
+        layersCurtain: true,
+        sideBySide: true,
+        inspector: true,
+        timeline: true,
+        imageDownload: true,
+        transcripts: true,
+        manifestThumbnail: true,
+        persistCanvasTransform: true,
+        permalink: true,
+      });
+      window.betaViewer = viewer;
+      viewer.shadowRoot.querySelector('[data-el="viewer-root"]').style.minHeight = '0';
+    </script>
+  </body>
+</html>

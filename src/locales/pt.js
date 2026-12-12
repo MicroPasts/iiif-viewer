@@ -1,5 +1,6 @@
 import { en } from './en.js';
 export const pt = { ...en,
+  'sidebar.downloadText':'Descarregar texto','sidebar.downloadTextFailed':'Não foi possível descarregar o texto: {error}',
   'viewer.brand':'Visualizador IIIF','viewer.language':'Idioma','viewer.selectLanguage':'Selecionar idioma','viewer.load':'Carregar',
   'viewer.zoomIn':'Ampliar','viewer.zoomOut':'Reduzir','viewer.reset':'Repor','viewer.rotate':'Rodar imagem 90 graus',
   'viewer.filters':'Filtros','viewer.image':'Imagem','viewer.map':'Mapa','viewer.compare':'Comparar',
@@ -31,4 +32,6 @@ export const pt = { ...en,
   'curtain.show':'Mostrar','curtain.hide':'Ocultar','curtain.showLayer':'Mostrar {label}','curtain.hideLayer':'Ocultar {label}',
   'curtain.up':'Subir','curtain.moveUp':'Mover {label} para cima','curtain.reveal':'Revelar','curtain.revealLayer':'Revelar {label}',
   'curtain.layerAnnotations':'Esta camada contém {count} anotações',
+  'curtain.showAnnotationLayer':'Mostrar camada anotada',
+  'curtain.showBaseLayer':'Mostrar imagem base',
 };

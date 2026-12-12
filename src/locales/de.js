@@ -1,5 +1,6 @@
 import { en } from './en.js';
 export const de = { ...en,
+  'sidebar.downloadText':'Text herunterladen','sidebar.downloadTextFailed':'Text konnte nicht heruntergeladen werden: {error}',
   'viewer.brand':'IIIF-Viewer','viewer.language':'Sprache','viewer.selectLanguage':'Sprache auswählen','viewer.load':'Laden',
   'viewer.manifestUrl':'IIIF-Manifest-URL','viewer.zoomIn':'Vergrößern','viewer.zoomOut':'Verkleinern','viewer.reset':'Zurücksetzen',
   'viewer.rotate':'Bild um 90 Grad drehen','viewer.filters':'Filter','viewer.image':'Bild','viewer.map':'Karte',
@@ -34,4 +35,6 @@ export const de = { ...en,
   'curtain.show':'Anzeigen','curtain.hide':'Ausblenden','curtain.showLayer':'{label} anzeigen',
   'curtain.hideLayer':'{label} ausblenden','curtain.up':'Hoch','curtain.reveal':'Aufdecken','curtain.revealLayer':'{label} aufdecken',
   'curtain.layerAnnotations':'Diese Ebene enthält {count} Anmerkungen',
+  'curtain.showAnnotationLayer':'Annotierte Ebene anzeigen',
+  'curtain.showBaseLayer':'Basisbild anzeigen',
 };

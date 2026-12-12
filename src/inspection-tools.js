@@ -518,6 +518,43 @@ export class InspectionTools {
     }));
   }
 
+  showLayerForAnnotation(annotation) {
+    if (!this.curtainEnabled || !annotation?.layerId) return false;
+    const normalize = (value) => String(value || '').replace(/\/$/, '');
+    const target = normalize(annotation.layerId);
+    const layer = this.layers.find((entry) => {
+      const image = entry.image || {};
+      const candidates = [
+        image.id,
+        image.serviceUrl,
+        image.infoJsonUrl?.replace(/\/info\.json$/, ''),
+        image.staticUrl,
+        image.serviceDetails?.id,
+        image.serviceDetails?.['@id'],
+      ];
+      return entry.annotations?.some((entryAnnotation) =>
+        entryAnnotation === annotation || entryAnnotation.id === annotation.id) ||
+        candidates.some((candidate) => normalize(candidate) === target);
+    });
+    if (!layer) return false;
+    layer.visible = true;
+    layer.item.setOpacity(1);
+    this.renderLayers();
+    this.onVisibleLayersChange(this.layers.filter((entry) => entry.visible).map((entry) => entry.image));
+    return true;
+  }
+
+  showBaseLayer() {
+    if (!this.curtainEnabled) return false;
+    for (const layer of this.layers) {
+      layer.visible = false;
+      layer.item.setOpacity(0);
+    }
+    this.renderLayers();
+    this.onVisibleLayersChange([]);
+    return true;
+  }
+
   closePanels() {
     for (const panel of this.host.querySelectorAll('[data-inspect-panel]')) panel.hidden = true;
     for (const button of this.toolbar.querySelectorAll('[data-inspect]')) button.setAttribute('aria-expanded', 'false');

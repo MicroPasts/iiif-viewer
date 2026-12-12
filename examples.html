@@ -778,7 +778,8 @@ new IIIFViewer('#example-scale', {
         '0485-contentstate-canvas-region': 'https://iiif.io/api/cookbook/recipe/0485-contentstate-canvas-region/annotation.json',
         '0434-choice-av': 'https://iiif.io/api/cookbook/recipe/0434-choice-av/manifest.json',
         '0318-navPlace-navDate': 'https://iiif.io/api/cookbook/recipe/0318-navPlace-navDate/collection.json',
-        '0257-serving-hls-files': 'https://iiif.io/api/cookbook/recipe/0257-serving-hls-files/manifest.json',
+        '0257-serving-hls-files': 'https://iiif.io/api/cookbook/recipe/0257-serving-hls-files/v4/manifest.json',
+        '0253-using-transcript-file': 'https://iiif.io/api/cookbook/recipe/0253-using-transcript-file/v4/manifest.json',
         '0068-newspaper': 'https://iiif.io/api/cookbook/recipe/0068-newspaper/newspaper_title-collection.json',
         '0040-image-rotation-service': 'https://iiif.io/api/cookbook/recipe/0040-image-rotation-service/manifest-service.json',
         '0030-multi-volume': 'https://iiif.io/api/cookbook/recipe/0030-multi-volume/collection.json',
@@ -786,6 +787,7 @@ new IIIFViewer('#example-scale', {
         '0010-book-2-viewing-direction': 'https://iiif.io/api/cookbook/recipe/0010-book-2-viewing-direction/manifest-rtl.json',
         '0011-book-3-behavior': 'https://iiif.io/api/cookbook/recipe/0011-book-3-behavior/manifest-continuous.json',
         '0230-navdate': 'https://iiif.io/api/cookbook/recipe/0230-navdate/navdate-collection.json',
+        '0466-link-for-loading-manifest': 'https://micropasts.github.io/iiif-viewer/examples/caryatid-manifest.json',
         '0608-mvm-3d': 'https://iiif.io/api/cookbook/recipe/0608-mvm-3d/v4/manifest.json',
       };
       const cookbookNonRunnable = new Set([
@@ -891,8 +893,8 @@ new IIIFViewer('#example-scale', {
           variant.className = 'text-sm';
           variant.innerHTML = `Presentation API
             <select data-hls-version class="ml-2 rounded border border-slate-400 bg-white p-1 dark:bg-slate-800">
-              <option value="3" selected>3.0</option>
-              <option value="4">4.0</option>
+              <option value="3">3.0</option>
+              <option value="4" selected>4.0</option>
             </select>`;
           body.append(variant);
         }
@@ -928,7 +930,7 @@ new IIIFViewer('#example-scale', {
                   : { manifestUrl: manifestSource }),
               showUrlInput: false,
               showSidebar: true,
-              timeline: slug === '0230-navdate' || slug === '0318-navPlace-navDate' ? true : false,
+              timeline: slug === '0230-navdate' || slug === '0318-navPlace-navDate' || slug === '0068-newspaper' ? true : false,
               layersCurtain: slug === '0033-choice' || slug === '0326-annotating-image-layer',
               sideBySide: slug === '0540-link-for-opening-multiple-canvases',
               transcripts: slug === '0017-transcription-av' || slug === '0253-using-transcript-file',

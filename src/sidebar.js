@@ -41,6 +41,11 @@ function getPlainTextLength(htmlOrText) {
   return getPlainText(htmlOrText).trim().length;
 }
 
+function isTextRendering(resource) {
+  return /^(text\/plain|text\/vtt|application\/x-subrip)(?:\s*;|$)/i.test(resource.format || '') ||
+    /\.(txt|vtt|srt)$/i.test(resource.id || '');
+}
+
 export class SidebarPanel {
   constructor(wrapper, {
     isOpen = true,
@@ -56,6 +61,9 @@ export class SidebarPanel {
     onToggleAnnotations = () => {},
     onChangeLanguage = () => {},
     onCopyText = () => {},
+    resolveUrl = (url) => url,
+    onShowBaseLayer = () => {},
+    onDownloadTranscript = () => {},
     onSearch = async () => [],
     onSelectSearchHit = () => {},
     onMountMap = () => {},
@@ -95,6 +103,9 @@ export class SidebarPanel {
     this.onToggleAnnotations = onToggleAnnotations;
     this.onChangeLanguage = onChangeLanguage;
     this.onCopyText = onCopyText;
+    this.resolveUrl = resolveUrl;
+    this.onShowBaseLayer = onShowBaseLayer;
+    this.onDownloadTranscript = onDownloadTranscript;
     this.onSearch = onSearch;
     this.onSelectSearchHit = onSelectSearchHit;
     this.onMountMap = onMountMap;
@@ -203,6 +214,11 @@ export class SidebarPanel {
         this.onFocusAnnotation(parseInt(annoBtn.dataset.annoFocus, 10));
         return;
       }
+      const baseLayerBtn = e.target.closest('[data-action="show-base-layer"]');
+      if (baseLayerBtn) {
+        this.onShowBaseLayer();
+        return;
+      }
       const collectionItem = e.target.closest('[data-sidebar-collection-item]');
       if (collectionItem) {
         this.onSelectCollectionItem(Number(collectionItem.dataset.sidebarCollectionItem));
@@ -221,6 +237,12 @@ export class SidebarPanel {
       if (copyBtn) {
         const text = copyBtn.dataset.copyValue;
         this.onCopyText(text, copyBtn);
+        return;
+      }
+
+      const downloadBtn = e.target.closest('[data-transcript-url]');
+      if (downloadBtn) {
+        this.onDownloadTranscript(downloadBtn.dataset.transcriptUrl, this.transcriptBaseUrl, downloadBtn);
       }
     });
 
@@ -314,17 +336,19 @@ export class SidebarPanel {
     manifest,
     currentCanvas,
     { manifestUrl = '', modelStats = null, hasRemoteSearch = false, navFeatures = [], mapRaster = null,
-      georeferenceOverlays = [], temporal = null, collectionPath = [] } = {}
+      georeferenceOverlays = [], temporal = null, collectionPath = [], activeStructureRegion = null } = {}
   ) {
     const container = this.wrapper.querySelector('[data-el="sidebar-content"]');
     if (!container || !manifest) return;
     const currentFocus = activeElement(this.wrapper);
     const focused = container.contains(currentFocus) ? currentFocus : null;
-    const focusAttribute = focused && ['data-el', 'data-action', 'data-canvas-index', 'data-search-hit-index', 'data-nav-feature-index', 'data-anno-focus', 'data-copy-value']
+    const focusAttribute = focused && ['data-el', 'data-action', 'data-canvas-index', 'data-search-hit-index', 'data-nav-feature-index', 'data-anno-focus', 'data-copy-value', 'data-transcript-url']
       .find((attr) => focused.hasAttribute(attr));
     const focusValue = focusAttribute && focused.getAttribute(focusAttribute);
 
     this.hasRemoteSearch = Boolean(hasRemoteSearch);
+    this.activeStructureRegion = activeStructureRegion;
+    this.transcriptBaseUrl = manifestUrl || manifest.id || document.baseURI;
     this.currentNavFeatures = Array.isArray(navFeatures) ? navFeatures : [];
     this.currentMapRaster = mapRaster;
     this.currentGeoreferenceOverlays = Array.isArray(georeferenceOverlays) ? georeferenceOverlays : [];
@@ -344,7 +368,8 @@ export class SidebarPanel {
     if (this.activeTab === 'metadata') {
       container.innerHTML = this.renderMetadataTab(manifest, currentCanvas, manifestUrl, modelStats, collectionPath);
     } else if (this.activeTab === 'structures') {
-      container.innerHTML = this.renderStructuresTab(manifest.structures, currentCanvas?.index ?? 0, temporal);
+      container.innerHTML = this.renderStructuresTab(manifest.structures, currentCanvas?.index ?? 0, temporal,
+        this.activeStructureRegion);
     } else if (this.activeTab === 'annotations') {
       container.innerHTML = this.renderAnnotationsTab(currentCanvas, temporal);
     } else if (this.activeTab === 'search') {
@@ -454,6 +479,10 @@ export class SidebarPanel {
     } else if (!this.searchResults.length) {
       resultsHtml = `<p class="text-slate-500 dark:text-slate-400 italic">${escapeHtml(this.t('sidebar.noMatches', { query: this.searchQuery }))}</p>`;
     } else {
+      const matchCount = this.t(
+        this.searchResults.length === 1 ? 'sidebar.matchCount' : 'sidebar.matchesCount',
+        { count: this.searchResults.length },
+      );
       resultsHtml = `
         <div class="space-y-1.5">
           <div class="text-[10px] font-mono text-slate-600 dark:text-slate-400">${escapeHtml(matchCount)}</div>
@@ -530,6 +559,11 @@ export class SidebarPanel {
     `;
   }
 
+  renderTranscriptDownload(resource) {
+    const text = this.t('sidebar.downloadText');
+    return `<button type="button" data-transcript-url="${escapeHtml(resource.id)}" data-transcript-format="${escapeHtml(resource.format)}" aria-label="${escapeHtml(`${text}: ${resource.label}`)}" class="block mt-2 px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 transition disabled:opacity-50 disabled:cursor-wait">${escapeHtml(text)}</button>`;
+  }
+
   renderMetadataTab(manifest, currentCanvas, manifestUrl, modelStats, collectionPath = []) {
     const t = this.t;
     const langSelector =
@@ -593,7 +627,8 @@ export class SidebarPanel {
             <a href="${escapeHtml(resource.id)}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between gap-2 rounded border border-slate-200 dark:border-slate-800 px-2.5 py-1.5 text-cyan-700 dark:text-cyan-400">
               <span class="truncate">${escapeHtml(resource.label)}</span>
               ${resource.format ? `<span class="text-[10px] font-mono">${escapeHtml(resource.format)}</span>` : ''}
-            </a>`).join('')}
+            </a>
+            ${isTextRendering(resource) ? this.renderTranscriptDownload(resource) : ''}`).join('')}
         </div>`
       : '';
     const providersHtml = manifest.provider?.length
@@ -668,7 +703,7 @@ export class SidebarPanel {
     return `
       <div class="space-y-3">
         ${langSelector}
-        ${this.showManifestThumbnail && manifest.thumbnail ? `<img src="${escapeHtml(manifest.thumbnail)}" alt="" class="max-h-48 w-full rounded object-contain">` : ''}
+        ${this.showManifestThumbnail && manifest.thumbnail ? `<img src="${escapeHtml(this.resolveUrl(manifest.thumbnail, 'thumbnail'))}" alt="" class="max-h-48 w-full rounded object-contain">` : ''}
         <div>
           <h4 class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(manifest.label)}</h4>
           ${this.renderSummaryBlock(manifest.summary)}
@@ -701,13 +736,18 @@ export class SidebarPanel {
 
         ${metaRows ? `<dl class="space-y-2.5">${metaRows}</dl>` : ''}
         ${collectionHtml}
-        ${(currentCanvas?.transcripts || []).length ? `
+        ${(currentCanvas?.media?.renderings || []).some(isTextRendering) ? `
           <div class="space-y-2">
-            ${currentCanvas.transcripts.map((transcript) => `
-              <details class="iiif-sidebar-transcript">
-                <summary>${escapeHtml(transcript.label || 'Transcript')}</summary>
-                <div>${escapeHtml(transcript.text)}</div>
-              </details>`).join('')}
+            ${currentCanvas.media.renderings.filter(isTextRendering).map((resource) => {
+              const transcript = currentCanvas.transcripts?.find((item) => item.id === resource.id);
+              return `<div>
+                ${transcript ? `<details class="iiif-sidebar-transcript">
+                  <summary>${escapeHtml(transcript.label || 'Transcript')}</summary>
+                  <div>${escapeHtml(transcript.text)}</div>
+                </details>` : `<span>${escapeHtml(resource.label)}</span>`}
+                ${this.renderTranscriptDownload(resource)}
+              </div>`;
+            }).join('')}
           </div>` : ''}
         ${linksHtml}
         ${renderingsHtml}
@@ -737,7 +777,7 @@ export class SidebarPanel {
     `;
   }
 
-  renderStructuresTab(structures, activeCanvasIndex, temporal = null) {
+  renderStructuresTab(structures, activeCanvasIndex, temporal = null, activeStructureRegion = null) {
     if (!structures.length) {
       return `<p class="text-slate-500 dark:text-slate-400 italic">${escapeHtml(this.t('sidebar.noStructures'))}</p>`;
     }
@@ -746,8 +786,14 @@ export class SidebarPanel {
       nodes
         .map((s) => {
           if (s.noNav) return '';
+          const regionMatches = (region) =>
+            activeStructureRegion?.canvasIndex === activeCanvasIndex &&
+            Array.isArray(region) && Array.isArray(activeStructureRegion.xywh) &&
+            region.length === 4 &&
+            region.every((value, index) => value === activeStructureRegion.xywh[index]);
           const isCurrent = s.canvasIndex === activeCanvasIndex &&
-            (!s.temporal || (temporal?.start === s.temporal.start && temporal?.end === s.temporal.end));
+            (!s.temporal || (temporal?.start === s.temporal.start && temporal?.end === s.temporal.end)) &&
+            (!s.xywh || regionMatches(s.xywh));
           const padLeft = 10 + depth * 14;
           const childHtml = s.children?.length ? renderNodes(s.children, depth + 1) : '';
           return `
@@ -760,7 +806,7 @@ export class SidebarPanel {
               style="padding-left: ${padLeft}px;"
               class="w-full text-left pr-2.5 py-2 rounded-md transition flex items-center justify-between gap-2 ${
                 isCurrent
-                  ? 'bg-purple-600 text-white font-semibold'
+                  ? `bg-purple-600 text-white font-semibold${regionMatches(s.xywh) ? ' border-2 border-amber-500' : ''}`
                   : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
               }"
             >
@@ -775,8 +821,13 @@ export class SidebarPanel {
               <button type="button" data-canvas-index="${target.canvasIndex}"
                 ${target.temporal ? `data-time-start="${target.temporal.start}" data-time-end="${target.temporal.end ?? ''}"` : ''}
                 ${target.xywh ? `data-xywh="${target.xywh.join(',')}"` : ''}
+                ${regionMatches(target.xywh) && target.canvasIndex === activeCanvasIndex ? 'aria-current="true"' : ''}
                 style="padding-left: ${padLeft + 14}px"
-                class="w-full rounded-md py-1 pr-2.5 text-left text-xs text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
+                class="w-full rounded-md py-1 pr-2.5 text-left text-xs ${
+                  regionMatches(target.xywh) && target.canvasIndex === activeCanvasIndex
+                    ? 'border-2 border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold'
+                    : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
+                }">
                 ↳ Part ${targetIndex + 1} · p.${target.canvasIndex + 1}
               </button>`).join('') : ''}`;
         })
@@ -820,12 +871,14 @@ export class SidebarPanel {
           <div class="flex items-center justify-between gap-2">
             <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20">${escapeHtml(a.motivation)}</span>
             ${a.temporal ? `<button type="button" data-anno-focus="${idx}" class="text-[10px] font-mono text-purple-600 dark:text-purple-400 hover:underline">${escapeHtml(t('annotations.goToTime', { time: formatTime(a.temporal.start) }))}</button>`
-              : a.xywh || a.polygon ? `<button type="button" data-anno-focus="${idx}" class="text-[10px] font-mono text-purple-600 dark:text-purple-400 hover:underline">${escapeHtml(this.t('sidebar.zoomRegion'))} &rarr;</button>` : ''}
+              : a.xywh || a.polygon ? `<button type="button" data-anno-focus="${idx}" class="text-[10px] font-mono text-purple-600 dark:text-purple-400 hover:underline">${escapeHtml(a.layerId ? this.t('curtain.showAnnotationLayer') : this.t('sidebar.zoomRegion'))} &rarr;</button>` : ''}
           </div>
           ${a.imageUrl ? `<img src="${escapeHtml(a.imageUrl)}" alt="${escapeHtml(a.text || 'Annotation image')}" class="max-h-64 w-full rounded object-contain">` : ''}
           ${a.externalLink ? `<a href="${escapeHtml(a.externalLink)}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-semibold text-purple-600 dark:text-purple-400 underline">Open external resource ↗</a>` : ''}
           ${a.manifestLink ? `<a href="${escapeHtml(a.manifestLink)}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-semibold text-purple-600 dark:text-purple-400 underline">Open containing manifest ↗</a>` : ''}
           ${a.text ? `<div class="text-slate-800 dark:text-slate-200 leading-relaxed">${sanitizeHtml(a.text, this.htmlSanitization)}</div>` : ''}
+          ${a.layerId ? `<button type="button" data-action="show-base-layer" class="text-[10px] font-semibold text-purple-600 dark:text-purple-400 underline">${escapeHtml(this.t('curtain.showBaseLayer'))}</button>` : ''}
+          ${a.geographicRegion ? `<button type="button" data-anno-focus="${idx}" class="text-[10px] font-semibold text-green-700 dark:text-green-400 underline">Show map region on image</button>` : ''}
           ${a.linkTarget ? `<button type="button" data-anno-focus="${idx}" class="text-[10px] font-semibold text-purple-600 dark:text-purple-400 underline">Open linked canvas →</button>` : ''}
         </div>`;
     };

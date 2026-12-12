@@ -16,7 +16,11 @@ test('copies and restores a zoomed, rotated view and language', async ({ page, c
     })),
   };
   await page.route(manifestUrl, (route) => route.fulfill({ json: manifest }));
-  await page.goto('/e2e/permalink-fixture.html?unrelated=keep#anchor');
+  const params = new URLSearchParams({
+    unrelated: 'keep',
+    'iiif-content': JSON.stringify({ type: 'Manifest', id: manifestUrl }),
+  });
+  await page.goto(`/e2e/permalink-fixture.html?${params}#anchor`);
   await expect.poll(() => page.evaluate(() => window.viewer?.osdController.awaitingImage)).toBe(false);
   await page.evaluate(() => window.viewer.goToCanvas(1));
   await expect.poll(() => page.evaluate(() => window.viewer.osdController.awaitingImage)).toBe(false);
@@ -39,6 +43,7 @@ test('copies and restores a zoomed, rotated view and language', async ({ page, c
   expect(url.searchParams.get('iiif-canvas')).toBe('1');
   expect(url.searchParams.get('iiif-lang')).toBe('fr');
   expect(url.searchParams.get('unrelated')).toBe('keep');
+  expect(url.searchParams.has('iiif-content')).toBe(false);
   expect(url.hash).toBe('#anchor');
   await page.goto(link);
   await expect.poll(() => page.evaluate(() => window.viewer?.osdController.awaitingImage)).toBe(false);

@@ -45,4 +45,16 @@ describe('IIIF Content State', () => {
       xywh: null,
     }]);
   });
+
+  it('normalizes a Collection target as a browsable resource', () => {
+    expect(normalizeContentState({
+      type: 'Collection',
+      id: 'https://example.test/newspaper-title.json',
+      items: [],
+    })).toEqual([{
+      manifestUrl: 'https://example.test/newspaper-title.json',
+      canvasId: null,
+      xywh: null,
+    }]);
+  });
 });

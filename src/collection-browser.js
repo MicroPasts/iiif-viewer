@@ -10,6 +10,7 @@ export class CollectionBrowser {
     this.onNavigate = onNavigate;
     this.timelineEnabled = timeline;
     this.t = translate || createTranslator('en');
+    this.toggleButton.title = this.t('viewer.collections');
     this.path = [];
     this.error = '';
     this.host.addEventListener('click', (event) => {
@@ -29,11 +30,13 @@ export class CollectionBrowser {
 
   setTranslator(t) {
     this.t = t;
+    this.toggleButton.title = t('viewer.collections');
   }
 
   setOpen(open) {
     this.host.hidden = !open;
     this.toggleButton.setAttribute('aria-expanded', String(open));
+    this.toggleButton.title = this.t('viewer.collections');
     if (!open && this.host.contains(this.wrapper.getRootNode().activeElement)) this.toggleButton.focus();
   }
 

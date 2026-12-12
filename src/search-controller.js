@@ -5,6 +5,38 @@ function searchText(value) {
   return getPlainText(value).replace(/\s+/g, ' ').trim();
 }
 
+export function parseVttCues(vttText) {
+  const text = String(vttText || '').replace(/\r\n?/g, '\n');
+  const cues = [];
+  const blocks = text.split(/\n{2,}/);
+  for (const block of blocks) {
+    const lines = block.split('\n').map((line) => line.trim()).filter(Boolean);
+    if (!lines.length) continue;
+    const timingIndex = lines.findIndex((line) =>
+      /^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{3}\s+-->\s+(?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{3}/.test(line));
+    if (timingIndex < 0) continue;
+    const timing = lines[timingIndex].match(
+      /^\s*((?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{3})\s+-->\s+((?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{3})/
+    );
+    if (!timing) continue;
+    const toSeconds = (value) => {
+      const match = value.match(/^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[.,](\d{3})$/);
+      if (!match) return null;
+      const hours = match[1] ? Number(match[1]) : 0;
+      return hours * 3600 + Number(match[2]) * 60 + Number(match[3]) + Number(match[4]) / 1000;
+    };
+    const start = toSeconds(timing[1]);
+    const end = toSeconds(timing[2]);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+    cues.push({
+      start,
+      end,
+      text: lines.slice(timingIndex + 1).join(' ').replace(/<[^>]+>/g, '').trim(),
+    });
+  }
+  return cues;
+}
+
 export function findSearchService(rawManifest) {
   if (!rawManifest || typeof rawManifest !== 'object') return null;
   const services = Array.isArray(rawManifest.service)
@@ -54,16 +86,31 @@ export class ManifestSearchController {
     const q = String(query || '').trim();
     if (!q) return [];
 
+    const vttHits = await this.searchVtt(q, parsedManifest, signal);
+    if (vttHits.length) return vttHits;
     if (this.searchService?.id) {
       try {
-        return await this.searchRemote(q, parsedManifest, signal);
+        const remoteHits = await this.searchRemote(q, parsedManifest, signal);
+        const ids = new Set(remoteHits.map((hit) =>
+          `${hit.canvasIndex}:${hit.temporal?.start}:${hit.text}`));
+        for (const hit of vttHits) {
+          const key = `${hit.canvasIndex}:${hit.temporal?.start}:${hit.text}`;
+          if (!ids.has(key)) remoteHits.push(hit);
+        }
+        return remoteHits;
       } catch (err) {
         if (err.name === 'AbortError') throw err;
         // Fall back to local manifest search if remote search endpoint fails
       }
     }
 
-    return this.searchLocal(q, parsedManifest);
+    const localHits = this.searchLocal(q, parsedManifest);
+    const ids = new Set(localHits.map((hit) => `${hit.canvasIndex}:${hit.temporal?.start}:${hit.text}`));
+    for (const hit of vttHits) {
+      const key = `${hit.canvasIndex}:${hit.temporal?.start}:${hit.text}`;
+      if (!ids.has(key)) localHits.push(hit);
+    }
+    return localHits;
   }
 
   async searchRemote(query, parsedManifest, externalSignal) {
@@ -133,6 +180,41 @@ export class ManifestSearchController {
     });
   }
 
+  async searchVtt(query, parsedManifest, externalSignal) {
+    const needle = String(query || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!needle || !parsedManifest) return [];
+    const hits = [];
+    const controller = new AbortController();
+    if (externalSignal) externalSignal.addEventListener('abort', () => controller.abort(), { once: true });
+    for (const canvas of parsedManifest.canvases || []) {
+      const tracks = canvas.media?.tracks || [];
+      for (const track of tracks) {
+        if (!/^text\/vtt(?:;|$)/i.test(track.format || 'text/vtt')) continue;
+        try {
+          const resolved = this.resolveUrl(track.url, 'annotation');
+          const response = await fetch(resolved, { ...this.fetchOptions, signal: controller.signal });
+          if (!response.ok) continue;
+          const cues = parseVttCues(await response.text());
+          for (const cue of cues) {
+            if (!cue.text.toLowerCase().includes(needle)) continue;
+            hits.push({
+              id: `${canvas.id}-vtt-${cue.start}-${cue.end}`,
+              canvasIndex: canvas.index,
+              canvasLabel: canvas.label,
+              text: cue.text.slice(0, 180),
+              xywh: null,
+              temporal: { start: cue.start, end: cue.end },
+              source: 'vtt',
+            });
+          }
+        } catch (err) {
+          if (err.name === 'AbortError') throw err;
+        }
+      }
+    }
+    return hits;
+  }
+
   searchLocal(query, parsedManifest) {
     if (!parsedManifest) return [];
     const needle = query.replace(/\s+/g, ' ').trim().toLowerCase();
@@ -187,6 +269,7 @@ export class ManifestSearchController {
           source: 'local',
         });
       }
+
 
       if ((labelMatch || metaMatch) && annoMatches.length === 0) {
         const snippet = metaMatch

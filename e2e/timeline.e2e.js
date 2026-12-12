@@ -52,7 +52,28 @@ test('demo opens the cookbook-shaped collection timeline', async ({ page }) => {
         { type: 'Manifest', id: 'https://example.test/1986', label: { en: ['1986 map'] }, navDate: '1986-01-01T00:00:00Z' },
       ],
     } }));
+  await page.route('https://example.test/1986', (route) => route.fulfill({
+    headers: { 'Access-Control-Allow-Origin': '*' },
+    json: { type: 'Manifest', id: 'https://example.test/1986', label: { en: ['1986 map'] }, navDate: '1986-01-01T00:00:00Z', items: [{
+      type: 'Canvas', id: 'https://example.test/1986/canvas', label: { en: ['1986 canvas'] },
+      width: 1, height: 1,
+      items: [{ type: 'AnnotationPage', items: [{ type: 'Annotation', motivation: 'painting',
+        target: 'https://example.test/1986/canvas', body: { type: 'Image', id: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' } }] }],
+    }] },
+  }));
+  await page.route('https://example.test/1987', (route) => route.fulfill({
+    headers: { 'Access-Control-Allow-Origin': '*' },
+    json: { type: 'Manifest', id: 'https://example.test/1987', label: { en: ['1987 map'] }, navDate: '1987-01-01T00:00:00Z', items: [{
+      type: 'Canvas', id: 'https://example.test/1987/canvas', label: { en: ['1987 canvas'] },
+      width: 1, height: 1,
+      items: [{ type: 'AnnotationPage', items: [{ type: 'Annotation', motivation: 'painting',
+        target: 'https://example.test/1987/canvas', body: { type: 'Image', id: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' } }] }],
+    }] },
+  }));
   await page.goto('/examples.html?example=example-timeline');
+  await expect(page.locator('#example-timeline [data-el="manifest-title"]')).toContainText('1986 map');
+  await expect(page.locator('#example-timeline [data-action="toggle-collection"]')).toBeVisible();
+  await expect(page.locator('#example-timeline [data-el="collection-browser"]')).toBeVisible();
   const timeline = page.locator('#example-timeline').getByRole('region', { name: 'Collection timeline' });
   await expect(timeline.locator('button')).toHaveText(['1986-01-01T00:00:00Z1986 map', '1987-01-01T00:00:00Z1987 map']);
 });

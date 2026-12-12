@@ -115,6 +115,31 @@ describe('IIIF viewer', () => {
     expect(viewer.state.manifest.metadata[0]).toMatchObject({ label: 'Sujet', value: 'Mère de Whistler' });
   });
 
+  it('builds paged spreads and keeps non-paged canvases alone', async () => {
+    viewer = new IIIFViewer(container);
+    await viewer.setManifest({
+      type: 'Manifest', id: 'foldouts', behavior: ['paged'], viewingDirection: 'left-to-right',
+      items: [
+        { type: 'Canvas', id: 'cover', label: { en: ['Front cover'] }, items: [] },
+        { type: 'Canvas', id: 'inside', label: { en: ['Inside front cover'] }, items: [] },
+        { type: 'Canvas', id: 'folded', label: { en: ['Foldout, folded'] }, items: [] },
+        { type: 'Canvas', id: 'unfolded', behavior: ['non-paged'], label: { en: ['Foldout, unfolded'] }, items: [] },
+        { type: 'Canvas', id: 'recto', label: { en: ['Foldout, recto'] }, items: [] },
+        { type: 'Canvas', id: 'title', label: { en: ['Title page'] }, items: [] },
+        { type: 'Canvas', id: 'back-title', label: { en: ['Back of title page'] }, items: [] },
+        { type: 'Canvas', id: 'inside-back', label: { en: ['Inside back cover'] }, items: [] },
+        { type: 'Canvas', id: 'back', label: { en: ['Back cover'] }, items: [] },
+      ],
+    });
+
+    expect(viewer.pagedSpreads()).toEqual([
+      [0], [1, 2], [3], [4, 5], [6, 7], [8],
+    ]);
+    expect(viewer.adjacentCanvas(1)).toBe(1);
+    await viewer.goToCanvas(1);
+    expect(viewer.adjacentCanvas(1)).toBe(3);
+  });
+
   it('honors manifest start unless an explicit canvas is configured and reverses RTL navigation', async () => {
     viewer = new IIIFViewer(container);
     await viewer.setManifest({
@@ -171,6 +196,22 @@ describe('IIIF viewer', () => {
     expect(image).not.toBeNull();
   });
 
+  it('resolves manifest thumbnail URLs through assetProxyUrl', async () => {
+    viewer = new IIIFViewer(container, {
+      manifestThumbnail: true,
+      showSidebar: true,
+      assetProxyUrl: '/asset/',
+    });
+    await viewer.setManifest({
+      type: 'Manifest',
+      thumbnail: [{ id: 'https://example.test/thumb.jpg', type: 'Image' }],
+      items: [{ type: 'Canvas', id: 'canvas', items: [] }],
+    });
+    const image = viewer.wrapper.querySelector(
+      `[data-el="sidebar-content"] img[src="/asset/${encodeURIComponent('https://example.test/thumb.jpg')}"]`);
+    expect(image).not.toBeNull();
+  });
+
   it('follows Annotation Collection first and next pages', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce({ ok: true, json: async () => ({ type: 'AnnotationCollection', first: 'page-1' }) })
@@ -184,6 +225,42 @@ describe('IIIF viewer', () => {
     const result = await viewer.fetchAnnotationCollection('https://example.test/collection.json');
     expect(result.list).toHaveLength(2);
     expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('loads only the referenced Annotation Page for each canvas', async () => {
+    const fetch = vi.fn(async (url) => ({
+      ok: true,
+      json: async () => url.includes('p1')
+        ? { type: 'AnnotationPage', items: [
+            { id: 'p1-note', body: { value: 'Page one' }, target: 'https://example.test/canvas/p1#xywh=1,2,3,4',
+              motivation: 'tagging' },
+          ], next: 'p2.json' }
+        : { type: 'AnnotationPage', items: [
+            { id: 'p2-note', body: { value: 'Page two' }, target: 'https://example.test/canvas/p2#xywh=5,6,7,8',
+              motivation: 'tagging' },
+          ] },
+    }));
+    vi.stubGlobal('fetch', fetch);
+    viewer = new IIIFViewer(container);
+    const manifest = {
+      type: 'Manifest',
+      items: [
+        { type: 'Canvas', id: 'https://example.test/canvas/p1', width: 100, height: 100,
+          items: [{ items: [{ motivation: 'painting', body: { type: 'Image', id: 'p1.jpg' } }] }],
+          annotations: [{ id: 'p1.json', type: 'AnnotationPage',
+            partOf: [{ id: 'collection.json', type: 'AnnotationCollection', label: { en: ['Layout'] } }] }] },
+        { type: 'Canvas', id: 'https://example.test/canvas/p2', width: 100, height: 100,
+          items: [{ items: [{ motivation: 'painting', body: { type: 'Image', id: 'p2.jpg' } }] }],
+          annotations: [{ id: 'p2.json', type: 'AnnotationPage',
+            partOf: [{ id: 'collection.json', type: 'AnnotationCollection', label: { en: ['Layout'] } }] }] },
+      ],
+    };
+    await viewer.setManifest(manifest);
+    await vi.waitFor(() => expect(viewer.state.manifest.canvases[0].annotations).toHaveLength(1));
+    expect(viewer.state.manifest.canvases[0].annotations[0].text).toBe('Page one');
+    await viewer.goToCanvas(1);
+    await vi.waitFor(() => expect(viewer.state.manifest.canvases[1].annotations).toHaveLength(1));
+    expect(viewer.state.manifest.canvases[1].annotations[0].text).toBe('Page two');
   });
 
   it('opens the first manifest in a collection and exposes collection members in metadata', async () => {
@@ -210,7 +287,8 @@ describe('IIIF viewer', () => {
 
   it('loads media transcripts into the Info panel only when enabled', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true, text: async () => 'Transcript body',
+      ok: true, headers: new Headers({ 'content-type': 'text/plain' }),
+      arrayBuffer: async () => new TextEncoder().encode('Transcript body').buffer,
     }));
     viewer = new IIIFViewer(container, { transcripts: true, showSidebar: true });
     await viewer.setManifest({
@@ -224,6 +302,7 @@ describe('IIIF viewer', () => {
 
     await vi.waitFor(() => expect(viewer.wrapper.querySelector('.iiif-sidebar-transcript')).not.toBeNull());
     expect(viewer.wrapper.querySelector('.iiif-sidebar-transcript').textContent).toContain('Transcript body');
+    expect(viewer.wrapper.querySelector('[data-transcript-url="transcript.txt"]').textContent).toBe('Download text');
   });
 
   it('keeps linking annotations off the image overlay while retaining direct navigation', async () => {
@@ -414,6 +493,8 @@ describe('IIIF viewer', () => {
     const features = getFeatures();
     expect(features).toHaveLength(3);
     expect(viewer.state.manifest.canvases[0].annotations).toEqual([]);
+    viewer.sidebar.setTab('annotations');
+    expect(viewer.wrapper.querySelector('[data-tab="annotations"]').textContent).toMatch(/^Notes \(\d+\)$/);
     expect(features[1].properties).toMatchObject({ _scope: 'annotation', _annotationId: 'geo', _canvasIndex: 0, _focusRegion: [920, 3600, 1510, 3000] });
     mocks.osd.awaitingImage = true;
     viewer.selectLocation(features[1], true);
@@ -545,19 +626,19 @@ describe('IIIF viewer', () => {
       { type: 'Manifest', id: 'second', label: { en: ['Second'] }, navDate: '1990-01-01T00:00:00Z' },
     ] });
     expect(fetch).toHaveBeenCalledOnce();
-    expect(fetch.mock.calls[0][0]).toBe('/proxy?url=https%3A%2F%2Fexample.test%2Fseries%2Ffirst');
+    expect(fetch.mock.calls[0][0]).toBe('/proxy?url=https%3A%2F%2Fexample.test%2Fseries%2Fsecond');
     expect(fetch.mock.calls[0][1].credentials).toBe('include');
     expect(viewer.state.canvasIndex).toBe(0);
     expect(onManifestLoad).toHaveBeenCalledOnce();
     expect(onCanvasChange).toHaveBeenCalledWith(expect.objectContaining({ id: manifest.items[0].id }), 0);
     const root = container.shadowRoot;
-    expect(root.querySelector('[data-el="collection-browser"]').hidden).toBe(true);
+    expect(root.querySelector('[data-el="collection-browser"]').hidden).toBe(false);
     const toggle = root.querySelector('[data-action="toggle-timeline"]');
     expect(toggle.hidden).toBe(false);
     expect(root.querySelector('[data-el="timeline-overlay"]').hidden).toBe(true);
     toggle.click();
     const slider = root.querySelector('[data-el="collection-timeline"] input');
-    expect(slider.getAttribute('aria-valuetext')).toContain('First');
+    expect(slider.getAttribute('aria-valuetext')).toContain('Second');
     slider.value = '0';
     slider.dispatchEvent(new Event('input'));
     expect(fetch).toHaveBeenCalledOnce();
@@ -721,6 +802,29 @@ describe('IIIF viewer', () => {
     expect(viewer.shadowRoot.querySelector('[data-action="toggle-collection"]').hidden).toBe(true);
   });
 
+  it('keeps dated newspaper title collections in the browser instead of auto-opening an issue', async () => {
+    const title = {
+      type: 'Collection',
+      id: 'https://example.test/newspaper_title-collection.json',
+      label: { de: ['Berliner Tageblatt'] },
+      items: [
+        { type: 'Manifest', id: 'https://example.test/issue-1.json',
+          label: { de: ['1925-02-16'] }, navDate: '1925-02-16T00:00:00Z' },
+        { type: 'Manifest', id: 'https://example.test/issue-2.json',
+          label: { de: ['1925-03-13'] }, navDate: '1925-03-13T00:00:00Z' },
+      ],
+    };
+    vi.stubGlobal('fetch', vi.fn());
+    viewer = new IIIFViewer(container, { manifest: title, timeline: true });
+
+    const browser = viewer.shadowRoot.querySelector('[data-el="collection-browser"]');
+    expect(browser.hidden).toBe(false);
+    expect(viewer.state.manifest).toBeNull();
+    expect([...browser.querySelectorAll('[data-collection-item]')]).toHaveLength(2);
+    expect(browser.textContent).toContain('1925-02-16');
+    expect(browser.textContent).toContain('1925-03-13');
+  });
+
   it('reports member errors in the browser and leaves the path intact', async () => {
     viewer = new IIIFViewer(container, { manifest: { type: 'Collection', label: 'Root',
       items: [{ type: 'Manifest', label: 'Missing' }] } });
@@ -751,6 +855,29 @@ describe('IIIF viewer', () => {
     await vi.waitFor(() => expect(viewer.state.manifest?.label).toBe('Livre'));
     await Promise.resolve();
     expect(viewer.shadowRoot.querySelector('[data-el="error-box"]').textContent).toBe('');
+  });
+
+  it('falls back to a shadow-root stylesheet link when annotation CSS cannot be fetched', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    viewer = new IIIFViewer(container, { manifest: {
+      type: 'Manifest',
+      items: [{
+        type: 'Canvas', id: 'canvas', items: [],
+        annotations: [{ items: [{
+          id: 'annotation',
+          motivation: 'commenting',
+          stylesheet: 'https://iiif.io/api/cookbook/recipe/0045-css/style.css',
+          body: { type: 'SpecificResource', styleClass: 'author1note',
+            source: { type: 'TextualBody', value: 'Styled note' } },
+          target: { type: 'SpecificResource', source: 'canvas',
+            styleClass: 'author1highlight',
+            selector: { type: 'FragmentSelector', value: 'xywh=1,2,3,4' } },
+        }] }],
+      }],
+    } });
+    await vi.waitFor(() => expect(viewer.shadowRoot.querySelector(
+      'link[data-annotation-style="https://iiif.io/api/cookbook/recipe/0045-css/style.css"]'
+    )).not.toBeNull());
   });
 
   it('encapsulates styles and supports host theme variables without adding global styles', () => {
@@ -942,6 +1069,38 @@ describe('IIIF viewer', () => {
     });
     viewer.shadowRoot.querySelector('[data-tab="structures"]').click();
     expect(viewer.shadowRoot.querySelector('[data-el="sidebar-content"]').textContent).toContain('Chapitre');
+  });
+
+  it('highlights the selected newspaper article region in Index and on the image', async () => {
+    viewer = new IIIFViewer(container, {
+      manifest: {
+        ...manifest,
+        structures: [{
+          id: 'article', type: 'Range', label: { en: ['Front page article'] },
+          items: [
+            { type: 'Canvas', id: 'https://example.test/canvas/0', type: 'SpecificResource',
+              source: 'https://example.test/canvas/0',
+              selector: { type: 'FragmentSelector', value: 'xywh=10,20,300,400' } },
+            { type: 'Canvas', id: 'https://example.test/canvas/1', type: 'SpecificResource',
+              source: 'https://example.test/canvas/1',
+              selector: { type: 'FragmentSelector', value: 'xywh=50,60,200,250' } },
+          ],
+        }],
+      },
+      showSidebar: true,
+    });
+
+    viewer.shadowRoot.querySelector('[data-tab="structures"]').click();
+    const target = [...viewer.shadowRoot.querySelectorAll('[data-xywh="10,20,300,400"]')]
+      .find((button) => button.textContent.includes('Front page article'));
+    if (target) target.click();
+    else viewer.shadowRoot.querySelector('[data-xywh="10,20,300,400"]').click();
+    await Promise.resolve();
+
+    expect(viewer.activeStructureRegion).toEqual({ canvasIndex: 0, xywh: [10, 20, 300, 400] });
+    const selected = viewer.shadowRoot.querySelector('[data-xywh="10,20,300,400"][aria-current="true"]');
+    expect(selected).not.toBeNull();
+    expect(selected.className).toContain('amber');
   });
 
   it.each([

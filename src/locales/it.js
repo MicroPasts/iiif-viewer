@@ -1,5 +1,6 @@
 import { en } from './en.js';
 export const it = { ...en,
+  'sidebar.downloadText':'Scarica testo','sidebar.downloadTextFailed':'Impossibile scaricare il testo: {error}',
   'viewer.brand':'Visualizzatore IIIF','viewer.language':'Lingua','viewer.selectLanguage':'Seleziona la lingua','viewer.load':'Carica',
   'viewer.zoomIn':'Ingrandisci','viewer.zoomOut':'Riduci','viewer.reset':'Reimposta','viewer.rotate':'Ruota immagine di 90 gradi',
   'viewer.filters':'Filtri','viewer.image':'Immagine','viewer.map':'Mappa','viewer.compare':'Confronta',
@@ -34,4 +35,6 @@ export const it = { ...en,
   'curtain.show':'Mostra','curtain.hide':'Nascondi','curtain.showLayer':'Mostra {label}','curtain.hideLayer':'Nascondi {label}',
   'curtain.up':'Su','curtain.moveUp':'Sposta {label} in alto','curtain.reveal':'Rivela','curtain.revealLayer':'Rivela {label}',
   'curtain.layerAnnotations':'Questo livello contiene {count} annotazioni',
+  'curtain.showAnnotationLayer':'Mostra livello annotato',
+  'curtain.showBaseLayer':'Mostra immagine di base',
 };

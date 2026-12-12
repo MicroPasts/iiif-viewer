@@ -34,6 +34,7 @@ export class NavPlaceMap {
     fullSize = false,
     onSelectCanvas = null,
     onSelectFeature = null,
+    onInitialFeature = null,
   } = {}) {
     this.container = container;
     this.featureCollection = featureCollection;
@@ -41,6 +42,7 @@ export class NavPlaceMap {
     this.baseMaps = Array.isArray(baseMaps) ? baseMaps : [];
     this.onSelectCanvas = onSelectCanvas;
     this.onSelectFeature = onSelectFeature;
+    this.onInitialFeature = onInitialFeature;
     this.raster = raster;
     this.georeferences = georeferences;
     this.fullSize = Boolean(fullSize);
@@ -151,6 +153,12 @@ export class NavPlaceMap {
           this.host.dataset.gcpRenderedCount = String(
             this.map.queryRenderedFeatures(undefined, { layers: ['navplace-points'] }).length
           );
+          if (!this.initialFeatureSelected) {
+            this.initialFeatureSelected = true;
+            const feature = this.featureCollection?.features?.find((entry) =>
+              entry.properties?._scope === 'annotation');
+            if (feature) this.onInitialFeature?.(feature);
+          }
         });
       }
     };

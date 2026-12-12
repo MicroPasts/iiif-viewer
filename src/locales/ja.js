@@ -1,5 +1,6 @@
 import { en } from './en.js';
 export const ja = { ...en,
+  'sidebar.downloadText':'テキストをダウンロード','sidebar.downloadTextFailed':'テキストをダウンロードできませんでした: {error}',
   'viewer.brand':'IIIF ビューア','viewer.language':'言語','viewer.selectLanguage':'言語を選択','viewer.load':'読み込み',
   'viewer.manifestUrl':'IIIF マニフェスト URL','viewer.zoomIn':'拡大','viewer.zoomOut':'縮小','viewer.reset':'リセット',
   'viewer.rotate':'画像を90度回転','viewer.filters':'フィルター','viewer.image':'画像','viewer.map':'地図',
@@ -34,4 +35,6 @@ export const ja = { ...en,
   'curtain.show':'表示','curtain.hide':'非表示','curtain.showLayer':'{label}を表示','curtain.hideLayer':'{label}を非表示',
   'curtain.up':'上へ','curtain.moveUp':'{label}を上へ','curtain.reveal':'表示範囲','curtain.revealLayer':'{label}の表示範囲',
   'curtain.layerAnnotations':'このレイヤーには{count}件の注釈があります',
+  'curtain.showAnnotationLayer':'注釈レイヤーを表示',
+  'curtain.showBaseLayer':'基本画像を表示',
 };

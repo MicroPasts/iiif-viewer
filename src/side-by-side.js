@@ -359,6 +359,7 @@ export class SideBySide {
         const displayed = replacement ? { ...item, media: { ...item.media, ...replacement } } : item;
         this.media = new MediaStage(media, displayed, (url, type) => this.viewer.resolveUrl(url, type), {
           credentials,
+          locale: this.viewer.state.language,
           onError: () => {
             if (replacement || generation !== this.generation) return;
             inspectMediaFailure(this.mediaAuth, item, () => this.renderCanvas(item, focusRegion, exactRegion, temporal))

@@ -46,6 +46,7 @@ export default defineConfig(({ mode }) => {
           onwarn: ignoreUpstreamZodAnnotationWarnings,
           input: {
             index: resolve(__dirname, 'index.html'),
+            beta: resolve(__dirname, 'beta.html'),
             examples: resolve(__dirname, 'examples.html'),
             'shadow-demo': resolve(__dirname, 'shadow-demo.html'),
             'auth-demo': resolve(__dirname, 'auth-demo.html'),

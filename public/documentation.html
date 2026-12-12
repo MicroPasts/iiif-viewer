@@ -1030,7 +1030,7 @@ registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' 
               <tr><td>29. Metadata on resources</td><td>Compliant</td><td>Manifest and current-canvas metadata are displayed together in the information panel.</td></tr>
               <tr><td>30–32. Volumes and collections</td><td>Compliant</td><td>Nested Presentation 2/3 collections and volume manifests are browsable. Multi-part collections open their first manifest automatically and retain a Collections section in Info.</td></tr>
               <tr><td>33–36. Choices, foldouts, and composition</td><td>Compliant</td><td>Choice selectors, non-paged foldout markers, nested ranges, and positioned compositions are supported.</td></tr>
-              <tr><td>40–45. Rotation and annotation CSS</td><td>Compliant</td><td>Image API rotation selectors generate rotated service requests, and external annotation CSS is loaded through a scoped sanitiser.</td></tr>
+              <tr><td>40–45. Rotation and annotation CSS</td><td>Compliant</td><td>Image API rotation selectors generate rotated service requests, and external annotation CSS is applied to Notes and targets. Sanitized fetches are scoped in the Shadow DOM; cross-origin stylesheet links provide a fallback where CORS blocks text fetches.</td></tr>
               <tr><td>46–47. Rendering and homepage</td><td>Compliant</td><td>Homepage links and alternative <code>rendering</code> resources are displayed, including format labels.</td></tr>
               <tr><td>53. Structured metadata link</td><td>Compliant</td><td><code>seeAlso</code> resources are linked from metadata.</td></tr>
               <tr><td>57. Presentation 2 and 3 at one URL</td><td>Compliant</td><td>The viewer parses Presentation 2 and 3; the publisher remains responsible for content negotiation.</td></tr>
@@ -1112,7 +1112,7 @@ registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' 
               <tr><td><code>inspector</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the IIIF JSON inspector drawer for manifests and the current canvas or scene.</td></tr>
               <tr><td><code>timeline</code></td><td><code>boolean | 'scrubber'</code></td><td><code>false</code></td><td>Enable chronological collection-member navigation and a primary-canvas timeline; <code>true</code> uses a drawer, <code>'scrubber'</code> a bottom pane.</td></tr>
               <tr><td><code>imageDownload</code></td><td><code>boolean | object</code></td><td><code>false</code></td><td>Enable full-canvas image downloads; optionally configure sizes, limits, and full-resolution access.</td></tr>
-              <tr><td><code>transcripts</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Fetch plain-text media <code>rendering</code> resources and show them as collapsible sections in the Info panel.</td></tr>
+              <tr><td><code>transcripts</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Fetch plain-text media <code>rendering</code> resources and show them as collapsible sections in the Info panel. Plain-text renderings can be downloaded from Info even when this option is disabled.</td></tr>
               <tr><td><code>onAuthChange</code></td><td><code>function</code></td><td><code>null</code></td><td>Called with <code>{ status, resourceType, service, error }</code> for manifest, image, and media access changes in either pane. <code>status</code> is <code>'unauthorized'</code>, <code>'forbidden'</code>, <code>'authorized'</code>, or <code>'error'</code>; tokens are not included.</td></tr>
               <tr><td><code>onLocaleChange</code></td><td><code>function</code></td><td><code>null</code></td><td>Called with the normalized locale after <code>setLocale()</code> or a toolbar language selection.</td></tr>
               <tr><td><code>onSelectScene</code></td><td><code>function</code></td><td><code>null</code></td><td>Optional callback <code>(container, sceneData, meta) =&gt; instance</code> for custom 3D scene rendering. Receives normalized <code>sceneData</code> (<code>modelUrl</code> resolved through proxy routing, <code>format</code>, <code>transforms</code>, <code>thumbnail</code>) and <code>{ theme, title, locale }</code>. Returned instance may implement <code>destroy()</code>, <code>setTheme(theme)</code>, <code>setLocale(locale)</code>, and <code>handleResize()</code>.</td></tr>
@@ -1124,6 +1124,8 @@ registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' 
           </table>
         </div>
       </section>
+
+      <p>Plain-text transcript previews and downloads honor the response charset (or the manifest rendering's <code>format</code> charset). Without a declared charset, UTF-8 is tried first, then Windows-1252 for legacy text files. Downloaded transcripts are saved as UTF-8.</p>
 
       <!-- INSTANCE METHODS -->
       <section id="methods" data-searchable>
@@ -1320,6 +1322,6 @@ npm run test:e2e     # Run Playwright browser tests</code></pre>
     sections.forEach((sec) => observer.observe(sec));
   </script>
   <script type="module" src="./documentation-mermaid.js"></script>
-  <!-- Synced from README.md on 2026-12-11T12:57:42.327Z -->
+  <!-- Synced from README.md on 2026-12-12T21:51:43.234Z -->
 </body>
 </html>

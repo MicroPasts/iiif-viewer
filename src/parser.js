@@ -450,6 +450,17 @@ function normalizePaintedContent(canvas, preferredLang) {
           }]
           : [];
       }
+      if (entry.type === 'Video' || entry.type === 'Audio' || entry.type === 'Sound' ||
+          /^(video|audio)\//i.test(entry.format || '')) {
+        return [{
+          type: entry.type === 'Audio' || entry.type === 'Sound' || /^audio\//i.test(entry.format || '') ? 'audio' : 'video',
+          url: entry.id || entry['@id'] || null,
+          format: entry.format || '',
+          temporal,
+          xywh,
+          painted: true,
+        }];
+      }
       return [];
     });
   });
@@ -510,17 +521,23 @@ function normalizeMedia(canvas, preferredLang) {
   const staticImageUrl = (image) => image?.serviceUrl
     ? `${image.serviceUrl}/full/max/0/default.jpg`
     : image?.staticUrl || null;
+  const annotationTranscripts = parseTranscriptResources(canvas.annotations || [], preferredLang);
+  const canvasRenderings = (Array.isArray(canvas.rendering) ? canvas.rendering : canvas.rendering ? [canvas.rendering] : [])
+    .filter((resource) => resource?.id || resource?.['@id'])
+    .map((resource) => ({
+      id: resource.id || resource['@id'],
+      label: extractLangValue(resource.label, preferredLang) || resource.format || 'Related resource',
+      format: resource.format || '',
+    }));
+  const renderings = [...canvasRenderings];
+  for (const resource of annotationTranscripts) {
+    if (!renderings.some((item) => item.id === resource.id)) renderings.push(resource);
+  }
   return {
     type, url: body.id || body['@id'] || null, format: body.format || '',
     alternatives,
     segments: segments.length > 1 ? segments : [],
-    renderings: (Array.isArray(canvas.rendering) ? canvas.rendering : canvas.rendering ? [canvas.rendering] : [])
-      .filter((resource) => resource?.id || resource?.['@id'])
-      .map((resource) => ({
-        id: resource.id || resource['@id'],
-        label: extractLangValue(resource.label, preferredLang) || resource.format || 'Related resource',
-        format: resource.format || '',
-      })),
+    renderings,
     paintedContent,
     canvasWidth,
     canvasHeight,
@@ -562,6 +579,38 @@ export function parseCaptionTracks(pages = [], preferredLang = 'en') {
       url: track.id || track['@id'],
       label: extractLangValue(track.label, preferredLang) || 'Captions',
       language: Array.isArray(track.language) ? track.language[0] : track.language || '',
+      format: track.format || 'text/vtt',
+    }));
+}
+
+export function parseTranscriptResources(pages = [], preferredLang = 'en') {
+  const expand = (body) => {
+    if (!body) return [];
+    if (Array.isArray(body)) return body.flatMap(expand);
+    if (body.type === 'Choice') return (body.items || []).flatMap(expand);
+    if (body.type === 'SpecificResource') return expand(body.source);
+    return [body];
+  };
+  const providesTranscript = (annotation) => {
+    const provides = Array.isArray(annotation.provides) ? annotation.provides : [annotation.provides];
+    return provides.some((value) => {
+      const name = typeof value === 'string' ? value : value?.id || value?.['@id'] || value?.value;
+      return String(name || '').toLowerCase().endsWith('/transcript') ||
+        String(name || '').toLowerCase() === 'transcript';
+    });
+  };
+  return (pages || []).flatMap((page) => page.items || page.resources || [])
+    .filter((annotation) => {
+      const motivations = Array.isArray(annotation.motivation) ? annotation.motivation : [annotation.motivation];
+      return motivations.includes('supplementing') && providesTranscript(annotation);
+    })
+    .flatMap((annotation) => expand(annotation.body || annotation.resource))
+    .filter((resource) => resource.id || resource['@id'])
+    .map((resource) => ({
+      id: resource.id || resource['@id'],
+      label: extractLangValue(resource.label, preferredLang) || 'Transcript',
+      language: Array.isArray(resource.language) ? resource.language[0] : resource.language || '',
+      format: resource.format || '',
     }));
 }
 

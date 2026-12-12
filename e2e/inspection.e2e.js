@@ -134,6 +134,59 @@ test('enables measurement independently for a Presentation 2 canvas without cali
   await expect(page.locator('[data-inspect="measurement"]')).toHaveCount(0);
 });
 
+test('0326 shows a layer annotation indicator and activates its hidden X-ray layer', async ({ page }) => {
+  await page.goto('/e2e/fixture.html');
+  await page.evaluate(async () => {
+    window.viewer.setInspectionTools({ physicalRuler: false, layersCurtain: true, measurement: false });
+    const makeImage = (color) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 100;
+      const context = canvas.getContext('2d');
+      context.fillStyle = color;
+      context.fillRect(0, 0, 100, 100);
+      return canvas.toDataURL();
+    };
+    const natural = makeImage('#dc2626');
+    const xray = makeImage('#2563eb');
+    await window.viewer.setManifest({
+      type: 'Manifest', id: 'https://example.test/0326', label: { en: ['Layer annotation'] },
+      items: [{
+        type: 'Canvas', id: 'canvas', width: 100, height: 100,
+        items: [{ items: [{
+          motivation: 'painting',
+          body: { type: 'Choice', items: [
+            { type: 'Image', id: natural, label: { en: ['Natural'] } },
+            { type: 'Image', id: xray, label: { en: ['X-ray'] },
+              annotations: [{ type: 'AnnotationPage', items: [{
+                type: 'Annotation', motivation: 'tagging',
+                body: { type: 'TextualBody', value: 'A group of skulls.' },
+                target: { type: 'SpecificResource', source: 'xray-service',
+                  selector: { type: 'ImageApiSelector', region: '10,20,30,40' } },
+              }] }] },
+          ] },
+        }] }],
+      }],
+    });
+  });
+  await page.locator('[data-inspect="curtain"]').click();
+  await expect(page.locator('[data-layer-visibility="0"]')).toBeVisible();
+  await expect(page.locator('.iiif-inspection-layer-annotations')).toHaveAttribute('aria-label', 'This layer has 1 annotations');
+  await page.getByRole('tab', { name: 'Notes' }).click();
+  await expect(page.getByText('A group of skulls.')).toBeVisible();
+  await expect(page.locator('[data-active-layer-annotation="true"]')).toBeVisible();
+  await page.getByRole('button', { name: 'Show annotation layer' }).click();
+  await expect(page.locator('[data-layer-visibility="0"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-active-layer-annotation="true"]')).toBeVisible();
+  await expect(page.locator('[data-active-layer-annotation="true"]')).toHaveCSS('border-top-width', '2px');
+  await expect(page.locator('[data-active-layer-annotation="true"]')).toHaveCSS('border-top-color', 'rgb(245, 158, 11)');
+  await expect(page.locator('[data-active-layer-annotation="true"]')).toHaveCSS('background-color', 'rgba(245, 158, 11, 0.22)');
+  await page.screenshot({ path: 'test-results/0326-xray-annotation.png', fullPage: true });
+  await page.getByRole('button', { name: 'Show base image' }).click();
+  await expect(page.locator('[data-layer-visibility="0"]')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-active-layer-annotation="true"]')).toBeVisible();
+  await page.screenshot({ path: 'test-results/0326-base-restored.png', fullPage: true });
+});
+
 test('compares same-canvas layers and matching canvases, clips and resets on navigation', async ({ page }) => {
   await page.locator('[data-inspect="curtain"]').click();
   await expect(page.locator('[data-inspect="compare"] option')).toHaveCount(2);

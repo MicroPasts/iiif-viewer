@@ -39,6 +39,11 @@ function parseTarget(target) {
 export function normalizeContentState(state) {
   const source = typeof state === 'string' ? decodeContentState(state) : state;
   if (!source || typeof source !== 'object') throw new Error('Invalid Content State.');
+  if (source.type === 'Collection' || source['@type'] === 'sc:Collection') {
+    const manifestUrl = source.id || source['@id'];
+    if (!manifestUrl) throw new Error('A Collection target is missing its id.');
+    return [{ manifestUrl, canvasId: null, xywh: null }];
+  }
   const annotation = source.type === 'Annotation' || source['@type'] === 'oa:Annotation' ? source : null;
   const targets = annotation
     ? (Array.isArray(annotation.target) ? annotation.target : [annotation.target])

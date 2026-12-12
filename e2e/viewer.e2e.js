@@ -1,5 +1,27 @@
 import { expect, test } from '@playwright/test';
 
+test('opens Recipe 202 at the manifest start canvas without flickering to canvas 1', async ({ page }) => {
+  const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+  const manifest = {
+    type: 'Manifest',
+    id: 'https://example.test/0202',
+    label: { en: ['Recipe 202'] },
+    start: { id: 'https://example.test/p2', type: 'Canvas' },
+    items: [
+      { type: 'Canvas', id: 'https://example.test/p1', label: { en: ['Blank page'] },
+        items: [{ items: [{ motivation: 'painting', body: { id: image, type: 'Image' } }] }] },
+      { type: 'Canvas', id: 'https://example.test/p2', label: { en: ['Frontispiece'] },
+        items: [{ items: [{ motivation: 'painting', body: { id: image, type: 'Image' } }] }] },
+    ],
+  };
+  await page.evaluate(async (input) => {
+    await window.viewer.setManifest(input);
+  }, manifest);
+  await expect.poll(() => page.evaluate(() => window.viewer.state.canvasIndex)).toBe(1);
+  await expect(page.locator('#viewer [data-el="manifest-title"]')).toHaveText('Recipe 202');
+  await expect(page.locator('#viewer [data-el="canvas-counter"]')).toHaveText('2 / 2');
+});
+
 test.beforeEach(async ({ page }) => {
   await page.route('https://tiles.openfreemap.org/styles/liberty', (route) =>
     route.fulfill({

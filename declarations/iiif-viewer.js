@@ -234,7 +234,7 @@
  * @property {boolean} [inspector]
  * @property {boolean | 'scrubber'} [timeline]
  * @property {boolean | ImageDownloadOptions} [imageDownload]
- * @property {boolean} [transcripts] Load plain-text media renderings into a collapsible Info-panel section.
+ * @property {boolean} [transcripts] Load plain-text media renderings into a collapsible Info-panel section. Text downloads remain available when disabled.
  * @property {string} [height]
  * @property {boolean} [showUrlInput]
  * @property {boolean} [allowManifestDrop]

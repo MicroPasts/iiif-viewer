@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 function silentWav(seconds = 8) {
   const rate = 8000;
@@ -18,6 +19,208 @@ function silentWav(seconds = 8) {
   header.writeUInt32LE(data.length, 40);
   return Buffer.concat([header, data]);
 }
+
+test('shows media-change indicators for the 0489 multimedia timeline', async ({ page }) => {
+  await page.route('**/lunchroom_manners.vtt', (route) => route.fulfill({
+    contentType: 'text/vtt',
+    body: `WEBVTT
+
+00:00:12.000 --> 00:00:16.000
+Please remain seated
+`,
+  }));
+  await page.goto('/e2e/fixture.html');
+  await page.evaluate(async () => {
+    await window.viewer.setManifest({
+      type: 'Manifest', id: 'https://example.test/multimedia', label: { en: ['Multimedia'] },
+      items: [{
+        type: 'Canvas', id: 'canvas', width: 100, height: 100, duration: 180,
+        items: [{ items: [
+          { motivation: 'painting', target: 'canvas#t=0,1',
+            body: { type: 'TextualBody', value: 'Start', format: 'text/html' } },
+          { motivation: 'painting', target: 'canvas#xywh=10,10,20,20&t=11,42',
+            body: { type: 'Video', id: 'data:video/mp4;base64,AAAA', format: 'video/mp4', duration: 31 } },
+          { motivation: 'painting', target: 'canvas#t=11,42',
+            body: { type: 'Image', id: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' } },
+          { motivation: 'painting', target: 'canvas#xywh=40,40,20,20&t=11,42',
+            body: { type: 'Image', id: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' } },
+          { motivation: 'painting', target: 'canvas#xywh=20,20,30,30&t=42,180',
+            body: { type: 'TextualBody', value: 'End', format: 'text/html' } },
+        ] }],
+      }],
+    });
+  });
+  const markers = page.locator('.iiif-media-change-marker');
+  await expect(markers).toHaveCount(2);
+  await expect(markers.nth(0)).toHaveAttribute('data-media-change', /video/);
+  await expect(markers.nth(1)).toHaveAttribute('data-media-change', 'text');
+  const seek = page.getByRole('slider', { name: 'Seek' });
+  await seek.fill('11');
+  await seek.dispatchEvent('input');
+  await expect(page.locator('.iiif-media-painted-full')).toBeVisible();
+  await expect(page.locator('.iiif-media-presentation video')).not.toHaveAttribute('hidden', '');
+  await seek.fill('42');
+  await seek.dispatchEvent('input');
+  await expect(page.locator('.iiif-media-painted-full')).toBeHidden();
+  await expect(page.locator('.iiif-media-presentation video')).toHaveAttribute('hidden', '');
+});
+
+test('0219 searches VTT cues and seeks the video to a matching cue', async ({ page }) => {
+  await page.route('**/lunchroom_manners.vtt', (route) => route.fulfill({
+    contentType: 'text/vtt',
+    body: `WEBVTT
+
+00:00:12.000 --> 00:00:16.000
+Please remain seated
+
+00:01:02.000 --> 00:01:08.000
+Take your tray
+`,
+  }));
+  await page.goto('/e2e/fixture.html');
+  await page.evaluate(async () => {
+    await window.viewer.setManifest({
+      type: 'Manifest', id: 'https://example.test/0219', label: { en: ['Lunchroom Manners'] },
+      items: [{
+        type: 'Canvas', id: 'video', duration: 572, width: 480, height: 360,
+        items: [{ items: [{ motivation: 'painting', body: {
+          type: 'Video', id: 'https://example.test/lunchroom.mp4', format: 'video/mp4', duration: 572,
+        } }] }],
+        annotations: [{ items: [{
+          motivation: 'supplementing',
+          body: { type: 'Text', id: 'https://example.test/lunchroom_manners.vtt', format: 'text/vtt', language: 'en',
+            label: { en: ['Captions'] } },
+        }] }],
+      }],
+    });
+  });
+  await page.getByRole('tab', { name: 'Search' }).click();
+  await page.getByRole('searchbox', { name: 'Search within manifest' }).fill('remain seated');
+  await page.getByRole('searchbox', { name: 'Search within manifest' }).press('Enter');
+  await expect.poll(() => page.evaluate(() => window.viewer.sidebar.searchResults.length)).toBeGreaterThan(0);
+  const searchHit = page.locator('[data-el="search-results"]').getByRole('button', { name: /Please remain seated/ });
+  await expect(searchHit).toBeVisible();
+  await searchHit.click();
+  await expect.poll(() => page.evaluate(() => window.viewer.activeMedia?.player.currentTime)).toBeCloseTo(12, 0);
+});
+
+test('0434 skips unsupported ALAC and selects an MP3 Choice alternative', async ({ page }) => {
+  await page.route('**/egbe.mp3', (route) => route.fulfill({
+    contentType: 'audio/mpeg',
+    body: silentWav(16),
+  }));
+  await page.goto('/e2e/fixture.html');
+  await page.evaluate(async () => {
+    await window.viewer.setManifest({
+      type: 'Manifest', id: 'https://example.test/0434', label: { en: ['Egbe Iyawo'] },
+      items: [{
+        type: 'Canvas', id: 'canvas', duration: 16,
+        items: [{ items: [{
+          motivation: 'painting',
+          body: { type: 'Choice', items: [
+            { type: 'Sound', id: 'https://example.test/egbe-alac.m4a', format: 'audio/alac', label: { en: ['ALAC'] } },
+            { type: 'Sound', id: 'https://example.test/egbe.mp3', format: 'audio/mpeg', label: { en: ['MP3'] } },
+            { type: 'Sound', id: 'https://example.test/egbe.flac', format: 'audio/flac', label: { en: ['FLAC'] } },
+            { type: 'Sound', id: 'https://example.test/egbe.wav', format: 'audio/wav', label: { en: ['WAV'] } },
+          ] },
+        }] }],
+      }],
+    });
+  });
+  await page.getByLabel('Playback options').click();
+  const format = page.getByLabel('Media format');
+  await expect(format).toBeVisible();
+  await expect(format.locator('option').nth(0)).toBeDisabled();
+  await expect(format.locator('option').nth(1)).toBeEnabled();
+  await expect(format).toHaveValue('1');
+  await expect(page.locator('#viewer audio source')).toHaveAttribute('src', 'https://example.test/egbe.mp3');
+});
+
+test('switches multilingual VTT closed captions when the interface language changes', async ({ page }) => {
+  await page.route('**/en.vtt', (route) => route.fulfill({
+    contentType: 'text/vtt',
+    body: 'WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nEnglish caption\n',
+  }));
+  await page.route('**/it.vtt', (route) => route.fulfill({
+    contentType: 'text/vtt',
+    body: 'WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nDidascalia italiana\n',
+  }));
+  await page.goto('/e2e/fixture.html');
+  await page.evaluate(async () => {
+    await window.viewer.setManifest({
+      type: 'Manifest',
+      id: 'https://example.test/captions',
+      label: { en: ['For ladies'], it: ['Per voi signore'] },
+      items: [{
+        type: 'Canvas', id: 'video', duration: 65,
+        items: [{ items: [{ motivation: 'painting', body: {
+          type: 'Video', id: 'data:video/mp4;base64,AAAA', format: 'video/mp4',
+        } }] }],
+        annotations: [{ items: [{
+          motivation: 'supplementing',
+          body: { type: 'Choice', items: [
+            { id: 'https://example.test/en.vtt', type: 'Text', format: 'text/vtt', language: 'en',
+              label: { en: ['English captions'] } },
+            { id: 'https://example.test/it.vtt', type: 'Text', format: 'text/vtt', language: 'it',
+              label: { it: ['Sottotitoli italiani'] } },
+          ] },
+        }] }],
+      }],
+    });
+  });
+  const captions = page.locator('#viewer').getByRole('group', { name: 'Playback controls' }).getByRole('combobox', { name: 'Captions' });
+  await page.getByRole('button', { name: 'Captions' }).click();
+  await expect(captions).toBeVisible();
+  await expect(captions).toHaveValue('0');
+  await page.getByLabel('Select interface language').selectOption('it');
+  await expect(captions).toHaveValue('1');
+  await expect.poll(() => page.evaluate(() => {
+    const tracks = [...document.querySelector('#viewer').shadowRoot.querySelectorAll('track')];
+    return tracks.map((track) => track.track?.mode);
+  })).toEqual(['disabled', 'disabled']);
+  await expect(page.locator('#viewer').getByRole('group', { name: 'Playback controls' }).getByRole('combobox', { name: 'Captions' }))
+    .toHaveValue('1');
+});
+
+test('downloads plain-text renderings through the asset proxy without enabling previews', async ({ page }) => {
+  let requests = 0;
+  await page.route('**/proxied/*.txt', (route) => {
+    requests++;
+    const body = route.request().url().endsWith('canvas.txt') ? 'Canvas transcript: café' : 'Manifest transcript';
+    return route.fulfill({ contentType: 'text/plain; charset=utf-8', body });
+  });
+  await page.goto('/e2e/fixture.html');
+  await page.evaluate(async () => {
+    window.viewer.setProxyRoutes({ 'https://media.example/iiif/': '/proxied/' });
+    await window.viewer.setManifest({
+      type: 'Manifest', id: 'https://media.example/iiif/manifest.json',
+      rendering: [
+        { id: 'manifest.txt', format: 'text/plain', label: { en: ['Full transcript'] } },
+        { id: 'other.pdf', format: 'application/pdf', label: { en: ['PDF'] } },
+      ],
+      items: [{
+        type: 'Canvas', id: 'audio', duration: 1,
+        items: [{ items: [{ motivation: 'painting', body: { type: 'Audio', id: 'https://media.example/sound.wav' } }] }],
+        rendering: [{ id: 'canvas.txt', format: 'text/plain; charset=utf-8', label: { en: ['Audio transcript'] } }],
+      }],
+    }, { sourceUrl: 'https://media.example/iiif/manifest.json' });
+  });
+  expect(requests).toBe(0);
+  await expect(page.locator('.iiif-sidebar-transcript')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Download text:/ })).toHaveCount(2);
+  for (const [label, body] of [['Audio transcript', 'Canvas transcript: café'], ['Full transcript', 'Manifest transcript']]) {
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: `Download text: ${label}` }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe('transcript.txt');
+    expect(await readFile(await download.path(), 'utf8')).toBe(body);
+  }
+  expect(requests).toBe(2);
+
+  await page.route('**/proxied/canvas.txt', (route) => route.fulfill({ status: 404 }));
+  await page.getByRole('button', { name: 'Download text: Audio transcript' }).click();
+  await expect(page.locator('[data-el="error-box"]')).toContainText('Unable to download text: HTTP 404');
+});
 
 test('plays and seeks temporal media canvases and cleans up on navigation', async ({ page }) => {
   await page.route('**/proxied/sound.wav', (route) => {
@@ -86,7 +289,7 @@ test('plays and seeks temporal media canvases and cleans up on navigation', asyn
   await expect(page.locator('[data-el="media-container"] [role="status"]')).toContainText('0:02–0:06');
   await expect(page.getByRole('button', { name: /Audio section/ })).toHaveAttribute('aria-current', 'true');
   await expect(audio.locator('track')).toHaveAttribute('src', '/proxied/captions.vtt');
-  await page.getByLabel('Playback options').click();
+  await page.getByRole('button', { name: 'Captions' }).click();
   await page.getByLabel('Captions').selectOption('0');
   await expect.poll(() => audio.evaluate((element) => element.textTracks[0].cues?.length)).toBe(1);
   await page.getByLabel('Captions').selectOption('');

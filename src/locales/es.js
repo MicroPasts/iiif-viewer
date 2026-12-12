@@ -1,5 +1,6 @@
 import { en } from './en.js';
 export const es = { ...en,
+  'sidebar.downloadText':'Descargar texto','sidebar.downloadTextFailed':'No se pudo descargar el texto: {error}',
   'viewer.brand':'Visor IIIF','viewer.language':'Idioma','viewer.selectLanguage':'Seleccionar idioma','viewer.load':'Cargar',
   'viewer.zoomIn':'Acercar','viewer.zoomOut':'Alejar','viewer.reset':'Restablecer','viewer.rotate':'Girar la imagen 90 grados',
   'viewer.filters':'Filtros','viewer.image':'Imagen','viewer.map':'Mapa','viewer.compare':'Comparar',
@@ -34,4 +35,6 @@ export const es = { ...en,
   'curtain.show':'Mostrar','curtain.hide':'Ocultar','curtain.showLayer':'Mostrar {label}','curtain.hideLayer':'Ocultar {label}',
   'curtain.up':'Subir','curtain.moveUp':'Mover {label} hacia arriba','curtain.reveal':'Revelar','curtain.revealLayer':'Revelar {label}',
   'curtain.layerAnnotations':'Esta capa contiene {count} anotaciones',
+  'curtain.showAnnotationLayer':'Mostrar capa anotada',
+  'curtain.showBaseLayer':'Mostrar imagen base',
 };

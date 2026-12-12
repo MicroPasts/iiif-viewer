@@ -1,5 +1,6 @@
 import { en } from './en.js';
 export const ar = { ...en,
+  'sidebar.downloadText':'تنزيل النص','sidebar.downloadTextFailed':'تعذر تنزيل النص: {error}',
   'viewer.brand':'عارض IIIF','viewer.region':'عارض IIIF','viewer.language':'اللغة','viewer.selectLanguage':'اختيار اللغة',
   'viewer.load':'تحميل','viewer.manifestUrl':'عنوان بيان IIIF','viewer.zoomIn':'تكبير','viewer.zoomOut':'تصغير',
   'viewer.reset':'إعادة الضبط','viewer.rotate':'تدوير الصورة 90 درجة','viewer.filters':'عوامل التصفية',
@@ -35,4 +36,6 @@ export const ar = { ...en,
   'curtain.showLayer':'إظهار {label}','curtain.hideLayer':'إخفاء {label}','curtain.up':'أعلى',
   'curtain.moveUp':'نقل {label} إلى الأعلى','curtain.reveal':'كشف','curtain.revealLayer':'كشف {label}',
   'curtain.layerAnnotations':'تحتوي هذه الطبقة على {count} من التعليقات التوضيحية',
+  'curtain.showAnnotationLayer':'إظهار الطبقة الموضحة',
+  'curtain.showBaseLayer':'إظهار الصورة الأساسية',
 };

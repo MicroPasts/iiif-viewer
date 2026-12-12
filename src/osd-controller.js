@@ -30,6 +30,8 @@ export class OsdController {
     this.imageGeneration = 0;
     this.awaitingImage = false;
     this.initialFitPending = false;
+    this.geographicRegion = null;
+    this.structureRegion = null;
     this.showAnnotations = true;
     this.transform = { rotation: 0, flipHorizontal: false, flipVertical: false };
     this.filters = { ...DEFAULT_FILTERS };
@@ -88,6 +90,7 @@ export class OsdController {
 
   open(tileSource, annotations = [], focusAnnotation = null, access = null) {
     this.clearAnnotations();
+    this.element.removeAttribute('data-paged-spread');
     const generation = this.imageGeneration;
     this.paintedAnnotations = annotations.filter((annotation) => annotation.painted);
     this.pendingAnnotations = annotations.filter((a) =>
@@ -105,6 +108,8 @@ export class OsdController {
       this.pendingFocus = null;
       preserveSecureTileUrls(this.osd.world.getItemAt(0), tileSource);
       this.renderAnnotationOverlays(annotations);
+      this.renderStructureRegion();
+      this.renderGeographicRegion();
       if (focus && this.imageGeneration === generation) this.focusAnnotation(focus);
       else if (this.imageGeneration === generation) {
         this.resize();
@@ -155,10 +160,12 @@ export class OsdController {
     });
   }
 
-  openContinuous(entries, { viewingDirection = 'left-to-right', activeIndex = 0 } = {}) {
+  openContinuous(entries, { viewingDirection = 'left-to-right', activeIndex = 0, pagedSpread = false } = {}) {
     const validEntries = entries.filter((entry) => entry?.source);
     if (!validEntries.length) return;
     this.clearAnnotations();
+    if (pagedSpread) this.element.dataset.pagedSpread = String(validEntries.length);
+    else this.element.removeAttribute('data-paged-spread');
     const generation = this.imageGeneration;
     const first = validEntries[0];
     const horizontal = viewingDirection === 'left-to-right' || viewingDirection === 'right-to-left';
@@ -236,6 +243,40 @@ export class OsdController {
     this.osd.open(toOpenOptions(first));
   }
 
+  setStructureRegion(xywh = null, canvasSize = null) {
+    this.structureRegion = Array.isArray(xywh) && xywh.length === 4
+      ? { xywh: [...xywh], canvasSize: canvasSize && Number(canvasSize.width) && Number(canvasSize.height)
+          ? { width: Number(canvasSize.width), height: Number(canvasSize.height) } : null }
+      : null;
+    if (!this.awaitingImage) this.renderStructureRegion();
+  }
+
+  renderStructureRegion() {
+    this.overlays
+      .filter(({ element }) => element.dataset.activeRegion === 'true')
+      .forEach(({ element }) => {
+        try { this.osd.removeOverlay(element); } catch {}
+      });
+    this.overlays = this.overlays.filter(({ element }) => element.dataset.activeRegion !== 'true');
+    if (!this.structureRegion) return;
+    const tiledImage = this.osd.world.getItemAt(0);
+    if (!tiledImage) return;
+    const rect = this.annotationRectangle(
+      this.structureRegion.xywh,
+      this.structureRegion.canvasSize,
+      tiledImage,
+    );
+    const element = document.createElement('div');
+    element.className = 'iiif-anno-overlay is-active';
+    element.dataset.activeRegion = 'true';
+    element.setAttribute('aria-hidden', 'true');
+    element.style.border = '3px solid #f59e0b';
+    element.style.background = 'rgba(245, 158, 11, 0.22)';
+    element.style.boxShadow = '0 0 0 2px rgba(245, 158, 11, 0.35)';
+    this.osd.addOverlay({ element, location: rect });
+    this.overlays.push({ element, anno: { xywh: this.structureRegion.xywh, highlight: true }, rect });
+  }
+
   clearAnnotations() {
     this.imageGeneration += 1;
     this.cancelPendingAnnotationHandler();
@@ -243,6 +284,7 @@ export class OsdController {
     this.pendingFocus = null;
     this.awaitingImage = false;
     this.paintedAnnotations = [];
+    this.geographicRegion = null;
     this.clearOverlays();
   }
 
@@ -250,6 +292,50 @@ export class OsdController {
     if (!this.pendingAnnotationHandler) return;
     this.osd.removeHandler('open', this.pendingAnnotationHandler);
     this.pendingAnnotationHandler = null;
+  }
+
+  setGeographicRegion(region = null) {
+    this.geographicRegion = region?.xywh?.length === 4
+      ? {
+          xywh: [...region.xywh],
+          canvasSize: region.canvasSize?.width && region.canvasSize?.height
+            ? { width: region.canvasSize.width, height: region.canvasSize.height }
+            : null,
+        }
+      : null;
+    this.renderGeographicRegion();
+  }
+
+  renderGeographicRegion() {
+    this.overlays
+      .filter(({ element }) => element.dataset.geographicRegion === 'true')
+      .forEach(({ element }) => {
+        try { this.osd.removeOverlay(element); } catch {}
+      });
+    this.overlays = this.overlays.filter(({ element }) => element.dataset.geographicRegion !== 'true');
+    if (!this.geographicRegion || this.awaitingImage) return;
+    const tiledImage = this.osd.world.getItemAt(0);
+    if (!tiledImage) return;
+    const rect = this.annotationRectangle(
+      this.geographicRegion.xywh,
+      this.geographicRegion.canvasSize,
+      tiledImage,
+    );
+    const element = document.createElement('div');
+    element.className = 'iiif-anno-overlay iiif-geographic-region is-active';
+    element.dataset.geographicRegion = 'true';
+    element.setAttribute('aria-hidden', 'true');
+    element.style.pointerEvents = 'none';
+    element.style.zIndex = '90';
+    element.style.border = '3px solid #22c55e';
+    element.style.background = 'rgba(34, 197, 94, 0.12)';
+    element.style.boxShadow = '0 0 0 2px rgba(34, 197, 94, 0.30)';
+    this.osd.addOverlay({ element, location: rect });
+    this.overlays.push({
+      element,
+      anno: { xywh: this.geographicRegion.xywh, geographicRegion: true },
+      rect,
+    });
   }
 
   renderAnnotationOverlays(annotations) {
@@ -280,12 +366,27 @@ export class OsdController {
 
       const el = document.createElement('div');
       el.className = 'iiif-anno-overlay';
+      if (anno.layerOverlay) {
+        el.dataset.activeLayerAnnotation = 'true';
+        el.style.zIndex = '100';
+      }
+      if (anno.highlight) el.classList.add('is-active');
+      if (anno.highlight) {
+        el.setAttribute('data-active-region', 'true');
+        el.style.border = '3px solid #f59e0b';
+        el.style.background = 'rgba(245, 158, 11, 0.22)';
+        el.style.boxShadow = '0 0 0 2px rgba(245, 158, 11, 0.35)';
+      }
       if (anno.point) el.classList.add('iiif-anno-point');
       if (anno.targetStyleClass) el.classList.add(anno.targetStyleClass);
+      if (anno.bodyStyleClass) {
+        el.classList.add(anno.bodyStyleClass);
+        el.style.background = 'transparent';
+      }
       el.dataset.annoIndex = String(idx);
       el.title = anno.text.replace(/<[^>]+>/g, '').slice(0, 140);
       el.setAttribute('aria-hidden', 'true');
-      if (!this.showAnnotations) {
+      if (!this.showAnnotations && !anno.highlight) {
         el.classList.add('hidden');
         el.style.visibility = 'hidden';
       }
@@ -352,6 +453,8 @@ export class OsdController {
     const rect = new OpenSeadragon.Rect(minX, minY, maxX - minX, maxY - minY);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.classList.add('iiif-anno-polygon');
+    if (anno.layerOverlay) svg.dataset.activeLayerAnnotation = 'true';
+    if (anno.layerOverlay) svg.style.zIndex = '100';
     svg.dataset.annoIndex = String(idx);
     svg.setAttribute('viewBox', '0 0 100 100');
     svg.setAttribute('preserveAspectRatio', 'none');
@@ -372,7 +475,7 @@ export class OsdController {
   }
 
   focusAnnotation(anno) {
-    if (!anno?.xywh || anno.xywh.length !== 4) return;
+    if (!anno?.xywh && !anno?.polygon) return;
     if (this.awaitingImage) {
       this.pendingFocus = anno;
       return;
@@ -380,14 +483,33 @@ export class OsdController {
     const tiledImage = this.osd.world.getItemAt(0);
     if (!tiledImage) return;
 
-    let [x, y, w, h] = anno.xywh;
-    if (anno.canvasSize) {
+    let rect;
+    if (Array.isArray(anno.polygon) && anno.polygon.length) {
       const size = tiledImage.getContentSize();
-      const scaleX = size.x / anno.canvasSize.width;
-      const scaleY = size.y / anno.canvasSize.height;
-      [x, y, w, h] = [x * scaleX, y * scaleY, w * scaleX, h * scaleY];
+      const scaleX = anno.canvasSize ? size.x / anno.canvasSize.width : 1;
+      const scaleY = anno.canvasSize ? size.y / anno.canvasSize.height : 1;
+      const points = anno.polygon.map(([x, y]) =>
+        tiledImage.imageToViewportCoordinates(x * scaleX, y * scaleY));
+      const xs = points.map((point) => point.x);
+      const ys = points.map((point) => point.y);
+      const minX = Math.min(...xs);
+      const minY = Math.min(...ys);
+      rect = new OpenSeadragon.Rect(
+        minX,
+        minY,
+        Math.max(...xs) - minX,
+        Math.max(...ys) - minY,
+      );
+    } else {
+      let [x, y, w, h] = anno.xywh;
+      if (anno.canvasSize) {
+        const size = tiledImage.getContentSize();
+        const scaleX = size.x / anno.canvasSize.width;
+        const scaleY = size.y / anno.canvasSize.height;
+        [x, y, w, h] = [x * scaleX, y * scaleY, w * scaleX, h * scaleY];
+      }
+      rect = tiledImage.imageToViewportRectangle(x, y, w, h);
     }
-    const rect = tiledImage.imageToViewportRectangle(x, y, w, h);
     if (anno.exactView) {
       this.syncViewportSize();
       this.osd.viewport.fitBounds(rect.rotate(-this.osd.viewport.getRotation()), true);

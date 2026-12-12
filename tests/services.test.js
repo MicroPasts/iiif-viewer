@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UrlResolver } from '../src/url-resolver.js';
-import { ManifestSearchController } from '../src/search-controller.js';
+import { ManifestSearchController, parseVttCues } from '../src/search-controller.js';
 import { escapeHtml, sanitizeAnnotationCss, sanitizeHtml } from '../src/sanitize.js';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -26,6 +26,48 @@ describe('manifest search', () => {
     label: 'Museum', summary: '', metadata: [],
     canvases: [{ id: 'canvas-1', index: 0, label: 'Page', metadata: [], annotations: [{ id: 'a', text: '<b>Ancient</b> pottery', xywh: [1, 2, 3, 4] }] }],
   };
+
+  it('parses WebVTT timing blocks with millisecond cue ranges', () => {
+    expect(parseVttCues(`WEBVTT
+
+00:00:01.000 --> 00:00:04.500
+<b>Lunchroom manners</b>
+
+00:00:10.000 --> 00:00:12.000
+Please remain seated
+`)).toEqual([
+      { start: 1, end: 4.5, text: 'Lunchroom manners' },
+      { start: 10, end: 12, text: 'Please remain seated' },
+    ]);
+  });
+
+  it('searches fetched VTT cues and returns temporal hit ranges', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () => `WEBVTT
+
+00:00:12.000 --> 00:00:16.000
+Please remain seated
+`,
+    }));
+    const search = new ManifestSearchController({ resolveUrl: (url) => `/proxy/${url}` });
+    const hits = await search.search('remain seated', {
+      ...parsed,
+      canvases: [{
+        id: 'video', index: 0, label: 'Video',
+        metadata: [], annotations: [],
+        media: { tracks: [{ url: 'captions.vtt', format: 'text/vtt', language: 'en' }] },
+      }],
+    });
+    expect(hits).toEqual([
+      expect.objectContaining({
+        canvasIndex: 0,
+        text: 'Please remain seated',
+        temporal: { start: 12, end: 16 },
+        source: 'vtt',
+      }),
+    ]);
+  });
 
   it('finds local annotations case-insensitively and preserves their region', async () => {
     const search = new ManifestSearchController();

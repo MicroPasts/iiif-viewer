@@ -1,5 +1,6 @@
 import { en } from './en.js';
 export const nl = { ...en,
+  'sidebar.downloadText':'Tekst downloaden','sidebar.downloadTextFailed':'Tekst downloaden mislukt: {error}',
   'viewer.brand':'IIIF-viewer','viewer.language':'Taal','viewer.selectLanguage':'Taal kiezen','viewer.load':'Laden',
   'viewer.zoomIn':'Inzoomen','viewer.zoomOut':'Uitzoomen','viewer.reset':'Herstellen','viewer.rotate':'Afbeelding 90 graden draaien',
   'viewer.filters':'Filters','viewer.image':'Afbeelding','viewer.map':'Kaart','viewer.compare':'Vergelijken',
@@ -30,4 +31,6 @@ export const nl = { ...en,
   'curtain.show':'Tonen','curtain.hide':'Verbergen','curtain.showLayer':'{label} tonen','curtain.hideLayer':'{label} verbergen',
   'curtain.up':'Omhoog','curtain.moveUp':'{label} omhoog verplaatsen','curtain.reveal':'Onthullen','curtain.revealLayer':'{label} onthullen',
   'curtain.layerAnnotations':'Deze laag bevat {count} annotaties',
+  'curtain.showAnnotationLayer':'Geannoteerde laag tonen',
+  'curtain.showBaseLayer':'Basisafbeelding tonen',
 };
