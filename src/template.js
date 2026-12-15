@@ -32,7 +32,7 @@ function filterControlsHtml(controls, translate) {
   return `${sliders}${toggles ? `<div class="flex items-center gap-2 pt-1">${toggles}</div>` : ''}`;
 }
 
-export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl, height, logo = null, inspector = false, permalink = false, resizableSidebar = false, sidebarTabs = SIDEBAR_TABS.map(({ id }) => id), sideBySide = false, timeline = false, imageFilters = [], locale = 'en', locales = [], showLocaleToggle = true, translate = (key) => key }) {
+export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl, height, logo = null, inspector = false, permalink = false, resizableSidebar = false, sidebarTabs = SIDEBAR_TABS.map(({ id }) => id), sideBySide = false, timeline = false, imageFilters = [], minimalControls = false, annotate = false, locale = 'en', locales = [], showLocaleToggle = true, translate = (key) => key }) {
   const id = `iiif-viewer-${++nextViewerId}`;
   const t = (key) => escapeHtml(translate(key));
   const urlBar = showUrlInput
@@ -52,12 +52,12 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
     : '';
 
   return `
-    <div data-el="viewer-root" role="region" aria-label="${t('viewer.region')}" aria-describedby="${id}-shortcuts" tabindex="0" style="height: ${escapeHtml(height)}; min-height: 540px;" class="w-full rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-lg flex flex-col overflow-hidden text-slate-800 dark:text-slate-200 focus:outline-hidden">
+    <div data-el="viewer-root" ${minimalControls ? 'data-minimal-controls="true"' : ''} role="region" aria-label="${t('viewer.region')}" aria-describedby="${id}-shortcuts" tabindex="0" style="height: ${escapeHtml(height)}; min-height: ${minimalControls ? '200px' : '540px'};" class="w-full rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-lg flex flex-col overflow-hidden text-slate-800 dark:text-slate-200 focus:outline-hidden">
       <span id="${id}-shortcuts" class="sr-only">When the viewer itself has focus, use left and right arrows to change canvas, plus or minus to zoom, zero to reset, I for the information panel, and F for fullscreen.</span>
       <div data-el="status-message" role="status" class="sr-only"></div>
       <div data-el="error-message" role="alert" class="sr-only"></div>
       <!-- Top Bar -->
-      <div data-el="toolbar" class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/90">
+      <div data-el="toolbar" class="${minimalControls ? 'hidden ' : ''}shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/90">
         <div class="flex items-center gap-2 min-w-0">
           ${logo ? `<img data-el="toolbar-logo" class="iiif-toolbar-logo" src="${escapeHtml(logo.src)}" alt="${escapeHtml(logo.alt)}" />` : ''}
           <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/30 shrink-0">
@@ -91,6 +91,7 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
 
           <div data-el="inspection-buttons" class="iiif-inspection-buttons" role="group" data-i18n-aria-label="toolbar.inspectionTools" aria-label="${escapeHtml(t('toolbar.inspectionTools'))}" hidden></div>
           <div data-el="download-button" class="iiif-inspection-buttons" hidden></div>
+          ${annotate ? `<button type="button" data-action="toggle-annotate" data-i18n="toolbar.annotate" aria-expanded="false" aria-controls="${id}-annotate" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:text-white transition" hidden>${t('toolbar.annotate')}</button>` : ''}
           ${sideBySide ? `<button type="button" data-action="toggle-compare" data-i18n="viewer.compare" aria-expanded="false" aria-controls="${id}-compare" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:text-white"></button>` : ''}
 
           ${inspector ? `<button type="button" data-action="toggle-json-inspector" aria-expanded="false" aria-controls="${id}-json-inspector" class="px-2.5 py-1 text-xs font-medium rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 aria-expanded:bg-purple-600 aria-expanded:text-white transition">Inspector</button>` : ''}
@@ -136,6 +137,12 @@ export function renderShell({ showUrlInput, allowManifestDrop = true, currentUrl
           <div data-el="media-container" class="iiif-media-stage hidden"></div>
           <div id="${id}-inspection" data-el="inspection-tools" class="iiif-inspection-tools" hidden></div>
           <section id="${id}-download" data-el="download-panel" class="iiif-inspection-panel iiif-download-panel" data-i18n-aria-label="stage.downloadImage" aria-label="${escapeHtml(t('stage.downloadImage'))}" hidden></section>
+          ${annotate ? `<section id="${id}-annotate" data-el="annotation-panel" class="iiif-annotation-panel" data-i18n-aria-label="annotate.title" aria-label="${t('annotate.title')}" hidden></section>` : ''}
+          ${minimalControls ? `<div data-el="minimal-overlay-controls" role="group" aria-label="${t('viewer.region')}" class="iiif-minimal-overlay-controls">
+            <button type="button" data-action="zoom-in" title="${t('viewer.zoomIn')} (+)" aria-label="${t('viewer.zoomIn')}" data-i18n-label="viewer.zoomIn">+</button>
+            <button type="button" data-action="zoom-out" title="${t('viewer.zoomOut')} (-)" aria-label="${t('viewer.zoomOut')}" data-i18n-label="viewer.zoomOut">&minus;</button>
+            <button type="button" data-action="rotate" title="${t('viewer.rotate')}" aria-label="${t('viewer.rotate')}" data-i18n-label="viewer.rotate">&#8635;</button>
+          </div>` : ''}
 
           <!-- 2D Image Filters Bar -->
           ${imageFilters.length ? `<div id="${id}-filters" data-el="filter-bar" class="hidden absolute top-3 right-3 z-20 max-h-[calc(100%-2rem)] overflow-y-auto p-3 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 shadow-lg backdrop-blur-xs text-xs space-y-2.5 w-64">

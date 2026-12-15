@@ -45,6 +45,7 @@
             <p class="text-sm">Combine options and try them in the viewer below. Colours, ruler and measurement update without reloading; other changes restart the viewer and reset its current view.</p>
             <fieldset class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
               <legend class="font-semibold mb-2">Navigation and information</legend>
+              <label><input type="checkbox" data-option="minimalControls" /> Minimal overlaid controls (zoom &amp; rotate only)</label>
               <label><input type="checkbox" data-option="showUrlInput" checked /> Show URL bar</label>
               <label><input type="checkbox" data-option="allowManifestDrop" checked /> Allow manifest drops</label>
               <label><input type="checkbox" data-option="showSidebar" checked /> Start with Info open</label>
@@ -64,6 +65,7 @@
               <label><input type="checkbox" data-option="transcripts" /> Show transcripts in Info</label>
               <label><input type="checkbox" data-option="physicalRuler" data-live /> Physical ruler and reference objects</label>
               <label><input type="checkbox" data-option="measurement" data-live /> Measurement</label>
+              <label><input type="checkbox" data-option="annotate" /> W3C Annotation authoring</label>
             </fieldset>
             <div class="flex flex-wrap items-center gap-4 text-sm">
               <label>Info tabs
@@ -413,6 +415,50 @@ viewer.setLocale('ar'); // Switches UI chrome + manifest labels to Arabic with d
   allowManifestDrop: false,
 });</code></pre>
             <div id="example-no-drop"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">Minimal overlaid controls</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Set <code>minimalControls: true</code> to hide the top toolbar, Info sidebar, URL bar, and filmstrip, displaying only floating zoom-in, zoom-out, and rotate buttons overlaid directly on the image viewport.</p>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>new IIIFViewer('#example-minimal-controls', {
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/caryatid-manifest.json',
+  minimalControls: true,
+  height: '420px',
+});</code></pre>
+            <div id="example-minimal-controls"></div>
+          </div>
+        </details>
+
+        <details hidden class="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-4">
+          <summary class="cursor-pointer font-semibold">W3C Web Annotation authoring</summary>
+          <div class="space-y-3 pt-3">
+            <p class="text-sm">Enable <code>annotate: true</code> (or pass an options object) to draw <strong>rectangles</strong> (<code>FragmentSelector</code>), <strong>polygons</strong> (<code>SvgSelector</code>), and <strong>points</strong> (<code>PointSelector</code>) directly on the image in W3C Web Annotation Data Model JSON-LD format. Click <strong>Annotate</strong> in the toolbar or use the buttons below; the live W3C <code>AnnotationPage</code> output updates automatically.</p>
+            <div class="flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Annotation drawing tools">
+              <button type="button" data-demo-annotate-tool="rectangle" class="rounded border border-slate-400 px-2.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-800">Draw rectangle</button>
+              <button type="button" data-demo-annotate-tool="polygon" class="rounded border border-slate-400 px-2.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-800">Draw polygon</button>
+              <button type="button" data-demo-annotate-tool="point" class="rounded border border-slate-400 px-2.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-800">Place point</button>
+            </div>
+            <pre class="overflow-auto rounded bg-slate-900 p-3 text-xs text-white"><code>const viewer = new IIIFViewer('#example-annotate', {
+  manifestUrl: 'https://micropasts.github.io/iiif-viewer/examples/caryatid-manifest.json',
+  showUrlInput: false,
+  showSidebar: false,
+  annotate: {
+    tools: ['rectangle', 'polygon', 'point'],
+    onCreate: (annotation) => console.log('Created W3C annotation:', annotation),
+    onUpdate: (annotation) => console.log('Updated W3C annotation:', annotation),
+    onDelete: (annotation) => console.log('Deleted W3C annotation:', annotation),
+  },
+});
+
+// Export all annotations as a W3C AnnotationPage:
+const page = viewer.getAnnotationPage();</code></pre>
+            <div id="example-annotate"></div>
+            <details class="rounded-lg border border-slate-300 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-950" open>
+              <summary class="cursor-pointer text-xs font-semibold">Live W3C AnnotationPage JSON</summary>
+              <pre data-annotate-output class="mt-2 max-h-64 overflow-auto rounded bg-slate-900 p-3 text-xs text-emerald-300">{}</pre>
+            </details>
           </div>
         </details>
 
@@ -847,6 +893,17 @@ new IIIFViewer('#example-scale', {
           allowManifestDrop: false,
           showSidebar: false,
         },
+        'example-minimal-controls': {
+          minimalControls: true,
+          height: '420px',
+        },
+        'example-annotate': {
+          showUrlInput: false,
+          showSidebar: false,
+          annotate: {
+            tools: ['rectangle', 'polygon', 'point'],
+          },
+        },
         'example-resizable-sidebar': { showSidebar: true, resizableSidebar: true },
         'example-sidebar-tabs': { showSidebar: true, sidebarTabs: ['metadata', 'search'] },
         'example-no-external-viewers': { externalViewers: false },
@@ -952,7 +1009,7 @@ new IIIFViewer('#example-scale', {
         'example-side-by-side', 'example-orientation', 'example-inspector', 'example-scale',
         'example-rosetta-scale', 'example-measurement', 'example-download', 'example-i18n',
         'example-image-filters', 'example-colours', 'example-no-url', 'example-no-drop',
-        'example-minimal', 'example-resizable-sidebar', 'example-sidebar-tabs',
+        'example-minimal', 'example-minimal-controls', 'example-annotate', 'example-resizable-sidebar', 'example-sidebar-tabs',
         'example-no-external-viewers', 'example-kiosk',
       ];
       const cookbookGroupDefinitions = [
@@ -1131,6 +1188,22 @@ new IIIFViewer('#example-scale', {
           }));
           container.addEventListener('iiif-viewer:locale-change', (event) => {
             syncButtons(event.detail.locale, event.detail.dir);
+          });
+        }
+        if (id === 'example-annotate') {
+          const output = details.querySelector('[data-annotate-output]');
+          const refreshOutput = () => {
+            if (output && exampleViewer) {
+              output.textContent = JSON.stringify(exampleViewer.getAnnotationPage(), null, 2);
+            }
+          };
+          details.querySelectorAll('[data-demo-annotate-tool]').forEach((button) => {
+            button.addEventListener('click', () => {
+              exampleViewer?.setAnnotationTool(button.dataset.demoAnnotateTool);
+            });
+          });
+          ['iiif-viewer:annotation-create', 'iiif-viewer:annotation-update', 'iiif-viewer:annotation-delete'].forEach((evt) => {
+            container.addEventListener(evt, refreshOutput);
           });
         }
         details.addEventListener('toggle', () => {

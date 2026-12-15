@@ -72,7 +72,7 @@ export class MediaStage {
       alternative.url && alternative.format &&
       canPlayMediaFormat(player, alternative.format));
     const initialMedia = playableAlternative || (
-      media.url && canPlayMediaFormat(player, media.format)
+      media.url && (!rankedAlternatives.length || canPlayMediaFormat(player, media.format))
         ? { url: media.url, format: media.format }
         : rankedAlternatives.find((alternative) => alternative.url && alternative.format &&
           canPlayMediaFormat(player, alternative.format)) || {

@@ -26,6 +26,7 @@ A framework-agnostic **IIIF Presentation API 2.x, 3.0 & 4.0** viewer built with 
   - [Configure external viewer links](#configure-external-viewer-links)
   - [Demo query parameters and Cookbook gallery](#demo-query-parameters-and-cookbook-gallery)
   - [Internationalisation (i18n)](#internationalisation-i18n)
+  - [W3C Web Annotation Authoring & External Integration](#w3c-web-annotation-authoring--external-integration)
   - [Language and selection callbacks](#language-and-selection-callbacks)
   - [Using Custom Proxy Routes (Local Dev / CORS)](#using-custom-proxy-routes-local-dev--cors)
   - [Passing an Inline Manifest Object](#passing-an-inline-manifest-object)
@@ -416,6 +417,132 @@ registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' 
 
 By default, `setLocale(locale)` also synchronises the IIIF manifest content language when the loaded manifest provides labels/metadata in that language. Pass `viewer.setLocale('fr', { syncManifestLanguage: false })` to update only the viewer UI chrome.
 
+### W3C Web Annotation Authoring & External Integration
+
+Enable `annotate: true` (or pass an options object) to let users draw **rectangles** (`FragmentSelector`), **polygons** (`SvgSelector`), and **points** (`PointSelector`) directly on 2D canvases in W3C Web Annotation Data Model JSON-LD format (compatible with Annotorious and IIIF Presentation 3.0).
+
+External systems (databases, CMS backends, React/Vue apps, or `chrono-manifest`) can pick up annotations in **three ways** — and re-hydrate saved annotations back onto the canvas:
+
+#### 1. Push on change via lifecycle callbacks (`onCreate`, `onUpdate`, `onDelete`, `onSelect`)
+
+Ideal for immediate persistence to a backend API:
+
+```javascript
+import { IIIFViewer } from '@micropasts/iiif-viewer';
+
+const viewer = new IIIFViewer('#iiif-viewer', {
+  manifestUrl: 'https://example.org/iiif/manifest.json',
+  annotate: {
+    tools: ['rectangle', 'polygon', 'point'],
+    defaultMotivation: 'commenting',
+    // Preload previously saved W3C annotations from your database:
+    annotations: await fetch('/api/annotations?manifest=123').then((r) => r.json()),
+
+    async onCreate(annotation) {
+      await fetch('/api/annotations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/ld+json' },
+        body: JSON.stringify(annotation),
+      });
+    },
+    async onUpdate(annotation) {
+      await fetch(`/api/annotations/${encodeURIComponent(annotation.id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/ld+json' },
+        body: JSON.stringify(annotation),
+      });
+    },
+    async onDelete(annotation) {
+      await fetch(`/api/annotations/${encodeURIComponent(annotation.id)}`, {
+        method: 'DELETE',
+      });
+    },
+    onSelect(annotation) {
+      console.log('Selected annotation:', annotation?.id ?? null);
+    },
+  },
+});
+```
+
+#### 2. Listen to bubbling DOM `CustomEvent`s on the host container
+
+Every create, update, delete, and select action dispatches a bubbling, `composed: true` `CustomEvent` on the host element (`event.detail` is the W3C `Annotation` object, or `null` when deselected):
+
+```javascript
+import {
+  IIIF_VIEWER_ANNOTATION_CREATE_EVENT,
+  IIIF_VIEWER_ANNOTATION_UPDATE_EVENT,
+  IIIF_VIEWER_ANNOTATION_DELETE_EVENT,
+  IIIF_VIEWER_ANNOTATION_SELECT_EVENT,
+} from '@micropasts/iiif-viewer';
+
+const host = document.querySelector('#iiif-viewer');
+
+host.addEventListener(IIIF_VIEWER_ANNOTATION_CREATE_EVENT, (e) => {
+  console.log('Created W3C annotation:', e.detail);
+});
+host.addEventListener(IIIF_VIEWER_ANNOTATION_UPDATE_EVENT, (e) => {
+  console.log('Updated W3C annotation:', e.detail);
+});
+host.addEventListener(IIIF_VIEWER_ANNOTATION_DELETE_EVENT, (e) => {
+  console.log('Deleted W3C annotation:', e.detail);
+});
+host.addEventListener(IIIF_VIEWER_ANNOTATION_SELECT_EVENT, (e) => {
+  console.log('Selected W3C annotation:', e.detail);
+});
+```
+
+#### 3. Pull / export on demand (`getAnnotations()` & `getAnnotationPage()`)
+
+Ideal for form submission, Save buttons, or exporting a complete W3C `AnnotationPage`:
+
+```javascript
+// All created annotations across all canvases:
+const allAnnotations = viewer.getAnnotations();
+
+// Annotations for a specific canvas only:
+const canvasAnnotations = viewer.getAnnotations({
+  canvasId: 'https://example.org/canvas/1',
+});
+
+// Complete W3C AnnotationPage JSON-LD for the current (or specified) canvas:
+const page = viewer.getAnnotationPage();
+await fetch('/api/annotation-pages', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/ld+json' },
+  body: JSON.stringify(page),
+});
+```
+
+#### 4. Re-hydrating external W3C / Annotorious annotations
+
+Pass saved annotations in `annotate.annotations` on construction, or load them dynamically with `viewer.addAnnotation(w3cAnnotation)`. The parser accepts `FragmentSelector` (`xywh=pixel:...`), `SvgSelector` (`<polygon>`, `<rect>`, `<circle>`), and `PointSelector` (`{ x, y }`).
+
+#### Example W3C Web Annotation output
+
+```json
+{
+  "@context": "http://www.w3.org/ns/anno.jsonld",
+  "id": "https://example.org/canvas/1/annotation/550e8400-e29b-41d4-a716-446655440000",
+  "type": "Annotation",
+  "motivation": "commenting",
+  "created": "2026-12-15T19:40:00.000Z",
+  "modified": "2026-12-15T19:41:12.000Z",
+  "body": [
+    { "type": "TextualBody", "value": "Cartouche detail", "format": "text/plain", "purpose": "commenting" },
+    { "type": "TextualBody", "value": "epigraphy", "purpose": "tagging" }
+  ],
+  "target": {
+    "type": "SpecificResource",
+    "source": "https://example.org/canvas/1",
+    "selector": {
+      "type": "SvgSelector",
+      "value": "<svg><polygon points=\"100,150 420,150 380,390 120,360\"></polygon></svg>"
+    }
+  }
+}
+```
+
 ### Language and selection callbacks
 
 ```javascript
@@ -696,6 +823,7 @@ See the [WordPress installation and shortcode guide](./examples/wordpress/README
 | `summaryCollapseLength` | `number` | `300` | Plain-text summary length above which a **Show more** control appears; set to `0` or a negative number to disable collapsing. |
 | `htmlSanitization` | `'aggressive' \| 'medium' \| 'relaxed'` | `'medium'` | Controls rich HTML in metadata, summaries, attribution, annotations, and painted text. All modes block scripts, events, forms, frames, SVG, styles, and unsafe URLs. `relaxed` additionally permits common semantic HTML and safe `<img>` elements. |
 | `showUrlInput` | `boolean` | `true` | Shows or hides the manifest URL input bar in the top toolbar. |
+| `minimalControls` | `boolean` | `false` | Hides the top toolbar, sidebar, URL bar, and filmstrip, displaying only floating zoom-in, zoom-out, and rotate buttons overlaid on the image viewport. |
 | `allowManifestDrop` | `boolean` | `true` | Allows manifest URLs or IIIF links to be dropped onto the viewer for loading. |
 | `showSidebar` | `boolean` | `true` at widths ≥ `768px`; otherwise `false` | Initial visibility of the Metadata / Index / Notes / Search / Map sidebar. |
 | `resizableSidebar` | `boolean` | `false` | Enable desktop information-panel resizing; the mobile overlay remains unchanged. |
@@ -710,6 +838,7 @@ See the [WordPress installation and shortcode guide](./examples/wordpress/README
 | `imageFilters` | `boolean \| {controls: string[]}` | `true` | Enable the image filter toolbar; set `false` to hide it, or choose controls from `brightness`, `contrast`, `saturation`, `hue`, `sepia`, `blur`, `opacity`, `gamma`, `sharpen`, `grayscale`, and `invert`. |
 | `physicalRuler` | `boolean` | `false` | Enable the floating zebra scale, reference-object comparison, and manual calibration controls for 2D images. |
 | `measurement` | `boolean` | `false` | Enable point-to-point, polyline, and area measurement for 2D images. |
+| `annotate` | `boolean \| object` | `false` | Enable interactive W3C Web Annotation authoring for 2D images using rectangles (`FragmentSelector`), polygons (`SvgSelector`), and points (`PointSelector`). Pass `{ tools, defaultMotivation, annotations, readOnly, onCreate, onUpdate, onDelete, onSelect }` to customize. |
 | `layersCurtain` | `boolean` | `false` | Enable the image-layer curtain and comparison canvas controls for 2D images. |
 | `sideBySide` | `boolean` | `false` | Enable the Compare button and programmatic split-pane comparison. |
 | `persistCanvasTransform` | `boolean` | `false` | Keep 2D rotation and horizontal/vertical flips when navigating within a manifest. |
@@ -868,7 +997,13 @@ When an access-controlled manifest or image information response advertises IIIF
 | `getLocaleDirection` | `getLocaleDirection()` | Returns the active text direction (`'ltr'` or `'rtl'`). |
 | `t` | `t(key, params?)` | Translates a UI message key using the viewer's active locale and overrides. |
 | `setLanguage` | `setLanguage(language)` | Updates manifest, canvas, and range labels and metadata for the selected language. |
-| `setLocale` | `setLocale(locale)` | Updates controls and direction, normalizes the locale, and synchronizes the preferred manifest content language. |
+| `getAnnotations` | `getAnnotations(options?)` | Returns W3C Web Annotations created or loaded in the annotation editor (optionally filtered by `{ canvasId }`). |
+| `getAnnotationPage` | `getAnnotationPage(canvasId?)` | Returns a W3C `AnnotationPage` wrapping annotations for the active or specified canvas. |
+| `addAnnotation` | `addAnnotation(annotation)` | Validates and adds a W3C Web Annotation (rectangle, polygon, or point) to the canvas overlay. |
+| `updateAnnotation` | `updateAnnotation(id, updates)` | Updates an annotation's `text`, `tags`, `shape`, or `motivation` and emits `onUpdate`. |
+| `deleteAnnotation` | `deleteAnnotation(id)` | Deletes a W3C annotation by ID and emits `onDelete`. |
+| `clearAnnotations` | `clearAnnotations(canvasId?)` | Clears annotations for the specified canvas or across all canvases. |
+| `setAnnotationTool` | `setAnnotationTool('rectangle' \| 'polygon' \| 'point' \| null)` | Activates or deactivates an interactive W3C annotation drawing tool. |
 | `toggleTheme` | `toggleTheme()` | Toggles between dark and light mode. |
 | `toggleSidebar` | `toggleSidebar()` | Shows or hides the sidebar. |
 | `enterFullscreen` | `async enterFullscreen()` | Expands the viewer to fullscreen (with fixed-viewport fallback). |

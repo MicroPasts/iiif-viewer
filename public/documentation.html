@@ -534,6 +534,7 @@
           <li><a href="#frameworks">Framework Examples</a></li>
           <li><a href="#theming">Theming &amp; Shadow DOM</a></li>
           <li><a href="#i18n">Internationalisation (i18n)</a></li>
+          <li><a href="#annotations-authoring">W3C Annotation Authoring</a></li>
         </ul>
       </div>
       <div class="nav-group">
@@ -581,7 +582,7 @@
           <a class="pill" href="https://github.com/micropasts/iiif-viewer" target="_blank" rel="noopener">GitHub Repository ↗</a>
           <a class="pill" href="https://doi.org/10.6084/m9.figshare.35145877" target="_blank" rel="noopener">DOI: 10.6084/m9.figshare.35145877</a>
           <a class="pill" href="http://orcid.org/0000-0002-0246-2335" target="_blank" rel="noopener">ORCiD: 0000-0002-0246-2335</a>
-          <span class="pill" data-pkg-version>v1.0.25</span>
+          <span class="pill" data-pkg-version>v1.0.26</span>
           <span class="pill">License: MPL-2.0</span>
         </div>
 
@@ -972,6 +973,42 @@ registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' 
         <p>Kiosk mode hides the URL field and external-viewer links, disables manifest drops and removes the fullscreen button. Browser/OS kiosk controls are required to prevent users leaving the page or exiting fullscreen. The shortcut is not a password; authentication and browser storage are not cleared on reset.</p>
       </section>
 
+      <!-- W3C ANNOTATIONS AUTHORING -->
+      <section id="annotations-authoring" data-searchable>
+        <h2>W3C Web Annotation Authoring &amp; External Integration</h2>
+        <p>Enable <code>annotate: true</code> (or pass an options object) to let users draw <strong>rectangles</strong> (<code>FragmentSelector</code>), <strong>polygons</strong> (<code>SvgSelector</code>), and <strong>points</strong> (<code>PointSelector</code>) directly on 2D canvases in W3C Web Annotation Data Model JSON-LD format (compatible with Annotorious and IIIF Presentation 3.0). Try the <a href="./examples.html?example=example-annotate">live W3C annotation authoring example</a>.</p>
+        <h3>1. Lifecycle callbacks (push to an API or state store)</h3>
+        <pre><code>const viewer = new IIIFViewer('#viewer', {
+  manifestUrl: 'https://example.org/manifest.json',
+  annotate: {
+    tools: ['rectangle', 'polygon', 'point'],
+    annotations: savedW3cAnnotations, // Preload saved W3C annotations
+    onCreate: (anno) =&gt; fetch('/api/annotations', { method: 'POST', headers: { 'Content-Type': 'application/ld+json' }, body: JSON.stringify(anno) }),
+    onUpdate: (anno) =&gt; fetch(`/api/annotations/${encodeURIComponent(anno.id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/ld+json' }, body: JSON.stringify(anno) }),
+    onDelete: (anno) =&gt; fetch(`/api/annotations/${encodeURIComponent(anno.id)}`, { method: 'DELETE' }),
+    onSelect: (anno) =&gt; console.log('Selected:', anno?.id ?? null),
+  },
+});</code></pre>
+        <h3>2. Bubbling DOM events on the host element</h3>
+        <p>Every action also dispatches a bubbling, <code>composed: true</code> <code>CustomEvent</code> on the host container with the W3C <code>Annotation</code> in <code>event.detail</code>:</p>
+        <ul>
+          <li><code>iiif-viewer:annotation-create</code> (<code>IIIF_VIEWER_ANNOTATION_CREATE_EVENT</code>)</li>
+          <li><code>iiif-viewer:annotation-update</code> (<code>IIIF_VIEWER_ANNOTATION_UPDATE_EVENT</code>)</li>
+          <li><code>iiif-viewer:annotation-delete</code> (<code>IIIF_VIEWER_ANNOTATION_DELETE_EVENT</code>)</li>
+          <li><code>iiif-viewer:annotation-select</code> (<code>IIIF_VIEWER_ANNOTATION_SELECT_EVENT</code>)</li>
+        </ul>
+        <h3>3. Pull on demand &amp; re-hydrate</h3>
+        <pre><code>// Pull all annotations or filter by canvas:
+const all = viewer.getAnnotations();
+const forCanvas = viewer.getAnnotations({ canvasId: 'https://example.org/canvas/1' });
+
+// Export a full W3C AnnotationPage JSON-LD payload:
+const page = viewer.getAnnotationPage();
+
+// Load an external W3C or Annotorious annotation onto the canvas:
+viewer.addAnnotation(savedAnnotation);</code></pre>
+      </section>
+
       <!-- SIDE BY SIDE -->
       <section id="side-by-side" data-searchable>
         <h2>Side-by-Side Comparison</h2>
@@ -1096,6 +1133,7 @@ registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' 
               <tr><td><code>summaryCollapseLength</code></td><td><code>number</code></td><td><code>300</code></td><td>Plain-text summary length above which a <strong>Show more</strong> control appears; set to <code>0</code> or a negative number to disable collapsing.</td></tr>
               <tr><td><code>htmlSanitization</code></td><td><code>'aggressive' | 'medium' | 'relaxed'</code></td><td><code>'medium'</code></td><td>Controls rich HTML in metadata, summaries, attribution, annotations, and painted text. All modes block scripts, events, forms, frames, SVG, styles, and unsafe URLs. <code>relaxed</code> additionally permits common semantic HTML and safe <code>&lt;img&gt;</code> elements.</td></tr>
               <tr><td><code>showUrlInput</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Shows or hides the manifest URL input bar in the top toolbar.</td></tr>
+              <tr><td><code>minimalControls</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Hides the top toolbar, sidebar, URL bar, and filmstrip, displaying only floating zoom-in, zoom-out, and rotate buttons overlaid on the image viewport.</td></tr>
               <tr><td><code>allowManifestDrop</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Allows manifest URLs or IIIF links to be dropped onto the viewer for loading.</td></tr>
               <tr><td><code>showSidebar</code></td><td><code>boolean</code></td><td><code>true</code> at widths ≥ <code>768px</code>; otherwise <code>false</code></td><td>Initial visibility of the Metadata / Index / Notes / Search / Map sidebar.</td></tr>
               <tr><td><code>resizableSidebar</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable desktop information-panel resizing; the mobile overlay remains unchanged.</td></tr>
@@ -1105,6 +1143,7 @@ registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' 
               <tr><td><code>imageFilters</code></td><td><code>boolean | {controls: string[]}</code></td><td><code>true</code></td><td>Enable the image filter toolbar; set <code>false</code> to hide it, or choose controls from <code>brightness</code>, <code>contrast</code>, <code>saturation</code>, <code>hue</code>, <code>sepia</code>, <code>blur</code>, <code>opacity</code>, <code>gamma</code>, <code>sharpen</code>, <code>grayscale</code>, and <code>invert</code>.</td></tr>
               <tr><td><code>physicalRuler</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the floating zebra scale, reference-object comparison, and manual calibration controls for 2D images.</td></tr>
               <tr><td><code>measurement</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable point-to-point, polyline, and area measurement for 2D images.</td></tr>
+              <tr><td><code>annotate</code></td><td><code>boolean | object</code></td><td><code>false</code></td><td>Enable interactive W3C Web Annotation authoring for 2D images using rectangles (<code>FragmentSelector</code>), polygons (<code>SvgSelector</code>), and points (<code>PointSelector</code>). Pass <code>{ tools, defaultMotivation, annotations, readOnly, onCreate, onUpdate, onDelete, onSelect }</code> to customize.</td></tr>
               <tr><td><code>layersCurtain</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the image-layer curtain and comparison canvas controls for 2D images.</td></tr>
               <tr><td><code>sideBySide</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Enable the Compare button and programmatic split-pane comparison.</td></tr>
               <tr><td><code>persistCanvasTransform</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Keep 2D rotation and horizontal/vertical flips when navigating within a manifest.</td></tr>
@@ -1157,7 +1196,13 @@ registerLocale('ja', { 'toolbar.info': '情報', 'toolbar.load': '読み込む' 
               <tr><td><code>getLocaleDirection</code></td><td><code>getLocaleDirection()</code></td><td>Returns the active text direction (<code>'ltr'</code> or <code>'rtl'</code>).</td></tr>
               <tr><td><code>t</code></td><td><code>t(key, params?)</code></td><td>Translates a UI message key using the viewer's active locale and overrides.</td></tr>
               <tr><td><code>setLanguage</code></td><td><code>setLanguage(language)</code></td><td>Updates manifest, canvas, and range labels and metadata for the selected language.</td></tr>
-              <tr><td><code>setLocale</code></td><td><code>setLocale(locale)</code></td><td>Updates controls and direction, normalizes the locale, and synchronizes the preferred manifest content language.</td></tr>
+              <tr><td><code>getAnnotations</code></td><td><code>getAnnotations(options?)</code></td><td>Returns W3C Web Annotations created or loaded in the annotation editor (optionally filtered by <code>{ canvasId }</code>).</td></tr>
+              <tr><td><code>getAnnotationPage</code></td><td><code>getAnnotationPage(canvasId?)</code></td><td>Returns a W3C <code>AnnotationPage</code> wrapping annotations for the active or specified canvas.</td></tr>
+              <tr><td><code>addAnnotation</code></td><td><code>addAnnotation(annotation)</code></td><td>Validates and adds a W3C Web Annotation (rectangle, polygon, or point) to the canvas overlay.</td></tr>
+              <tr><td><code>updateAnnotation</code></td><td><code>updateAnnotation(id, updates)</code></td><td>Updates an annotation's <code>text</code>, <code>tags</code>, <code>shape</code>, or <code>motivation</code> and emits <code>onUpdate</code>.</td></tr>
+              <tr><td><code>deleteAnnotation</code></td><td><code>deleteAnnotation(id)</code></td><td>Deletes a W3C annotation by ID and emits <code>onDelete</code>.</td></tr>
+              <tr><td><code>clearAnnotations</code></td><td><code>clearAnnotations(canvasId?)</code></td><td>Clears annotations for the specified canvas or across all canvases.</td></tr>
+              <tr><td><code>setAnnotationTool</code></td><td><code>setAnnotationTool('rectangle' | 'polygon' | 'point' | null)</code></td><td>Activates or deactivates an interactive W3C annotation drawing tool.</td></tr>
               <tr><td><code>toggleTheme</code></td><td><code>toggleTheme()</code></td><td>Toggles between dark and light mode.</td></tr>
               <tr><td><code>toggleSidebar</code></td><td><code>toggleSidebar()</code></td><td>Shows or hides the sidebar.</td></tr>
               <tr><td><code>enterFullscreen</code></td><td><code>async enterFullscreen()</code></td><td>Expands the viewer to fullscreen (with fixed-viewport fallback).</td></tr>
@@ -1322,6 +1367,6 @@ npm run test:e2e     # Run Playwright browser tests</code></pre>
     sections.forEach((sec) => observer.observe(sec));
   </script>
   <script type="module" src="./documentation-mermaid.js"></script>
-  <!-- Synced from README.md on 2026-12-12T23:29:15.343Z -->
+  <!-- Synced from README.md on 2026-12-15T19:44:02.114Z -->
 </body>
 </html>

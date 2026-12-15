@@ -45,6 +45,17 @@ import {
   localizeDOM,
 } from './i18n/index.js';
 import { InspectionTools } from './inspection-tools.js';
+import {
+  AnnotationEditor,
+  configureAnnotate,
+  createW3CAnnotation,
+  parseW3CAnnotation,
+  createW3CAnnotationPage,
+  IIIF_VIEWER_ANNOTATION_CREATE_EVENT,
+  IIIF_VIEWER_ANNOTATION_UPDATE_EVENT,
+  IIIF_VIEWER_ANNOTATION_DELETE_EVENT,
+  IIIF_VIEWER_ANNOTATION_SELECT_EVENT,
+} from './annotation-editor.js';
 import { ImageDownload, configureImageDownload } from './image-download.js';
 import { JsonInspector } from './json-inspector.js';
 import { configurePermalink, parsePermalink, serializePermalink } from './permalink.js';
@@ -201,9 +212,11 @@ export class IIIFViewer {
       locale,
       messages: options.messages ?? {},
       showLocaleToggle: options.showLocaleSelector ?? options.showLocaleToggle ?? true,
-      showUrlInput: options.showUrlInput ?? true,
+      minimalControls: Boolean(options.minimalControls),
+      annotate: configureAnnotate(options.annotate),
+      showUrlInput: options.minimalControls ? false : (options.showUrlInput ?? true),
       allowManifestDrop: options.allowManifestDrop ?? true,
-      showSidebar: options.showSidebar ?? defaultSidebarOpen,
+      showSidebar: options.minimalControls ? false : (options.showSidebar ?? defaultSidebarOpen),
       resizableSidebar: options.resizableSidebar ?? false,
       sidebarTabs: configureSidebarTabs(options.sidebarTabs),
       summaryCollapseLength: options.summaryCollapseLength ?? 300,
@@ -338,7 +351,7 @@ export class IIIFViewer {
     this.resolver.setProxyRoutes(proxyRoutes);
     this.renderCollection();
     if (this.state.manifest) {
-      this.filmstrip.render(this.state.manifest.canvases, (u, t) => this.resolveUrl(u, t));
+      if (!this.options.minimalControls) this.filmstrip.render(this.state.manifest.canvases, (u, t) => this.resolveUrl(u, t));
       this.goToCanvas(this.state.canvasIndex);
       if (this.comparison) this.comparison.selectCanvas(this.comparison.index);
     }
@@ -367,6 +380,8 @@ export class IIIFViewer {
       sideBySide: this.options.sideBySide,
       timeline: this.options.timeline,
       imageFilters: this.options.imageFilters,
+      minimalControls: this.options.minimalControls,
+      annotate: Boolean(this.options.annotate),
       locale: this.state.locale,
       locales: getRegisteredLocales(),
       showLocaleToggle: this.options.showLocaleToggle,
@@ -408,6 +423,12 @@ export class IIIFViewer {
     );
 
     this.createInspectionTools();
+    if (this.options.annotate) {
+      this.annotationEditor = new AnnotationEditor(this.wrapper, this.osdController.osd, this.options.annotate, {
+        container: this.container,
+        t: this.translate,
+      });
+    }
     if (this.options.inspector) this.jsonInspector = new JsonInspector(this.wrapper);
     if (this.options.imageDownload) {
       this.imageDownload = new ImageDownload(this.wrapper, this.osdController, this.options.imageDownload, {
@@ -680,6 +701,7 @@ export class IIIFViewer {
     const hadFocus = this.wrapper.querySelector('[data-el="inspection-tools"]')?.contains(activeElement(this.wrapper)) ||
       this.wrapper.querySelector('[data-el="inspection-buttons"]')?.contains(activeElement(this.wrapper));
     this.inspectionTools?.destroy();
+    this.annotationEditor?.destroy();
     this.inspectionTools = null;
     this.options.physicalRuler = physicalRuler;
     this.options.layersCurtain = layersCurtain;
@@ -716,6 +738,7 @@ export class IIIFViewer {
       }
       if (action === 'copy-permalink') this.copyPermalink();
       if (action === 'toggle-json-inspector') this.jsonInspector?.toggle();
+      if (action === 'toggle-annotate') this.annotationEditor?.toggle();
       if (action === 'toggle-theme') this.toggleTheme();
       if (action === 'toggle-sidebar') this.toggleSidebar();
       if (action === 'toggle-fullscreen') this.toggleFullscreen();
@@ -888,6 +911,8 @@ export class IIIFViewer {
     const hideZoom = Boolean(isScene) || this.georeferenceView === 'map';
     controls?.classList.toggle('hidden', hideZoom);
     controls?.classList.toggle('inline-flex', !hideZoom);
+    const minimalOverlay = this.wrapper.querySelector('[data-el="minimal-overlay-controls"]');
+    minimalOverlay?.classList.toggle('hidden', hideZoom);
     if (isScene) {
       this.wrapper.querySelector('[data-el="filter-bar"]')?.classList.add('hidden');
       this.wrapper.querySelector('[data-action="toggle-filters"]')?.setAttribute('aria-expanded', 'false');
@@ -980,6 +1005,7 @@ export class IIIFViewer {
     this.sidebar?.setTranslator(translator);
     this.collectionBrowser?.setTranslator(translator);
     this.inspectionTools?.setTranslator(translator);
+    this.annotationEditor?.setTranslator(translator);
     this.activeModelViewer?.setLocale?.(next);
     this.comparison?.model?.setLocale?.(next);
     this.activeMedia?.setLocale?.(next);
@@ -1021,6 +1047,42 @@ export class IIIFViewer {
         }));
       }
     }
+  }
+
+  getAnnotations(options = {}) {
+    if (!this.annotationEditor) return [];
+    return this.annotationEditor.getAnnotations(options);
+  }
+
+  getAnnotationPage(canvasId = null) {
+    if (!this.annotationEditor) return createW3CAnnotationPage([]);
+    return this.annotationEditor.getAnnotationPage(canvasId);
+  }
+
+  addAnnotation(annotation) {
+    if (!this.annotationEditor) throw new Error('Enable annotate to manage W3C annotations.');
+    return this.annotationEditor.addAnnotation(annotation);
+  }
+
+  updateAnnotation(id, updates) {
+    if (!this.annotationEditor) throw new Error('Enable annotate to manage W3C annotations.');
+    return this.annotationEditor.updateAnnotation(id, updates);
+  }
+
+  deleteAnnotation(id) {
+    if (!this.annotationEditor) throw new Error('Enable annotate to manage W3C annotations.');
+    return this.annotationEditor.deleteAnnotation(id);
+  }
+
+  clearAnnotations(canvasId = null) {
+    if (!this.annotationEditor) return;
+    this.annotationEditor.clearAnnotations(canvasId);
+  }
+
+  setAnnotationTool(tool) {
+    if (!this.annotationEditor) throw new Error('Enable annotate to use annotation drawing tools.');
+    if (tool && !this.annotationEditor.open) this.annotationEditor.setOpen(true);
+    this.annotationEditor.setTool(tool);
   }
 
   setLanguage(lang) {
@@ -1081,7 +1143,7 @@ export class IIIFViewer {
     const titleEl = this.wrapper.querySelector('[data-el="manifest-title"]');
     if (titleEl) titleEl.textContent = manifest.label;
 
-    this.filmstrip.render(manifest.canvases, (u, t) => this.resolveUrl(u, t));
+    if (!this.options.minimalControls) this.filmstrip.render(manifest.canvases, (u, t) => this.resolveUrl(u, t));
     this.filmstrip.setActive(this.state.canvasIndex);
     this.renderCanvasTimeline();
     this.comparison?.relabel(lang);
@@ -1333,7 +1395,7 @@ export class IIIFViewer {
       if (titleEl) titleEl.textContent = parsed.label;
 
       this.options.onManifestLoad?.(parsed, raw);
-      this.filmstrip.render(parsed.canvases, (u, t) => this.resolveUrl(u, t));
+      if (!this.options.minimalControls) this.filmstrip.render(parsed.canvases, (u, t) => this.resolveUrl(u, t));
       this.renderCanvasTimeline();
       this.state.manifest = parsed;
       this.goToCanvas(this.state.canvasIndex, {
@@ -1429,6 +1491,7 @@ export class IIIFViewer {
     this.destroyMedia();
     this.destroySceneViewer();
     this.inspectionTools?.setCanvas(null, 0);
+    this.annotationEditor?.setCanvas(null);
     this.osdController.clearAnnotations();
     this.osdController.osd?.close();
     this.inspectionTools?.resetManifest();
@@ -1860,6 +1923,7 @@ export class IIIFViewer {
     this.transformCanvas = item;
     this.jsonInspector?.setCanvas(index);
     this.inspectionTools?.setCanvas(manifest, index);
+    this.annotationEditor?.setCanvas(item);
     this.imageDownload?.setCanvas(item);
 
     const osdEl = this.wrapper.querySelector('[data-el="osd-container"]');
@@ -2520,6 +2584,7 @@ export class IIIFViewer {
     this.destroyMedia();
     this.destroySceneViewer();
     this.inspectionTools?.destroy();
+    this.annotationEditor?.destroy();
     this.jsonInspector?.destroy();
     this.imageDownload?.destroy();
     this.sidebarResizer?.destroy();
@@ -2530,6 +2595,8 @@ export class IIIFViewer {
 }
 
 export {
+  BUILTIN_VIEWER_LOCALES,
+  IIIF_LOCALE_STORAGE_KEY,
   BUILTIN_LOCALES,
   IIIF_VIEWER_LOCALE_STORAGE_KEY,
   IIIF_VIEWER_LOCALE_CHANGE_EVENT,
@@ -2542,4 +2609,11 @@ export {
   resolveMessages,
   formatMessage,
   createTranslator,
+  createW3CAnnotation,
+  parseW3CAnnotation,
+  createW3CAnnotationPage,
+  IIIF_VIEWER_ANNOTATION_CREATE_EVENT,
+  IIIF_VIEWER_ANNOTATION_UPDATE_EVENT,
+  IIIF_VIEWER_ANNOTATION_DELETE_EVENT,
+  IIIF_VIEWER_ANNOTATION_SELECT_EVENT,
 };

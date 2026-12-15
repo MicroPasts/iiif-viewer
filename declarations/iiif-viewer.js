@@ -200,6 +200,40 @@
  * @property {number} [opacity] A value between 0 and 1.
  * @property {string} [attribution] Plain-text imagery attribution shown on the map.
  */
+/** @typedef {'rectangle' | 'polygon' | 'point'} AnnotationTool */
+/** @typedef {{type: 'rectangle', x: number, y: number, width: number, height: number} | {type: 'polygon', points: Array<{x: number, y: number}>} | {type: 'point', x: number, y: number}} AnnotationShape */
+/** @typedef {{type: 'TextualBody', value: string, format?: string, purpose?: string}} W3CTextualBody */
+/** @typedef {{type: 'FragmentSelector', conformsTo: string, value: string} | {type: 'SvgSelector', value: string} | {type: 'PointSelector', x: number, y: number}} W3CSelector */
+/**
+ * @typedef {object} W3CAnnotation
+ * @property {string} ['@context']
+ * @property {string} id
+ * @property {'Annotation'} type
+ * @property {string} motivation
+ * @property {string} created
+ * @property {string} modified
+ * @property {W3CTextualBody[]} body
+ * @property {{type: 'SpecificResource', source: string, selector: W3CSelector}} target
+ */
+/**
+ * @typedef {object} W3CAnnotationPage
+ * @property {string} ['@context']
+ * @property {'AnnotationPage'} type
+ * @property {string} [id]
+ * @property {string} [partOf]
+ * @property {W3CAnnotation[]} items
+ */
+/**
+ * @typedef {object} AnnotationEditorOptions
+ * @property {AnnotationTool[]} [tools]
+ * @property {string} [defaultMotivation]
+ * @property {W3CAnnotation[]} [annotations]
+ * @property {boolean} [readOnly]
+ * @property {(annotation: W3CAnnotation) => void} [onCreate]
+ * @property {(annotation: W3CAnnotation) => void} [onUpdate]
+ * @property {(annotation: W3CAnnotation) => void} [onDelete]
+ * @property {(annotation: W3CAnnotation | null) => void} [onSelect]
+ */
 /**
  * @typedef {object} IIIFViewerOptions
  * @property {string} [manifestUrl]
@@ -222,6 +256,8 @@
  * @property {Partial<ViewerMessages> | null} [messages] Per-instance translation overrides.
  * @property {boolean} [showLocaleSelector]
  * @property {boolean} [showLocaleToggle] Legacy alias for `showLocaleSelector`.
+ * @property {boolean} [minimalControls] Hide the top toolbar, sidebar, and filmstrip and show only floating zoom-in, zoom-out, and rotate controls overlaid on the image.
+ * @property {boolean | AnnotationEditorOptions} [annotate] Enable interactive W3C Web Annotation authoring with rectangle, polygon, and point tools.
  * @property {string} [language]
  * @property {number} [summaryCollapseLength]
  * @property {'aggressive' | 'medium' | 'relaxed'} [htmlSanitization] HTML sanitization policy for metadata, annotations, summaries, attribution, and painted text.
@@ -294,6 +330,20 @@ export class IIIFViewer {
   getLocaleDirection() {}
   /** @param {ViewerLocale} locale @param {SetLocaleOptions} [options] @returns {void} */
   setLocale(locale, options) {}
+  /** @param {{canvasId?: string | null}} [options] @returns {W3CAnnotation[]} */
+  getAnnotations(options) {}
+  /** @param {string | null} [canvasId] @returns {W3CAnnotationPage} */
+  getAnnotationPage(canvasId) {}
+  /** @param {W3CAnnotation | IIIFResource} annotation @returns {W3CAnnotation} */
+  addAnnotation(annotation) {}
+  /** @param {string} id @param {{shape?: AnnotationShape, text?: string, tags?: string[], motivation?: string, canvasId?: string}} updates @returns {W3CAnnotation | null} */
+  updateAnnotation(id, updates) {}
+  /** @param {string} id @returns {boolean} */
+  deleteAnnotation(id) {}
+  /** @param {string | null} [canvasId] @returns {void} */
+  clearAnnotations(canvasId) {}
+  /** @param {AnnotationTool | null} tool @returns {void} */
+  setAnnotationTool(tool) {}
   /** @param {string} language @returns {void} */
   setLanguage(language) {}
   /** @returns {void} */
@@ -336,3 +386,17 @@ export function resolveMessages(locale, overrides) {}
 export function formatMessage(template, params) {}
 /** @param {ViewerLocale} locale @param {Partial<ViewerMessages>} [overrides] @returns {(key: string, params?: Record<string, string | number>) => string} */
 export function createTranslator(locale, overrides) {}
+/** @param {{id?: string, canvasId: string, shape: AnnotationShape, text?: string, tags?: string[], motivation?: string, created?: string, modified?: string}} input @returns {W3CAnnotation} */
+export function createW3CAnnotation(input) {}
+/** @param {W3CAnnotation | IIIFResource} annotation @returns {{id: string, canvasId: string, shape: AnnotationShape, text: string, tags: string[], motivation: string, w3c: W3CAnnotation} | null} */
+export function parseW3CAnnotation(annotation) {}
+/** @param {W3CAnnotation[]} annotations @param {{id?: string, partOf?: string}} [options] @returns {W3CAnnotationPage} */
+export function createW3CAnnotationPage(annotations, options) {}
+/** @type {string} */
+export const IIIF_VIEWER_ANNOTATION_CREATE_EVENT = '';
+/** @type {string} */
+export const IIIF_VIEWER_ANNOTATION_UPDATE_EVENT = '';
+/** @type {string} */
+export const IIIF_VIEWER_ANNOTATION_DELETE_EVENT = '';
+/** @type {string} */
+export const IIIF_VIEWER_ANNOTATION_SELECT_EVENT = '';
