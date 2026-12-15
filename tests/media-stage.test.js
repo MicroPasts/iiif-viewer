@@ -23,15 +23,21 @@ it('seeks media to a selected VTT cue range', () => {
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   const host = document.createElement('div');
+  const originalDuration = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'duration');
   Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, value: 572 });
-  const stage = new MediaStage(host, { label: 'Lunchroom', media: {
-    type: 'video', url: 'lunchroom.mp4', format: 'video/mp4', duration: 572,
-    tracks: [{ url: 'captions.vtt', format: 'text/vtt', language: 'en', label: 'Captions' }],
-  } }, (url) => url);
-  stage.seek({ start: 12, end: 16 });
-  if (stage.player.readyState >= 1) expect(stage.player.currentTime).toBe(12);
-  expect(stage.status.textContent).toBe('Selected time: 0:12–0:16');
-  stage.destroy();
+  try {
+    const stage = new MediaStage(host, { label: 'Lunchroom', media: {
+      type: 'video', url: 'lunchroom.mp4', format: 'video/mp4', duration: 572,
+      tracks: [{ url: 'captions.vtt', format: 'text/vtt', language: 'en', label: 'Captions' }],
+    } }, (url) => url);
+    stage.seek({ start: 12, end: 16 });
+    if (stage.player.readyState >= 1) expect(stage.player.currentTime).toBe(12);
+    expect(stage.status.textContent).toBe('Selected time: 0:12–0:16');
+    stage.destroy();
+  } finally {
+    if (originalDuration) Object.defineProperty(HTMLMediaElement.prototype, 'duration', originalDuration);
+    else delete HTMLMediaElement.prototype.duration;
+  }
 });
 
 it('routes media and captions, applies the latest pending seek and cleans up', () => {
@@ -48,7 +54,7 @@ it('routes media and captions, applies the latest pending seek and cleans up', (
   expect(resolve).toHaveBeenCalledWith('poster.jpg', 'thumbnail');
   const captionTrack = stage.player.querySelector('track');
   expect(captionTrack.default).toBe(true);
-  expect(host.querySelector('[aria-label="Captions"]').value).toBe('0');
+  expect(host.querySelector('select[aria-label="Captions"]').value).toBe('0');
   stage.seek({ start: 2, end: 4 });
   stage.seek({ start: 5, end: null });
   stage.player.dispatchEvent(new Event('loadedmetadata'));
@@ -103,7 +109,7 @@ it('selects captions matching the active locale', () => {
       { url: 'fr-ca.vtt', label: 'French', language: 'fr-CA' },
     ],
   } }, (url) => url, { locale: 'fr-FR' });
-  const select = host.querySelector('[aria-label="Captions"]');
+  const select = host.querySelector('select[aria-label="Captions"]');
   expect(select.value).toBe('1');
   expect(stage.player.querySelectorAll('track')[1].default).toBe(true);
   stage.setLocale('en');

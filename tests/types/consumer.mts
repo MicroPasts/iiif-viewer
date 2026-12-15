@@ -4,13 +4,16 @@ import {
   registerLocale,
   getRegisteredLocales,
   getLocaleDirection,
+  createW3CAnnotation,
+  parseW3CAnnotation,
+  createW3CAnnotationPage,
 } from '@micropasts/iiif-viewer';
 import '@micropasts/iiif-viewer/style.css';
 import type {
   IIIFViewerOptions, ProxyRouteRule, ProxyRouteResolver, InspectionToolsOptions,
   ImageDownloadOptions, ExternalViewersOptions, PermalinkOptions, KioskOptions, CompareChangeEvent,
   ParsedManifest, NormalizedCanvas, ParsedCollection, NormalizedCollectionItem, AuthChangeEvent,
-  ViewerLocale, ViewerLocaleInfo, ViewerDirection,
+  ViewerLocale, ViewerLocaleInfo, ViewerDirection, W3CAnnotation, W3CAnnotationPage, AnnotationEditorOptions,
 } from '@micropasts/iiif-viewer';
 
 const rule: ProxyRouteRule = { match: /^https:/, replace: '/proxy/', types: ['image', 'media'] };
@@ -28,6 +31,11 @@ const options: IIIFViewerOptions = {
   mapRaster: { canvasId: 'canvas', url: '/overlay.png', coordinates: [[0, 1], [1, 1], [1, 0], [0, 0]], opacity: 0.7, attribution: 'Provider' },
   logo: { src: '/logo.png', alt: 'Example organisation' },
   locale: 'fr', messages: { 'toolbar.info': 'Infos' }, showLocaleSelector: true,
+  minimalControls: false,
+  annotate: {
+    tools: ['rectangle', 'polygon', 'point'],
+    onCreate: (anno: W3CAnnotation) => { anno.target.source; },
+  } satisfies AnnotationEditorOptions,
   language: 'en', summaryCollapseLength: 300, ...inspection, sideBySide: true,
   persistCanvasTransform: true, permalink, inspector: true, timeline: true, imageDownload: downloads,
   height: '680px', showUrlInput: false, allowManifestDrop: false, showSidebar: true,
@@ -74,6 +82,21 @@ getRegisteredLocales()[0]?.nativeLabel;
 getLocaleDirection('ar');
 void currentLocale; void currentDir;
 viewer.setLanguage('fr'); viewer.toggleSidebar();
+viewer.setAnnotationTool('polygon');
+const createdAnno: W3CAnnotation = createW3CAnnotation({
+  canvasId: 'https://example.org/canvas/1',
+  shape: { type: 'point', x: 10, y: 20 },
+  text: 'Point note',
+});
+viewer.addAnnotation(createdAnno);
+viewer.updateAnnotation(createdAnno.id, { text: 'Updated' });
+const annoPage: W3CAnnotationPage = viewer.getAnnotationPage();
+parseW3CAnnotation(createdAnno);
+createW3CAnnotationPage([createdAnno]);
+viewer.getAnnotations();
+viewer.deleteAnnotation(createdAnno.id);
+viewer.clearAnnotations();
+void annoPage;
 viewer.enterFullscreen(); viewer.exitFullscreen(); viewer.toggleFullscreen(); viewer.copyPermalink(); viewer.destroy();
 
 // @ts-expect-error unknown option

@@ -54,7 +54,7 @@ export class SidebarPanel {
     htmlSanitization = 'medium',
     showManifestThumbnail = false,
     onSelectCollectionItem = () => {},
-    translate = (key) => key,
+    translate = null,
     onTabChange = () => {},
     onSelectCanvas = () => {},
     onFocusAnnotation = () => {},
@@ -82,7 +82,7 @@ export class SidebarPanel {
     this.htmlSanitization = htmlSanitization;
     this.showManifestThumbnail = showManifestThumbnail;
     this.onSelectCollectionItem = onSelectCollectionItem;
-    this.t = translate;
+    this.t = translate || t;
     this.availableTabs = [...wrapper.querySelectorAll('[data-tab]')].map((tab) => tab.dataset.tab);
     this.activeTab = this.availableTabs[0];
     this.annotationsVisible = true;
@@ -467,9 +467,9 @@ export class SidebarPanel {
       : `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">${escapeHtml(t('search.localManifest'))}</span>`;
 
     let resultsHtml = '';
-    const status = this.searching ? this.t('sidebar.searching')
+    const status = this.searching ? this.t('search.searchingStatus')
       : this.searchError || (!this.searchQuery ? ''
-        : this.t(this.searchResults.length === 1 ? 'sidebar.matchCount' : 'sidebar.matchesCount', { count: this.searchResults.length }));
+        : this.t(this.searchResults.length === 1 ? 'search.matchOneStatus' : 'search.matchManyStatus', { count: this.searchResults.length }));
     if (this.searching) {
       resultsHtml = `<p class="text-slate-500 dark:text-slate-400 italic">${escapeHtml(this.t('sidebar.searching'))}</p>`;
     } else if (this.searchError) {
